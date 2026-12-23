@@ -9,10 +9,10 @@
 <title>Sky Dot</title>
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=011-6">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
-<script defer src="app.js?v=011-5"></script>
+<script defer src="app.js?v=011-6"></script>
 </head>
 <body>
 <header>
@@ -26,6 +26,7 @@
   <h1>Observing site</h1>
   <p>Use your phone’s location or paste coordinates from a map. The Dot uses them to place the horizon.</p>
   <button class="primary" id="locate">Use my location</button>
+  <div class="note" id="permission" role="status"></div>
   <p id="gps" role="status"></p>
   <label for="pair">Latitude, longitude</label>
   <div class="field"><input id="pair" autocomplete="off" spellcheck="false" placeholder="40.42, -3.70" maxlength="64"><button id="set">Set</button></div>

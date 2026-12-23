@@ -15,6 +15,10 @@ Wait for **Ready offline** before leaving network coverage. Reopen this same URL
 
 ## Location on Android
 
+The permission line shows what the browser reports. **Allowed** means the site already has access. **Ask** means the browser can ask on a tap. **Blocked** means access is denied. Sky Dot reads this status without requesting coordinates.
+
+If no popup appears after **Use my location**, look for the pin icon on the replacement button. Tap it to try [Chrome’s location recovery control](https://developer.chrome.com/blog/geolocation-html-element) on supported versions. You can also change just this site’s location permission in [Chrome → Site controls → Permissions](https://support.google.com/chrome/answer/114662?co=GENIE.Platform%3DAndroid&hl=en). Keep your site data to preserve your lists.
+
 Tap **Use my location** and allow the request. The companion asks for a fresh position and retries once with high accuracy if the first request times out or returns no position. Check the estimated accuracy before sending. If it exceeds 1 km, tap **Improve accuracy** to request a more precise reading.
 
 - **Location blocked** — In [Chrome site settings](https://support.google.com/chrome/answer/142065?co=GENIE.Platform%3DAndroid&hl=en), allow location for the site. In [Android app permissions](https://support.google.com/android/answer/9431959?hl=en), allow Chrome to access location while in use.
@@ -61,7 +65,7 @@ Example request for a connected client
 
 ## Local development
 
-Serve the static site from the repository root with `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8765/). Update the release in `docs/sw.js` and the matching script query in `docs/index.html` when changing the site. Keep catalog ordering aligned with the firmware.
+Serve the static site from the repository root with `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8765/). Update the release in `docs/sw.js` and the matching script and stylesheet queries in `docs/index.html` when changing the site. Keep catalog ordering aligned with the firmware.
 
 With Playwright and its Chromium browser available, create `build-sim/` and run each script in `test/` with Node. The browser tests simulate Bluetooth. Run `npm test` in `mcp/` for the stdio integration test.
 

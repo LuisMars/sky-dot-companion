@@ -28,6 +28,8 @@ input[type=search]::-webkit-search-cancel-button{appearance:none}
 #set{min-width:70px}
 #position{margin:9px 0}
 #gps:empty{height:8px}
+#recover{display:flex;width:auto;margin:auto}
+#permission:not(:empty){margin-top:8px}
 .pair{margin:24px 0}
 .pair button,#filters button,nav button{flex:1}
 summary{padding:16px 0;border-top:1px solid var(--line)}

@@ -18,10 +18,13 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         await p.goto(url);
         await p.click('#locate');
         await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('blocked'));
-        assert.match(await p.textContent('#gps'),/Site settings.*Android Settings/);
+        assert.match(await p.textContent('#gps'),/Site controls.*Android Settings/);
+        assert.match(await p.textContent('#permission'),/Blocked/);
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.equal(await p.inputValue('#pair'),'');
         await p.context().grantPermissions(['geolocation']);
         await p.context().setGeolocation({latitude:40.4168,longitude:-3.7038,accuracy:27});
+        await p.waitForFunction(()=>document.querySelector('#permission').textContent.includes('Allowed'));
         await p.click('#locate');
         await p.waitForFunction(()=>document.querySelector('#pair').value==='40.42, -3.70');
         assert.match(await p.textContent('#gps'),/27 m/);
@@ -32,6 +35,25 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         assert.equal(await p.inputValue('#pair'),'40.42, -3.70');
         await p.close();
         console.log('Chrome denial, permission recovery, rounding and unavailable position passed');
+
+        const recovery=await phone(['geolocation']);
+        await recovery.context().setGeolocation({latitude:-33.87,longitude:151.21,accuracy:35});
+        await recovery.addInitScript(()=>{
+            // Simulate a silent denial of the script call. Leave the actual
+            // browser-managed permission button and its location event intact.
+            navigator.geolocation.getCurrentPosition=(_,fail)=>fail({code:1});
+        });
+        await recovery.goto(url);
+        await recovery.click('#locate');
+        if(await recovery.evaluate(()=>'HTMLGeolocationElement' in window)){
+            await recovery.waitForFunction(()=>document.querySelector('#recover')?.isValid);
+            await recovery.tap('#recover');
+            await recovery.waitForFunction(()=>document.querySelector('#pair').value==='-33.87, 151.21');
+            assert.match(await recovery.textContent('#gps'),/35 m/);
+            assert(await recovery.isVisible('#locate'));
+            console.log('Browser-managed location after a failed script request passed');
+        }
+        await recovery.close();
 
         const q=await phone();
         await q.addInitScript(()=>{
@@ -84,6 +106,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         assert.match(await q.textContent('#gps'),/No response/);
         await fix(25);
         assert.equal(await q.inputValue('#pair'),'40.42, -3.70');
+        await q.click('#set');
         await tap();
         await q.click('nav [data-go=plan]');
         await fix(25);

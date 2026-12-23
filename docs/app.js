@@ -34,7 +34,7 @@ function clock() {
     $('clock').textContent=$('planTime').textContent=s;
 }
 function go(next) {
-    if (next!=='site' && locating) stopLocation('Location cancelled.');
+    if (next!=='site' && (locating || $('recover'))) stopLocation(locating?'Location cancelled.':'');
     view=next;
     for (const id of ['assist','site','sky','plan','lists','gear','journal','custom']) $(id).hidden=id!==view;
     for (const button of document.querySelectorAll('nav button'))
@@ -95,7 +95,40 @@ $('pair').oninput=()=>{
 // getCurrentPosition cannot be aborted. Ignore callbacks after a manual edit,
 // cancellation or retry, including when a permission prompt outlives our timer.
 let locating=null, refine=false;
+// Querying permission never asks for a position. Keep the actual request
+// directly on the tap so Chrome receives the user gesture.
+async function showPermission(){
+    if($('locate').disabled || !navigator.permissions) return;
+    try {
+        const status=await navigator.permissions.query({name:'geolocation'});
+        function render(){
+            const labels={granted:'Allowed',denied:'Blocked',prompt:'Ask'};
+            $('permission').textContent='Location permission · '+labels[status.state];
+            if(status.state==='granted' && !locating && $('recover')) stopLocation('Access allowed. Tap Use my location.');
+        }
+        status.onchange=render;
+        render();
+    } catch { /* Older browsers can still request location on tap. */ }
+}
+showPermission();
+function removeRecovery(){
+    $('recover')?.remove();
+    $('locate').hidden=false;
+}
+function offerRecovery(){
+    if(!('HTMLGeolocationElement' in window)) return;
+    // Chrome can offer a new permission choice here even after a silent denial.
+    const control=document.createElement('geolocation');
+    control.id='recover';
+    control.className='primary';
+    control.addEventListener('click',()=>{
+        if(control.isValid && !locating && !busy) requestLocation(false,control);
+    });
+    $('locate').hidden=true;
+    $('locate').after(control);
+}
 function stopLocation(message,coarse=false) {
+    removeRecovery();
     clearTimeout(locating?.timer);
     locating=null;
     refine=coarse;
@@ -107,17 +140,18 @@ function locationError(code) {
     const android=/Android/i.test(navigator.userAgent);
     const chrome=android && /Chrome\//.test(navigator.userAgent);
     const permissions=chrome?
-        'In Chrome, open ⋮ → Settings → Site settings → Location and allow '+location.hostname+'. In Android Settings → Apps → Chrome → Permissions, allow Location while using the app.':
+        'In Chrome, open ⋮ → Site controls → Permissions → Location. In Android Settings → Apps → Chrome → Permissions, allow Location while using the app.':
         'Allow location for this site and for your browser in your phone settings.';
     const service=android?'Turn on Android Location and check your browser’s location permission.':
         'Check that location services are on.';
-    const message=code===1?'Location blocked. '+permissions:
+    const message=code===1?'Location blocked. '+('HTMLGeolocationElement' in window?'Try the browser button above. ':'')+permissions:
         code===2?'Position unavailable. '+service+' Try again outdoors.':
         code===3?'Location timed out. Keep this tab open and try again with a clear view of the sky.':
         'Location request failed. '+service;
     stopLocation(message+(site?' Previous site kept.':' You can also paste coordinates below.'));
+    if(code===1) offerRecovery();
 }
-function requestLocation(precise) {
+function requestLocation(precise,control) {
     const attempt={};
     locating=attempt;
     $('locate').textContent='Cancel location';
@@ -125,13 +159,16 @@ function requestLocation(precise) {
     $('gps').textContent=precise?'Waiting for a more precise position…':'Finding your site… Allow location if asked.';
     // The browser timeout can exclude time waiting for permission.
     attempt.timer=setTimeout(()=>{
-        if(locating===attempt) stopLocation('No response. Check the location prompt and try again.'+(site?' Previous site kept.':''));
+        if(locating!==attempt) return;
+        stopLocation('No response. Check the location prompt and try again.'+(site?' Previous site kept.':''));
+        offerRecovery();
     },45000);
     function failure(error) {
         if(locating!==attempt) return;
         const code=error?.name==='SecurityError'?1:error?.code;
         if(!precise && (code===2 || code===3)) {
             clearTimeout(attempt.timer);
+            removeRecovery();
             requestLocation(true);
         } else locationError(code);
     }
@@ -147,6 +184,11 @@ function requestLocation(precise) {
         const estimate=Number.isFinite(accuracy) && accuracy>0?'Phone accuracy ±'+radius+'. ':'';
         stopLocation(estimate+(coarse?'Check the site before sending.':'Rounded to 0.01° for the Dot.'),coarse);
         setSite(latitude,longitude);
+    }
+    if(control){
+        control.onpromptdismiss=()=>failure({code:1});
+        control.onlocation=()=>control.position?success(control.position):failure(control.error);
+        return;
     }
     try {
         navigator.geolocation.getCurrentPosition(success,failure,{
@@ -659,6 +701,7 @@ async function sendRequest(build,feedback='feedback'){
     let device, written=false;
     const report=s=>$(feedback).textContent=s;
     const payload=build(id);
+    removeRecovery();
     $('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
     busy=true;
     renderPlan();
