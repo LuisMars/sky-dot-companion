@@ -27,7 +27,7 @@ input[type=search]::-webkit-search-cancel-button{appearance:none}
 .field{align-items:flex-end}
 #set{min-width:70px}
 #position{margin:9px 0}
-#gps:empty{height:8px}
+#gps:empty{display:none}
 #recover{display:flex;width:auto;margin:auto}
 #permission:not(:empty){margin-top:8px}
 .pair{margin:24px 0}
@@ -140,3 +140,27 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 [data-theme=day] header img{filter:brightness(.7)}
 [data-theme=day] :is(#gps,#feedback,#siteReply,#importStatus,#aimFeedback){font-weight:550}
 @media(max-width:365px){header{gap:7px}#theme{padding:5px 9px}#clock{font-size:13px}}
+#site a{color:inherit;text-underline-offset:3px}
+#siteActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#siteActions:has(#recover){grid-template-columns:1fr}
+#siteActions button{font-size:1rem;padding:8px}
+#siteError,#position,#placeReply{overflow-wrap:anywhere}
+#siteError:not(:empty),#placeReply:not(:empty){margin:12px 0;font-weight:600}
+#mapNotice,#linkHelp{margin:6px 0 16px}
+#site #places{margin:10px 0;border-bottom:1px solid var(--line)}
+#places summary{font-weight:600;cursor:pointer}
+#places[open]{padding-bottom:12px}
+#savePlace .field{margin:6px 0 14px}
+#mapPanel{width:min(96vw,36rem);max-width:100%;max-height:96dvh;padding:14px;background:var(--panel);color:var(--main);border:1px solid var(--line);border-radius:12px}
+#mapPanel::backdrop{background:#0009}
+#mapPanel .field{align-items:center;justify-content:space-between;margin-bottom:10px}
+#mapTitle{margin:0}
+#mapFrame{position:relative}
+#landMap{height:clamp(150px,calc(92dvh - 255px),36rem);background:var(--line)}
+#mapFrame:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:20px;border:3px solid #c12a13;border-radius:50%;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;pointer-events:none;z-index:500;background:radial-gradient(circle,#c12a13 2px,transparent 3px)}
+#mapCredit{text-align:right;font-size:.81rem;margin:4px 0}
+#mapHelp{margin:8px 0 12px;font-size:.95rem;min-height:2.9em;font-variant-numeric:tabular-nums}
+#site #landMap a{width:44px;height:44px;line-height:44px;color:#192c43}
+#mapPanel>svg{position:absolute}
+[data-theme=night] #landMap{filter:url(#nightMap)}
+[data-theme=night] #mapFrame:after{border-color:red;box-shadow:0 0 0 2px black,inset 0 0 0 2px black}

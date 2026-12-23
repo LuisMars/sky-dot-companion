@@ -8,3 +8,7 @@ The offline catalog contains 9,761 entries in Sky Dot index order. Coordinates u
 
 - Mattia Verga's [OpenNGC](https://github.com/mattiaverga/OpenNGC/tree/46694d5825efe9c569c5e137c57a7fba634a9144) supplies the NGC/IC and supplemental entries. These adapted data are under [CC BY-SA 4.0](licenses/OpenNGC.txt). See the [original credits and data sources](licenses/OpenNGC.md).
 - Eleanor Lutz's [Western Constellations Atlas of Space](https://github.com/eleanorlutz/western_constellations_atlas_of_space/tree/f5258e29499a357ce132dacd312e46d9acf98f88) supplies David Nash's [HYG v3 star database](https://github.com/astronexus/HYG-Database) and [Stellarium](https://github.com/Stellarium/stellarium) western asterisms. See the [atlas references and data terms](https://github.com/eleanorlutz/western_constellations_atlas_of_space/blob/f5258e29499a357ce132dacd312e46d9acf98f88/README.md#license). Lutz's own data files are under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## Interactive map
+
+The optional site picker uses [Leaflet 1.9.4](https://leafletjs.com/), distributed under its [BSD 2-Clause license](leaflet/LICENSE). Online map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They are requested only when the map is open and are excluded from the offline application bundle.

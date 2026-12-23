@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7fa">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Sky Dot</title>
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
-<link rel="stylesheet" href="style.css?v=011-6">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css?v=011-7">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
-<script defer src="app.js?v=011-6"></script>
+<script defer src="leaflet/leaflet.js"></script>
+<script defer src="sites.js?v=011-7"></script>
+<script defer src="app.js?v=011-7"></script>
 </head>
 <body>
 <header>
@@ -24,14 +27,37 @@
 <section id="site">
   <p id="offline" role="status">Checking offline files…</p>
   <h1>Observing site</h1>
-  <p>Use your phone’s location or paste coordinates from a map. The Dot uses them to place the horizon.</p>
-  <button class="primary" id="locate">Use my location</button>
+  <div id="siteActions">
+    <button class="primary" id="openMap">Choose on map</button>
+    <button id="locate">Use my location</button>
+  </div>
   <div class="note" id="permission" role="status"></div>
   <p id="gps" role="status"></p>
-  <label for="pair">Latitude, longitude</label>
-  <div class="field"><input id="pair" autocomplete="off" spellcheck="false" placeholder="40.42, -3.70" maxlength="64"><button id="set">Set</button></div>
+  <p class="note" id="mapNotice">The online map shares the area you view with OpenStreetMap. No GPS needed.</p>
+  <dialog id="mapPanel" aria-labelledby="mapTitle">
+    <div class="field"><h2 id="mapTitle">Observing site</h2><button id="closeMap">Cancel</button></div>
+    <div id="mapFrame"><div id="landMap" aria-label="Observing site map"></div></div>
+    <svg height="0" width="0" aria-hidden="true"><filter id="nightMap" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="-.27 -.51 -.12 0 .92  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+    </filter></svg>
+    <div id="mapCredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+    <p id="mapHelp" role="status"></p>
+    <button class="primary" id="usePin" disabled>Use this site</button>
+  </dialog>
+  <label for="pair">Map link or coordinates</label>
+  <div class="field"><input id="pair" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste link or 40.42, -3.70"><button id="set">Set</button></div>
+  <div class="note" id="linkHelp"><a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a> · Hold a spot to copy its coordinates.</div>
+  <div id="siteError" role="status"></div>
   <div id="position" aria-live="polite">No site selected</div>
-  <p class="note">South and west are negative. Coordinates stay in this tab until you send them to the Dot.</p>
+  <details id="places">
+    <summary id="placeCount">Saved sites</summary>
+    <div id="savePlace" hidden>
+      <label for="placeName">Save this site on this phone</label>
+      <div class="field"><input id="placeName" placeholder="Site name" maxlength="40" autocomplete="off"><button id="storePlace">Save</button></div>
+    </div>
+    <div id="placeReply" role="status"></div>
+    <div id="placeList"></div>
+  </details>
   <div id="siteTransfer" hidden>
     <p class="note">Open Menu → Phone on the paired Dot. Applying site and time resets alignment.</p>
     <button class="primary" id="sendSite">Send site and time</button>

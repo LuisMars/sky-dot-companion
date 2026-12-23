@@ -43,7 +43,7 @@ const fs=require('node:fs');
             }
             await capture('web-site');
             await page.fill('#pair','91, -3.70');await click('#set');
-            assert.match(await page.textContent('#gps'),/latitude/);
+            assert.match(await page.textContent('#siteError'),/latitude/);
             await click('#locate');
             await page.waitForFunction(()=>document.querySelector('#position').textContent.includes('40.42'));
             await click('nav [data-go=sky]');

@@ -52,45 +52,57 @@ function go(next) {
     window.scrollTo(0,0);
 }
 for (const el of document.querySelectorAll('[data-go]')) el.onclick=()=>go(el.dataset.go);
-function setSite(lat,lon) {
+function setSite(lat,lon,source='') {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180) {
-        $('gps').textContent='Enter latitude from −90 to 90 and longitude from −180 to 180.';
+        $('siteError').textContent='Enter latitude from −90 to 90 and longitude from −180 to 180.';
         return;
     }
     site=[Math.round(lat*100),Math.round(lon*100)];
     const label=site.map((n,i)=>(Math.abs(n)/100).toFixed(2)+'° '+(i?(n<0?'W':'E'):(n<0?'S':'N'))).join('  ');
     $('pair').value=site.map(n=>(n/100).toFixed(2)).join(', ');
-    $('position').textContent=$('coords').textContent=label;
+    $('position').textContent=source?source+' · '+label:label;
+    $('coords').textContent=label;
+    $('siteError').textContent='';
+    $('savePlace').hidden=false;
+    $('placeReply').textContent=$('placeName').value='';
+    renderPlaces();
     $('siteTransfer').hidden=!bluetooth;
     $('siteReply').textContent='';
     $('useSite').disabled=false;
-    $('useSite').checked=true;
+    $('useSite').checked=!source;
     $('feedback').textContent='';
     if (view==='sky') renderSky();
     if (view==='lists') renderPicks();
     if (view==='plan') renderPlan();
 }
+function chooseSite(point,source){
+    stopLocation('');
+    setSite(point[0],point[1],source);
+}
+$('openMap').onclick=()=>{
+    stopLocation('');
+    openSiteMap(site,chooseSite);
+};
 $('set').onclick=()=>{
     stopLocation('');
-    const raw=$('pair').value.trim().replace(/−/g,'-');
-    const parts=raw.includes(';') ? raw.split(/\s*;\s*/).map(s=>s.replace(',','.')) : raw.split(/\s*,\s*|\s+/);
-    if (parts.length!==2 || !parts.every(s=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s))) {
-        $('gps').textContent='Use two numbers like 40.42, -3.70 or 40,42; -3,70.';
-        return;
-    }
-    setSite(...parts.map(Number));
+    const {point,source,error}=readSite($('pair').value);
+    if(error){$('siteError').textContent=error;return;}
+    chooseSite(point,source);
 };
 // Mobile browsers can restore field values independently of the active site.
 window.addEventListener('pageshow',()=>{if(!site)$('pair').value='';});
 $('pair').onkeydown=e=>{if(e.key==='Enter') $('set').click();};
 $('pair').oninput=()=>{
     stopLocation('');
+    $('siteError').textContent=$('placeReply').textContent='';
+    $('savePlace').hidden=true;
     $('siteTransfer').hidden=true;
     $('useSite').checked=false;
     $('useSite').disabled=true;
     site=null;
     $('coords').textContent='Not set';
-    $('position').textContent='Tap Set to use these coordinates';
+    $('position').textContent='Tap Set to use this site';
+    renderPlaces();
 };
 // getCurrentPosition cannot be aborted. Ignore callbacks after a manual edit,
 // cancellation or retry, including when a permission prompt outlives our timer.
@@ -154,6 +166,7 @@ function locationError(code) {
 function requestLocation(precise,control) {
     const attempt={};
     locating=attempt;
+    $('siteError').textContent='';
     $('locate').textContent='Cancel location';
     $('sendSite').disabled=true;
     $('gps').textContent=precise?'Waiting for a more precise position…':'Finding your site… Allow location if asked.';
@@ -495,8 +508,9 @@ function renderSky(){
 for (const id of ['suggest','stars','deep','all']) $(id).onclick=()=>{filter=id;limit=16;renderSky();};
 $('query').oninput=()=>{filter=$('query').value?'all':'suggest';limit=16;renderSky();};
 $('more').onclick=()=>{limit+=30;renderSky();};
-// Named snapshots are scoped to this deployment. Never persist phone coordinates.
+// Observing lists never contain coordinates. Named sites require a separate save.
 const storageKey='astrohopper:lists:'+new URL('./',location.href).pathname;
+const renderPlaces=setupPlaces(storageKey+':sites',chooseSite);
 function readLists(){
     const raw=localStorage.getItem(storageKey);
     const lists=raw===null?[]:JSON.parse(raw);
@@ -702,7 +716,7 @@ async function sendRequest(build,feedback='feedback'){
     const report=s=>$(feedback).textContent=s;
     const payload=build(id);
     removeRecovery();
-    $('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
+    $('openMap').disabled=$('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
     busy=true;
     renderPlan();
     report('Choose the Dot paired in KodeOS.');
@@ -739,7 +753,7 @@ async function sendRequest(build,feedback='feedback'){
         if(device?.gatt?.connected) device.gatt.disconnect();
         busy=false;
         $('locate').disabled=!window.isSecureContext || !navigator.geolocation;
-        $('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=false;
+        $('openMap').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=false;
         renderPlan();
     }
 };

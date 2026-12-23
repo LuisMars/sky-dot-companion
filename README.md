@@ -13,6 +13,15 @@ Build a telescope observing plan using a catalog of 9,761 entries. The companion
 
 Wait for **Ready offline** before leaving network coverage. Reopen this same URL and set your observing site each time. The cached app works without a hotspot. If your browser lacks Web Bluetooth, use manual site entry on the Dot. See [Web Bluetooth availability](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API).
 
+## Plan for another observing site
+
+1. On **Site**, tap **Choose on map**. Zoom in until **Use this site** becomes available. Tap the destination or slide the map under the crosshair. Check the coordinates before confirming. Opening the online map requests tiles from OpenStreetMap for the area in view, starting at your selected site if you have one. The map works without phone location access.
+2. You can also paste decimal coordinates or a full Google Maps, Apple Maps or OpenStreetMap link and tap **Set**. The browser reads the coordinates locally. Check whether the result says **Map pin** or **Map center**. A short link such as `maps.app.goo.gl` hides the coordinates. Open it in Maps and [hold a spot to copy its coordinates](https://support.google.com/maps/answer/18539?hl=en&co=GENIE.Platform%3DAndroid).
+3. Open **Save a site** or **Saved sites**, name it and tap **Save**. Only this step stores the site name and coordinates in this browser, rounded to the Dot’s 0.01° resolution. Use **Saved sites → Use** to switch places, including offline. A reload starts with no site selected. Use **Delete** to remove a saved site.
+4. Open **Plan** and set the observing hours in the phone’s time zone. The chart and suggestions use the selected site. Map links, pins and saved sites leave **Site** unchecked in the plan transfer. To set the Dot when you arrive, use **Send site and time** before alignment.
+
+Map tiles require internet. Saved sites, full links containing coordinates and manual entry work offline once the companion is ready offline. Site saving is independent of observing lists. Clearing browser data removes both.
+
 ## Location on Android
 
 The permission line shows what the browser reports. **Allowed** means the site already has access. **Ask** means the browser can ask on a tap. **Blocked** means access is denied. Sky Dot reads this status without requesting coordinates.
@@ -29,7 +38,7 @@ Tap **Use my location** and allow the request. The companion asks for a fresh po
 
 Set a site and choose **Plan with AI**. Pick a goal, review the prompt and copy it to a chat of your choice. Paste the resulting catalog names back, one per line or separated by commas. Review the matches and choose whether to add them to your plan. Only send a plan after checking it. [Try a three-object review](https://luismars.github.io/sky-dot-companion/#plan=%5B%22M45%22%2C%22M42%22%2C%22Sirius%22%5D).
 
-The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The suggested prompt contains equipment and sky estimates, which can reveal information about your observing conditions. It excludes coordinates and log entries. GitHub serves the public files. Saved lists, equipment and notes use browser storage. Clearing site data removes them. Imported links contain target names only and open a review screen.
+The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The suggested prompt contains equipment and sky estimates, which can reveal information about your observing conditions. It excludes coordinates and log entries. GitHub serves the public files. Saved sites, lists, equipment and notes use browser storage. Clearing site data removes them. Imported links contain target names only and open a review screen.
 
 ### Optional desktop MCP server
 
