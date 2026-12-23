@@ -4,21 +4,21 @@
 
 Build a telescope observing plan using a catalog of 9,761 entries. The companion works in a browser and can send your site, time, list, target and equipment to Sky Dot 00.00.11 on Kode Dot. It opens in daylight colors. Tap **Night** for a red display. The browser remembers that choice on this device. System dialogs may still be bright.
 
-## Try it with a Dot
+## Connect your Kode Dot
 
-1. Use Chrome on Android with Bluetooth enabled. Pair your own trusted phone in KodeOS settings. Pairing grants console access. On the Dot, open Sky Dot and choose **Menu → Phone**. Keep **Ready to receive** open.
-2. On the phone, tap **Use my location** or enter decimal coordinates. Tap **Send site and time**, choose your Dot and check the values on the Dot. Choose **Apply** within a minute. Sending time resets alignment, so do this before aligning.
+1. Use Chrome on Android with Bluetooth enabled. Pair your own trusted phone in KodeOS settings. Pairing grants console access. On the Kode Dot, open Sky Dot and choose **Menu → Phone**. Keep **Ready to receive** open.
+2. On the phone, tap **Use my location** or enter decimal coordinates. Tap **Send site and time**, choose your Kode Dot and check the values on its screen. Choose **Apply** within a minute. Sending time resets alignment, so do this before aligning.
 3. Choose **Plan → Set date and observing hours** on your phone. The clock at the top shows live UTC. Scheduled hours use the phone’s local time zone. Add objects from **Sky** or open suggestions in **Observing lists**. Altitudes are approximate. Check darkness, local obstructions and Moon position separately.
-4. Save the list on the phone for later. Use **Send to Dot** to merge the selected data. The Dot appends new objects up to a total of 32. Existing favorites keep their positions. To follow the exact phone order without changing alignment, select **Aim → Send [object] only** after setup. Reopen **Menu → Phone** for each transfer.
+4. Save the list on the phone for later. Use **Send to Kode Dot** to merge the selected data. The Kode Dot appends new objects up to a total of 32. Existing favorites keep their positions. To follow the exact phone order without changing alignment, select **Aim → Send [object] only** after setup. Reopen **Menu → Phone** for each transfer.
 
-Wait for **Ready offline** before leaving network coverage. Reopen this same URL and set your observing site each time. The cached app works without a hotspot. If your browser lacks Web Bluetooth, use manual site entry on the Dot. See [Web Bluetooth availability](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API).
+Wait for **Ready offline** before leaving network coverage. Reopen this same URL and set your observing site each time. The cached app works without a hotspot. If your browser lacks Web Bluetooth, use manual site entry on the Kode Dot. See [Web Bluetooth availability](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API).
 
 ## Plan for another observing site
 
 1. On **Site**, tap **Choose on map**. Zoom in until **Use this site** becomes available. Tap the destination or slide the map under the crosshair. Check the coordinates before confirming. Opening the online map requests tiles from OpenStreetMap for the area in view, starting at your selected site if you have one. The map works without phone location access.
 2. You can also paste decimal coordinates or a full Google Maps, Apple Maps or OpenStreetMap link and tap **Set**. The browser reads the coordinates locally. Check whether the result says **Map pin** or **Map center**. A short link such as `maps.app.goo.gl` hides the coordinates. Open it in Maps and [hold a spot to copy its coordinates](https://support.google.com/maps/answer/18539?hl=en&co=GENIE.Platform%3DAndroid).
-3. Open **Save a site** or **Saved sites**, name it and tap **Save**. Only this step stores the site name and coordinates in this browser, rounded to the Dot’s 0.01° resolution. Use **Saved sites → Use** to switch places, including offline. A reload starts with no site selected. Use **Delete** to remove a saved site.
-4. Open **Plan** and set the observing hours in the phone’s time zone. The chart and suggestions use the selected site. Map links, pins and saved sites leave **Site** unchecked in the plan transfer. To set the Dot when you arrive, use **Send site and time** before alignment.
+3. Open **Save a site** or **Saved sites**, name it and tap **Save**. Only this step stores the site name and coordinates in this browser, rounded to the Kode Dot’s 0.01° resolution. Use **Saved sites → Use** to switch places, including offline. A reload starts with no site selected. Use **Delete** to remove a saved site.
+4. Open **Plan** and set the observing hours in the phone’s time zone. The chart and suggestions use the selected site. Map links, pins and saved sites leave **Site** unchecked in the plan transfer. To set the Kode Dot when you arrive, use **Send site and time** before alignment.
 
 Map tiles require internet. Saved sites, full links containing coordinates and manual entry work offline once the companion is ready offline. Site saving is independent of observing lists. Clearing browser data removes both.
 

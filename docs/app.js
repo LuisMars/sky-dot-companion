@@ -23,7 +23,7 @@ let site=null, target=-1, view='site', filter='suggest', limit=16, busy=false;
 const bluetooth=window.isSecureContext && !!navigator.bluetooth;
 const help=!window.isSecureContext?'Open the HTTPS version for GPS and Bluetooth. You can still paste coordinates and plan here.':
     !bluetooth?'This browser can plan and show coordinates. Direct transfer needs Web Bluetooth, such as Chrome on Android.':
-    'Pair in KodeOS first. Open Menu → Phone on the Dot and leave it open to review the transfer.';
+    'Pair in KodeOS first. Open Menu → Phone on the Kode Dot and leave it open to review the transfer.';
 $('support').textContent=$('instructions').textContent=help;
 $('locate').disabled=!window.isSecureContext || !navigator.geolocation;
 if ($('locate').disabled) $('gps').textContent=window.isSecureContext?'Location unavailable. Paste coordinates below.':help;
@@ -195,7 +195,7 @@ function requestLocation(precise,control) {
         const coarse=accuracy>1000;
         const radius=coarse?(accuracy/1000).toFixed(1)+' km':Math.ceil(accuracy)+' m';
         const estimate=Number.isFinite(accuracy) && accuracy>0?'Phone accuracy ±'+radius+'. ':'';
-        stopLocation(estimate+(coarse?'Check the site before sending.':'Rounded to 0.01° for the Dot.'),coarse);
+        stopLocation(estimate+(coarse?'Check the site before sending.':'Rounded to 0.01° for the Kode Dot.'),coarse);
         setSite(latitude,longitude);
     }
     if(control){
@@ -214,7 +214,7 @@ $('locate').onclick=()=>{
     else requestLocation(refine);
 };
 
-// Approximate J2000 sky for planning. The Dot computes the final pointing
+// Approximate J2000 sky for planning. The Kode Dot computes the final pointing
 // including precession and moving solar system objects with Astronomy Engine.
 function horizontal(now) {return planner.horizontal(now,site);}
 function drawChart(at) {
@@ -309,7 +309,7 @@ function suggested(name,kind,mag){
 // Only the sky preview moves forward. Keep transfers and log entries on real UTC.
 const hours=$('hours');
 for(let h=1;h<=24;h++) hours.add(new Option('In '+h+(h===1?' hour':' hours'),String(h)));
-// Fixed sessions belong to the phone. The Dot only accepts the current clock.
+// Fixed sessions belong to the phone. The Kode Dot only accepts the current clock.
 let session=null,editingOrder=false,previousOrder=null;
 const minute=60000;
 function localInput(t){
@@ -353,7 +353,7 @@ function resetSequence(){
     $('aimFeedback').textContent='';
 }
 // A sample every five minutes. Keep distinct windows if a target dips below
-// the cutoff and returns. Positions for moving bodies are computed on the Dot.
+// the cutoff and returns. Positions for moving bodies are computed on the Kode Dot.
 function planWindows(){
     if(!session || !site)return null;
     const samples=[];
@@ -376,7 +376,7 @@ function planWindows(){
     }));
 }
 function windowLabel(win){
-    if(!win)return 'Moving object. Check its position on the Dot.';
+    if(!win)return 'Moving object. Check its position on the Kode Dot.';
     if(!win.spans.length)return 'Below '+session.floor+'° at every sample';
     const when=t=>localClock(t)+(localInput(t).slice(0,10)===localInput(session.start).slice(0,10)?'':' (+1d)');
     const spans=win.spans.map(s=>s.end===s.start?when(s.start):when(s.start)+'–'+when(s.end)).join(', ');
@@ -478,7 +478,7 @@ function showPreview(anchor){
     if($(anchor).nextElementSibling!==$('preview')) $(anchor).after($('preview'));
     $('preview').hidden=!site;
     $('when').hidden=!future;
-    $('when').textContent=previewLabel()+' · Preview only. The Dot receives the current time.';
+    $('when').textContent=previewLabel()+' · Preview only. The Kode Dot receives the current time.';
     $('skyHeading').textContent=site && future?'Sky preview':'Sky now';
     $('pickHeading').textContent='Above '+previewFloor()+'°'+(site && future?' in preview':' now');
 }
@@ -588,7 +588,7 @@ function listRow(name,ids,remove,schedule=session){
         }));
     }
     if(remove) row.append(addButton('Delete','Delete '+name,()=>{
-        confirmChange(row,'Delete “'+name+'” from this phone? The active plan and Dot will stay unchanged.','Delete',remove);
+        confirmChange(row,'Delete “'+name+'” from this phone? The active plan and your Kode Dot will stay unchanged.','Delete',remove);
     }));
     return row;
 }
@@ -675,7 +675,7 @@ function renderPlan(){
     $('send').disabled=!bluetooth || busy || !(target>=0 || $('useSite').checked || $('useTime').checked || (saved.size && $('useList').checked));
     $('send').hidden=!bluetooth;
     $('mergeNote').hidden=!bluetooth || !saved.size;
-    $('send').textContent=busy?'Waiting for Dot…':'Send to Dot';
+    $('send').textContent=busy?'Waiting for Kode Dot…':'Send to Kode Dot';
     $('options').disabled=busy;
     $('add').disabled=busy;
     for(const b of document.querySelectorAll('[data-go]')) b.disabled=busy;
@@ -698,15 +698,15 @@ function packet(id,plan) {
     return bytes;
 }
 const outcomes={
-    applied:'Applied on the Dot.',
-    declined:'Declined on the Dot. Nothing changed.',
+    applied:'Applied on the Kode Dot.',
+    declined:'Declined on the Kode Dot. Nothing changed.',
     expired:'The review expired. Send again when ready.',
-    full:'The Dot has room for 32 saved objects. Remove some or uncheck Save on Dot.',
+    full:'Your Kode Dot can save 32 objects. Remove some or uncheck Save on Kode Dot.',
     setup:'Include both location and time for first setup.',
-    invalid:'The Dot could not read this request. Check the app version.',
-    closed:'Open Phone on the Dot and try again.',
-    busy:'Finish the current review on the Dot before sending again.',
-    storage:'The Dot could not save the plan. Nothing changed.'
+    invalid:'The Kode Dot could not read this request. Check the app version.',
+    closed:'Open Menu → Phone on your Kode Dot and try again.',
+    busy:'Finish the current review on the Kode Dot before sending again.',
+    storage:'The Kode Dot could not save the plan. Nothing changed.'
 };
 async function sendRequest(build,feedback='feedback'){
     if(busy || !bluetooth) return;
@@ -719,7 +719,7 @@ async function sendRequest(build,feedback='feedback'){
     $('openMap').disabled=$('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
     busy=true;
     renderPlan();
-    report('Choose the Dot paired in KodeOS.');
+    report('Choose your paired Kode Dot.');
     $(feedback).scrollIntoView({block:'center'});
     try{
         device=await navigator.bluetooth.requestDevice({filters:[{services:[uuid(0)]}]});
@@ -729,13 +729,13 @@ async function sendRequest(build,feedback='feedback'){
         const reply=await service.getCharacteristic(uuid(2));
         await send.writeValueWithResponse(payload);
         written=true;
-        report('Waiting for confirmation on the Dot.');
+        report('Waiting for confirmation on the Kode Dot.');
         const end=Date.now()+65000;
         while(Date.now()<end) {
             await new Promise(resolve=>setTimeout(resolve,750));
             const [tx,status]=new TextDecoder().decode(await reply.readValue()).split(' ');
             if(tx!==tag) continue;
-            if(status==='review') { report('Check the details on the Dot and choose Apply or Decline.'); continue; }
+            if(status==='review') { report('Check the details on the Kode Dot and choose Apply or Decline.'); continue; }
             if(!Object.hasOwn(outcomes,status)) break;
             report(outcomes[status]);
             if(status==='applied' && (feedback==='feedback' || feedback==='siteReply')) {
@@ -744,10 +744,10 @@ async function sendRequest(build,feedback='feedback'){
             }
             return;
         }
-        report('No final confirmation received. Check the Dot before sending again.');
+        report('No final confirmation received. Check the Kode Dot before sending again.');
     }catch(error){
-        report(written?'Connection lost. Check the Dot before sending again.':
-            error.name==='NotFoundError'?'No device selected. Pair in KodeOS first and open Phone on the Dot.':
+        report(written?'Connection lost. Check the Kode Dot before sending again.':
+            error.name==='NotFoundError'?'No device selected. Pair in KodeOS first and open Phone on the Kode Dot.':
             'Unable to send. Check Bluetooth, pairing and the Sky Dot version.');
     }finally{
         if(device?.gatt?.connected) device.gatt.disconnect();
@@ -1006,7 +1006,7 @@ function reviewAI(){
     for(const id of reviewed){
         const li=document.createElement('li'),note=document.createElement('small');
         const pos=at(id);
-        note.textContent=types[catalog[id][2]]+(pos?' · '+Math.round(pos.alt)+'° '+(session?'at start':'in preview'):site?' · Check on Dot':'')+
+        note.textContent=types[catalog[id][2]]+(pos?' · '+Math.round(pos.alt)+'° '+(session?'at start':'in preview'):site?' · Check on Kode Dot':'')+
             (saved.has(id)?' · In plan':'');
         li.append(catalog[id][0],note);
         $('reviewTargets').append(li);
@@ -1017,7 +1017,7 @@ function reviewAI(){
     $('appendPlan').textContent=saved.size?'Add '+(count-saved.size)+' new targets':'Use this plan';
     $('replacePlan').hidden=!saved.size;
     $('importStatus').textContent=count>32?'Adding these would exceed 32 targets. Shorten the list or replace the draft.':
-        reviewed.length+' matched. Check the order. The Dot stays unchanged until you send.';
+        reviewed.length+' matched. Check the order. Your Kode Dot stays unchanged until you send.';
 }
 $('checkPlan').onclick=()=>{
     reviewAI();
@@ -1033,7 +1033,7 @@ function useReview(replace){
 }
 $('appendPlan').onclick=()=>useReview(false);
 $('replacePlan').onclick=()=>confirmChange($('replacePrompt'),'Replace the current draft and clear Aim? Saved lists will stay on this phone.','Replace',()=>useReview(true));
-// A shared link can open a review only. Never apply changes or contact a Dot from a URL.
+// A shared link can open a review only. Never apply changes or contact a Kode Dot from a URL.
 function openSharedPlan(){
     if(!location.hash.startsWith('#plan='))return;
     const raw=location.hash.slice(6);

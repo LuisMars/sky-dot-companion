@@ -55,10 +55,13 @@ const fs=require('node:fs');
                 await first.locator('button').click();
             }
             await click('nav [data-go=plan]');
+            assert.equal(await page.textContent('#send'),'Send to Kode Dot');
+            assert.match(await page.textContent('label:has(#useList)'),/Save on Kode Dot/);
             await page.locator('#saved .object').first().locator('button').first().click();
             await capture('web-plan');
             await click('#send');
             await page.waitForFunction(()=>document.querySelector('#feedback').textContent.startsWith('Applied'));
+            assert.equal(await page.textContent('#feedback'),'Applied on the Kode Dot.');
             const bytes=await page.evaluate(()=>window.bytes);
             assert.equal(bytes.length,22);
             fs.writeFileSync('build-sim/from-web.bin',Buffer.from(bytes));

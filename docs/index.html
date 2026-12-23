@@ -10,12 +10,12 @@
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=011-7">
+<link rel="stylesheet" href="style.css?v=011-8">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=011-7"></script>
-<script defer src="app.js?v=011-7"></script>
+<script defer src="sites.js?v=011-8"></script>
+<script defer src="app.js?v=011-8"></script>
 </head>
 <body>
 <header>
@@ -59,7 +59,7 @@
     <div id="placeList"></div>
   </details>
   <div id="siteTransfer" hidden>
-    <p class="note">Open Menu → Phone on the paired Dot. Applying site and time resets alignment.</p>
+    <p class="note">On your Kode Dot, open Menu → Phone. Applying site and time resets alignment.</p>
     <button class="primary" id="sendSite">Send site and time</button>
     <p id="siteReply" role="status"></p>
   </div>
@@ -68,7 +68,7 @@
   <div class="pair tools"><button data-go="lists">Observing lists</button><button data-go="assist">Plan with AI</button></div>
   <div class="pair tools"><button data-go="gear">Equipment</button><button data-go="journal">Logbook</button></div>
   <details><summary>How to connect</summary>
-    <p>Pair only your own trusted phone in KodeOS Bluetooth settings. Pairing also grants console access. Start Sky Dot and open Phone on the Dot. Choose what to share under Plan, then confirm on the Dot.</p>
+    <p>Pair only your own trusted phone in KodeOS Bluetooth settings. Pairing also grants console access. Open Sky Dot on your Kode Dot and choose Menu → Phone. On your phone, choose what to share under Plan. Confirm the transfer on your Kode Dot.</p>
     <p id="support"></p>
     <p>Dim your phone before opening system prompts. The browser controls their colors.</p>
   </details>
@@ -123,18 +123,18 @@
   <p id="aimFeedback" role="status"></p>
   <div class="pair tools"><button data-go="custom">Custom target</button><button data-go="journal">Log observation</button></div>
   <fieldset id="options">
-    <legend>Send to the Dot</legend>
+    <legend>Send to Kode Dot</legend>
     <label><input id="useSite" type="checkbox" disabled>Site <span id="coords">Not set</span></label>
     <label><input id="useTime" type="checkbox" checked>Phone time <time id="planTime"></time></label>
-    <label><input id="useList" type="checkbox" checked>Save on Dot <span id="total"></span></label>
+    <label><input id="useList" type="checkbox" checked>Save on Kode Dot <span id="total"></span></label>
   </fieldset>
   <p id="reset" class="note">Changing site or time ends alignment. Uncheck both to keep tracking.</p>
   <div class="send">
-    <button id="send" class="primary">Send to Dot</button>
+    <button id="send" class="primary">Send to Kode Dot</button>
     <p id="feedback" role="status"></p>
     <p id="instructions" class="note"></p>
   </div>
-  <p class="note" id="mergeNote">New objects append in plan order. Objects already on the Dot keep their positions. To follow the phone order exactly, send one target at a time.</p>
+  <p class="note" id="mergeNote">New objects append in plan order. Objects already on the Kode Dot keep their positions. To follow the phone order exactly, send one target at a time.</p>
 </section>
 <section id="lists" hidden>
   <h1>Observing lists</h1>
@@ -189,7 +189,7 @@
 </section>
 <section id="gear" hidden>
   <h1>Equipment</h1>
-  <p>Match the numbered slots on the Dot. Save each setup before switching scopes or eyepieces.</p>
+  <p>Match the numbered slots on the Kode Dot. Save each setup before switching scopes or eyepieces.</p>
   <fieldset id="gearForm">
     <label for="scope">Telescope</label>
     <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
@@ -204,10 +204,10 @@
       <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
     </div>
     <label>Field stop in mm (0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
-    <label class="check"><input id="ring" type="checkbox">Show field ring on the Dot</label>
+    <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
     <p id="power" aria-live="polite"></p>
     <button id="saveGear" class="wide">Save on phone</button>
-    <p class="note">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Dot.</p>
+    <p class="note">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Kode Dot.</p>
     <button class="primary" id="sendGear">Send equipment</button>
   </fieldset>
   <p id="gearStatus" role="status"></p>
@@ -228,7 +228,7 @@
 </section>
 <section id="journal" hidden>
   <h1>Observing log</h1>
-  <p class="note">Notes stay in this browser. The Dot keeps its own session checklist.</p>
+  <p class="note">Notes stay in this browser. The Kode Dot keeps its own session checklist.</p>
   <label for="logName">Object</label>
   <input id="logName" maxlength="60" placeholder="Object name or catalog ID" list="planned"><datalist id="planned"></datalist>
   <label for="note">Notes</label>
