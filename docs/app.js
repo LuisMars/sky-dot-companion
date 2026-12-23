@@ -778,17 +778,25 @@ setInterval(refresh,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
 // Ask the controlling worker to check its own complete, versioned cache.
 const unavailable='Offline files unavailable. Keep this tab open.';
+const pageRelease=new URL(document.currentScript.src).searchParams.get('v');
+let cacheCheck=0;
 function checkOffline(){
+    const check=++cacheCheck;
     const controller=navigator.serviceWorker.controller;
     if(!controller) { $('offline').textContent=unavailable; return; }
     const channel=new MessageChannel();
-    const timeout=setTimeout(()=>{channel.port1.close();$('offline').textContent=unavailable;},4000);
+    const timeout=setTimeout(()=>{
+        channel.port1.close();
+        if(check===cacheCheck)$('offline').textContent=unavailable;
+    },10000);
     channel.port1.onmessage=event=>{
         clearTimeout(timeout);
         channel.port1.close();
+        if(check!==cacheCheck)return;
         $('offline').textContent=event.data===true?'Ready offline · Sky and catalog':unavailable;
     };
-    controller.postMessage('check-cache',[channel.port2]);
+    // A previous worker may still control this tab while the new cache installs.
+    controller.postMessage('check-cache:'+pageRelease,[channel.port2]);
 }
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol!=='file:') {
     const initial=setTimeout(()=>{$('offline').textContent=unavailable;},15000);
