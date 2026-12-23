@@ -20,7 +20,8 @@ const Equipment=(()=>{
             version:{type:'integer',const:1},
             activeScope:integer(1,3),
             fieldRing:{type:'boolean'},
-            telescopes:slots(3,{apertureMm:integer(20,1000),focalLengthMm:integer(100,9999),eyepieceSlot:integer(1,4)},{
+            telescopes:slots(3,{apertureMm:integer(20,1000),focalLengthMm:integer(100,9999)},{
+                eyepieceSlot:{...integer(1,4),description:'Omit to keep the eyepiece assigned to this telescope on the phone.'},
                 barlowFactor:{...mm(1,5),description:'Barlow magnification. Use 1 for none and specify the telescope focal length without it.'},
                 barlowInUse:{type:'boolean',description:'True only when the configured Barlow is fitted.'}
             }),

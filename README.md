@@ -74,6 +74,8 @@ The backup includes three telescope slots, four shared eyepiece slots, their ass
 
 Open **Set up with AI → Copy AI prompt**, paste it into your preferred chat and give it the specifications and slot numbers you want to change. The prompt uses an example and does not include your own gear. If you want help editing an existing setup, include the JSON you choose to share. Ask for the JSON object alone and paste it into **Import equipment**. Check any suggested measurements against your own equipment.
 
+For telescope-only edits, use `"eyepieces": []` and omit `eyepieceSlot` to keep each telescope’s current eyepiece. A new phone starts with example assignments. Setting `barlowFactor` makes a Barlow available for comparison. Add `"barlowInUse": true` only if it is fitted. Omitting that flag keeps the saved state. Review the assignments and fitted state before saving.
+
 [Review an example change](https://luismars.github.io/sky-dot-companion/?gear=1#equipment=%7B%22version%22%3A1%2C%22activeScope%22%3A2%2C%22fieldRing%22%3Atrue%2C%22telescopes%22%3A%5B%7B%22slot%22%3A2%2C%22name%22%3A%22Travel%2090%22%2C%22apertureMm%22%3A90%2C%22focalLengthMm%22%3A625%2C%22eyepieceSlot%22%3A3%7D%5D%2C%22eyepieces%22%3A%5B%7B%22slot%22%3A3%2C%22name%22%3A%22Wide%22%2C%22focalLengthMm%22%3A12.5%2C%22apparentFieldDeg%22%3A62%2C%22fieldStopMm%22%3A11%7D%5D%7D) · [Equipment JSON Schema](https://luismars.github.io/sky-dot-companion/equipment.schema.json)
 
 ```json

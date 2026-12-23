@@ -1309,6 +1309,20 @@ function reviewAI(){
         reviewed.length+' matched. Check the order. Your Kode Dot stays unchanged until you send.';
 }
 $('checkPlan').onclick=()=>{
+    const text=unwrapJSON($('incoming').value);
+    if(text.startsWith('{') && /"(telescopes|eyepieces)"\s*:/.test(text)){
+        resetReview();
+        if($('gearJSON').value.trim() && $('gearJSON').value.trim()!==text){
+            $('importStatus').textContent='Equipment detected. Finish the current import in Gear → Files & AI first.';
+            $('importStatus').scrollIntoView({block:'center'});
+            return;
+        }
+        go('gear');
+        showGearPanel('gearTools');
+        $('gearJSON').value=text;
+        reviewGear();
+        return;
+    }
     reviewAI();
     $('importStatus').scrollIntoView({block:'center'});
 };
@@ -1346,6 +1360,11 @@ openSharedPlan();
 // A backup contains only optics and their phone labels. File, paste and MCP
 // links share the same review path and never invoke Bluetooth.
 const maxGearLength=16384;
+function unwrapJSON(value){
+    const text=value.trim();
+    const block=text.match(/^```(?:json)?\s*\n([\s\S]*?)\n\s*```$/i);
+    return block?block[1].trim():text;
+}
 let gearReview=null, readGeneration=0;
 function clearGearReview(message=''){
     ++readGeneration;
@@ -1374,14 +1393,12 @@ function gearDiff(before,after){
 }
 function reviewGear(fromDevice=false){
     clearGearReview();
-    if(gearDirty){
-        $('gearResult').textContent='Save your edits in Setup or discard them before reviewing. Your import will stay here.';
-        return;
-    }
     try{
+        if(gearDirty)throw Error('Save your edits in Setup or discard them before reviewing. Your import will stay here.');
         const raw=$('gearJSON').value.trim();
+        if(!raw)throw Error('Paste equipment JSON or choose a backup file first.');
         if(raw.length>maxGearLength)throw Error('Use an equipment file up to 16 KB.');
-        const parsed=JSON.parse(raw);
+        const parsed=JSON.parse(unwrapJSON(raw));
         const next=Equipment.merge(kit,parsed);
         const changes=gearDiff(Equipment.backup(kit),Equipment.backup(next));
         if(!changes.length){
@@ -1401,14 +1418,17 @@ function reviewGear(fromDevice=false){
         }
         gearReview=next;
         $('gearReview').hidden=false;
-        $('gearResult').textContent='Review '+changes.length+(changes.length===1?' change':' changes')+' before saving.';
+        const kept=parsed.telescopes.filter(s=>s.eyepieceSlot===undefined).map(s=>s.slot);
+        $('gearResult').textContent='Review '+changes.length+(changes.length===1?' change':' changes')+' before saving.'+
+            (kept.length?' Keeping current eyepiece assignments for '+(kept.length===1?'scope ':'scopes ')+kept.join(', ')+'.':'');
     }catch(error){
         clearGearReview(error instanceof SyntaxError?'Paste just the JSON object or choose a Sky Dot equipment backup.':error.message);
+    }finally{
+        $('gearResult').scrollIntoView({block:'start'});
     }
-    $('gearResult').scrollIntoView({block:'center'});
 }
 $('gearJSON').oninput=()=>{syncReview=false;clearGearReview();$('gearFile').value='';};
-$('reviewGear').onclick=reviewGear;
+$('reviewGear').onclick=()=>reviewGear();
 $('gearFile').onchange=async()=>{
     const file=$('gearFile').files[0];
     if(!file)return;
@@ -1458,6 +1478,7 @@ $('gearPrompt').value=[
     'Help me set up my real telescope equipment in Sky Dot. Ask which numbered slots to update and ask for missing specifications. Never invent product details. Use 0 for an unknown field stop.',
     'Return only a JSON object with version 1 and both arrays. Include only the slots I want to change. Omit activeScope and fieldRing to preserve them. Omit name to keep a label. Use [] for an unchanged group.',
     'Scope slots 1–3. Aperture 20–1000 mm and focal length 100–9999 mm in whole numbers. Eyepiece slots 1–4 are shared. Focal length 1–80 mm and field stop 0–60 mm to one decimal. Apparent field 20–120 whole degrees. Names up to 40 characters.',
+    'Omit eyepieceSlot to keep a telescope’s current eyepiece. Omit barlowInUse to keep its fitted state. A barlowFactor alone specifies an available Barlow.',
     'For each eyepiece, set includeInSuggestions to false for unused slots or true to compare it.',
     'Each telescope can include barlowFactor (1 for none, otherwise 1.1 to 5 in tenths) and barlowInUse (boolean). Enter the focal length without that Barlow.',
     'Example format only. Replace these examples with my specifications.',
@@ -1500,9 +1521,10 @@ function openSharedEquipment(){
 }
 window.addEventListener('hashchange',openSharedEquipment);
 const route=new URLSearchParams(location.search);
-if(view==='site' && ['gear','files','sync'].some(key=>route.get(key)==='1')){
+const openFiles=route.get('files')==='1' || route.get('review')==='gear';
+if(view==='site' && (openFiles || route.get('gear')==='1' || route.get('sync')==='1')){
     go('gear');
     if(route.get('sync')==='1')showGearPanel('syncPanel');
-    else if(route.get('files')==='1')showGearPanel('gearTools');
+    else if(openFiles)showGearPanel('gearTools');
 }
 openSharedEquipment();

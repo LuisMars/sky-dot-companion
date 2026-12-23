@@ -27,6 +27,11 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             const input=id=>p.inputValue('#'+id);
             const open=async()=>{await p.click('#site [data-go=gear]');await p.click('[aria-controls=gearTools]');};
             const data=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(gearKey)));
+            const visibleResult=async()=>{
+                const result=await p.locator('#gearResult').boundingBox();
+                const nav=await p.locator('nav').boundingBox();
+                assert(result && result.y>=0 && result.y+result.height<=nav.y,'Review feedback must be visible above navigation');
+            };
             const shot=async label=>{
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
                 await p.screenshot({path:'build-sim/gear-'+label+'-'+width+'.png'});
@@ -87,6 +92,7 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             await p.click('#gearAI>summary');
             for(const bad of ['{','a'.repeat(16500),...[
                 {...patch,version:2},{...patch,latitude:10},{...patch,eyepieces:[...patch.eyepieces,...patch.eyepieces]},
+                {...patch,telescopes:[{slot:1,apertureMm:80,focalLengthMm:500,eyepieceSlot:5}]},
                 {...patch,eyepieces:[{...patch.eyepieces[0],slot:0}]},
                 {...patch,eyepieces:[{...patch.eyepieces[0],focalLengthMm:12.51}]},
                 {...patch,eyepieces:[{...patch.eyepieces[0],extra:1}]},
@@ -96,6 +102,7 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
                 await click('reviewGear');
                 assert(await p.isHidden('#applyGear'));
                 assert(await p.textContent('#gearResult'));
+                await visibleResult();
                 assert.deepEqual(await data(),original);
             }
             await fill('gearJSON',JSON.stringify(patch));
@@ -143,6 +150,35 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             await p.waitForSelector('#gearFile');
             assert.equal(await input('scopeName'),'Travel 90');
             assert.equal((await p.evaluate(async()=>await (await fetch('equipment.schema.json')).json())).properties.version.const,1);
+            const partial={version:1,telescopes:[1,2].map(slot=>({
+                slot,name:'Refractor '+slot,apertureMm:80,focalLengthMm:500,barlowFactor:slot+1
+            })),eyepieces:[]};
+            const text=JSON.stringify(partial);
+            await fill('gearJSON',text);
+            await click('reviewGear');
+            await visibleResult();
+            assert.match(await p.innerText('#gearResult'),/assignments for scopes 1, 2/);
+            assert.equal(await p.locator('#gearChanges strong:visible').count(),2);
+            assert.equal(await p.locator('#gearChanges small:visible').count(),2);
+            assert.match(await p.innerText('#gearChanges'),/Eyepiece 3 · 3× Barlow off/);
+            assert.deepEqual(await data(),changed);
+            await click('cancelGear');
+            await p.click('nav [data-go=site]');
+            await p.click('#site [data-go=assist]');
+            await fill('incoming','```json\n'+text+'\n```');
+            await click('checkPlan');
+            await visibleResult();
+            await click('applyGear');
+            const updated=await data();
+            assert.deepEqual(updated.scopes,[[80,500,0,2,false],[80,500,2,3,false],changed.scopes[2]]);
+            assert.deepEqual(updated.lenses,changed.lenses);
+            assert.equal(updated.active,changed.active);
+            await fill('gearJSON',text);
+            await click('reviewGear');
+            await visibleResult();
+            assert.match(await p.innerText('#gearResult'),/matches/);
+            assert(await p.isHidden('#applyGear'));
+            assert.equal(await p.evaluate(()=>!!window.sent),false);
             await p.close();
             assert.deepEqual(errors,[]);
             console.log(width+' px · old slots, phone migration, import review, draft protection, offline links and transfer bytes passed');

@@ -167,8 +167,9 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #gearTools summary{font-weight:600}
 #gearTools details{margin:14px 0}
 #gearTools a{color:inherit;text-underline-offset:3px}
-#gearTransfer :is(p,small,strong),
+#gearTransfer :is(p,small,strong),#kitSummary,#gearChanges>div{overflow-wrap:anywhere}
 #gearTransfer p:empty{display:none}
+#gearResult{font-weight:600}
 #gearTransfer .pair button{min-width:0;padding:8px 4px}
 #gearFile{padding:7px;font-size:.92rem}
 #gearFile::file-selector-button{color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:40px}

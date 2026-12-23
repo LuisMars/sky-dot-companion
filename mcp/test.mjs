@@ -32,8 +32,11 @@ try{
     assert.deepEqual(travelReview.equipment,travelKit);
     assert.deepEqual(JSON.parse(decodeURIComponent(new URL(travelReview.reviewUrl).hash.slice(11))),travelKit);
     await result('build_sky_equipment',{version:1,telescopes:[],eyepieces:[lens]});
+    const partial={version:1,telescopes:[{slot:2,apertureMm:90,focalLengthMm:625,barlowFactor:2}],eyepieces:[]};
+    assert.deepEqual((await result('build_sky_equipment',partial)).equipment,partial);
     for(const bad of [{version:2},{site:[1,2]},{telescopes:[scope,scope]},{telescopes:[],eyepieces:[]},
         {telescopes:[{...scope,barlowFactor:5.1}]},
+        {telescopes:[{...scope,eyepieceSlot:0}]},
         {eyepieces:[{...lens,slot:0}]},{eyepieces:[{...lens,focalLengthMm:10.15}]},
         {telescopes:[{...scope,apertureMm:1001}]},{eyepieces:[{...lens,name:'a'.repeat(41)}]},
         {eyepieces:[{...lens,fieldStopMm:0,focalLengthMm:80,apparentFieldDeg:120}],telescopes:[{...scope,focalLengthMm:100}]}]){

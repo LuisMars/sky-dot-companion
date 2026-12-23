@@ -50,7 +50,8 @@
           "eyepieceSlot": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 4,
+            "description": "Omit to keep the eyepiece assigned to this telescope on the phone."
           },
           "barlowFactor": {
             "type": "number",
@@ -67,8 +68,7 @@
         "required": [
           "slot",
           "apertureMm",
-          "focalLengthMm",
-          "eyepieceSlot"
+          "focalLengthMm"
         ]
       }
     },
