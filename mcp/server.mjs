@@ -4,12 +4,13 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 import makePlanner from '../docs/planner.js';
+import Equipment from '../docs/equipment.js';
 
 // Parse the data section of the same offline catalog served to phones.
 const data=readFileSync(new URL('../docs/catalog.js',import.meta.url),'utf8').trim();
 const rows=JSON.parse(data.slice(data.indexOf('const catalog=')+'const catalog='.length,-1));
 const planner=makePlanner(rows);
-const server=new McpServer({name:'sky-dot-companion',version:'0.1.0'});
+const server=new McpServer({name:'sky-dot-companion',version:'0.2.0'});
 const annotations={readOnlyHint:true,destructiveHint:false,openWorldHint:false};
 const answer=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
 const problem=text=>({content:[{type:'text',text}],isError:true});
@@ -46,6 +47,35 @@ server.registerTool('build_sky_plan',{
     try{
         const names=planner.resolve(targets).map(i=>rows[i][0]);
         return answer({targets:names,reviewUrl:'https://luismars.github.io/sky-dot-companion/#plan='+encodeURIComponent(JSON.stringify(names))});
+    }catch(error){return problem(error.message);}
+});
+// Expose the same slots, units and ranges as the offline phone editor.
+function equipmentInput(spec){
+    let rule;
+    switch(spec.type){
+    case 'object':
+        rule=z.strictObject(Object.fromEntries(Object.entries(spec.properties).map(([key,field])=>{
+            const input=equipmentInput(field);
+            return [key,spec.required.includes(key)?input:input.optional()];
+        })));
+        break;
+    case 'array':rule=z.array(equipmentInput(spec.items)).max(spec.maxItems);break;
+    case 'string':rule=z.string().max(spec.maxLength).regex(new RegExp(spec.pattern));break;
+    case 'boolean':rule=z.boolean();break;
+    case 'integer':rule=spec.const!==undefined?z.literal(spec.const):z.int().min(spec.minimum).max(spec.maximum);break;
+    case 'number':rule=z.number().min(spec.minimum).max(spec.maximum).multipleOf(spec.multipleOf);break;
+    default:throw Error('Unsupported equipment type');
+    }
+    return spec.description?rule.describe(spec.description):rule;
+}
+server.registerTool('build_sky_equipment',{
+    description:'Prepare a Sky Dot equipment backup or selected slots and a phone review link. Ask for missing specifications and slot numbers. Use [] for an unchanged group. Link contains equipment and labels. No access to saved gear or Bluetooth.',
+    inputSchema:equipmentInput(Equipment.schema),annotations
+},async input=>{
+    try{
+        const equipment=Equipment.validate(input);
+        const reviewUrl='https://luismars.github.io/sky-dot-companion/?gear=1#equipment='+encodeURIComponent(JSON.stringify(equipment));
+        return answer({equipment,reviewUrl});
     }catch(error){return problem(error.message);}
 });
 await server.connect(new StdioServerTransport());

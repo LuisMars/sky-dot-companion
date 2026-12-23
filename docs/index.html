@@ -10,12 +10,13 @@
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=011-8">
+<link rel="stylesheet" href="style.css?v=011-9">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=011-8"></script>
-<script defer src="app.js?v=011-8"></script>
+<script defer src="sites.js?v=011-9"></script>
+<script defer src="equipment.js?v=011-9"></script>
+<script defer src="app.js?v=011-9"></script>
 </head>
 <body>
 <header>
@@ -189,16 +190,46 @@
 </section>
 <section id="gear" hidden>
   <h1>Equipment</h1>
-  <p>Match the numbered slots on the Kode Dot. Save each setup before switching scopes or eyepieces.</p>
+  <p class="note" id="kitSummary"></p>
+  <details id="gearTools">
+    <summary>Import, export &amp; AI</summary>
+    <fieldset id="gearTransfer">
+      <h2>Move equipment</h2>
+      <p class="note">Back up all three telescopes, four shared eyepieces and the field ring. The file excludes sites, plans and notes.</p>
+      <div class="pair tools"><button id="backupGear">Download JSON</button><button id="copyGear">Copy JSON</button></div>
+      <p id="backupStatus" role="status"></p>
+      <details id="gearAI">
+        <summary>Set up with AI</summary>
+        <p>Copy this prompt into your chat and describe your gear. Check the numbers against your equipment before saving.</p>
+        <textarea id="gearPrompt" rows="5" readonly aria-label="Equipment prompt"></textarea>
+        <button id="copyGearPrompt" class="wide">Copy AI prompt</button>
+        <p id="gearCopyStatus" role="status"></p>
+      </details>
+      <h2>Import equipment</h2>
+      <p class="note">Choose a backup or paste JSON from a chat. <a href="equipment.schema.json" target="_blank" rel="noopener">JSON schema ↗</a></p>
+      <input id="gearFile" type="file" accept=".json,application/json" aria-label="Choose equipment file">
+      <textarea id="gearJSON" rows="4" placeholder="Paste equipment JSON" aria-label="Equipment JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <button id="reviewGear" class="wide">Review changes</button>
+      <p id="gearResult" role="status"></p>
+      <div id="gearReview" hidden>
+        <div id="gearChanges"></div>
+        <p class="note">Only the listed changes will be saved on this phone. Sending to Kode Dot is a separate step.</p>
+        <div class="pair tools"><button id="applyGear" class="primary">Save changes</button><button id="cancelGear">Cancel</button></div>
+      </div>
+    </fieldset>
+  </details>
+  <p class="note">Save before switching slots. Names stay on the phone when you send a setup.</p>
   <fieldset id="gearForm">
     <label for="scope">Telescope</label>
     <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
+    <label>Name (optional)<input id="scopeName" maxlength="40" autocomplete="off" placeholder="Telescope name"></label>
     <div class="twocol">
       <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
       <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
     </div>
     <label for="lens">Shared eyepiece</label>
     <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
+    <label>Name (optional)<input id="lensName" maxlength="40" autocomplete="off" placeholder="Eyepiece name"></label>
     <div class="twocol">
       <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
       <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
@@ -207,6 +238,7 @@
     <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
     <p id="power" aria-live="polite"></p>
     <button id="saveGear" class="wide">Save on phone</button>
+    <button id="discardGear" class="wide" hidden>Discard edits</button>
     <p class="note">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Kode Dot.</p>
     <button class="primary" id="sendGear">Send equipment</button>
   </fieldset>

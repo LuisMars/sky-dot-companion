@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://luismars.github.io/sky-dot-companion/equipment.schema.json",
+  "title": "Sky Dot equipment v1",
+  "description": "Full backup or selected slots. Include both arrays, using [] for an unchanged group. Slot numbers start at 1. The phone checks unique slots and the active field ring before saving.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "activeScope": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "fieldRing": {
+      "type": "boolean"
+    },
+    "telescopes": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Use each slot once. Omitted slots are unchanged.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Optional phone label. Use an empty string to clear it."
+          },
+          "apertureMm": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 1000
+          },
+          "focalLengthMm": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 9999
+          },
+          "eyepieceSlot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "slot",
+          "apertureMm",
+          "focalLengthMm",
+          "eyepieceSlot"
+        ]
+      }
+    },
+    "eyepieces": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Use each slot once. Omitted slots are unchanged.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Optional phone label. Use an empty string to clear it."
+          },
+          "focalLengthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80,
+            "multipleOf": 0.1
+          },
+          "apparentFieldDeg": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 120
+          },
+          "fieldStopMm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "multipleOf": 0.1,
+            "description": "Use 0 for an unknown field stop."
+          }
+        },
+        "required": [
+          "slot",
+          "focalLengthMm",
+          "apparentFieldDeg",
+          "fieldStopMm"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "telescopes",
+    "eyepieces"
+  ],
+  "anyOf": [
+    {
+      "properties": {
+        "telescopes": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "eyepieces": {
+          "minItems": 1
+        }
+      }
+    }
+  ]
+}

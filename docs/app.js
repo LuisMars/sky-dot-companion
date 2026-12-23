@@ -716,7 +716,7 @@ async function sendRequest(build,feedback='feedback'){
     const report=s=>$(feedback).textContent=s;
     const payload=build(id);
     removeRecovery();
-    $('openMap').disabled=$('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
+    $('gearTransfer').disabled=$('openMap').disabled=$('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
     busy=true;
     renderPlan();
     report('Choose your paired Kode Dot.');
@@ -753,7 +753,7 @@ async function sendRequest(build,feedback='feedback'){
         if(device?.gatt?.connected) device.gatt.disconnect();
         busy=false;
         $('locate').disabled=!window.isSecureContext || !navigator.geolocation;
-        $('openMap').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=false;
+        $('gearTransfer').disabled=$('openMap').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=false;
         renderPlan();
     }
 };
@@ -810,16 +810,18 @@ function remember(key,value){
 }
 const defaults={active:0,ring:false,scopes:[[200,1200,0],[80,480,1],[150,750,0]],
     lenses:[[25,50,0],[32,50,0],[12.5,60,0],[6,68,0]]};
-const valid=(x,min,max,scale=1)=>Number.isInteger(x*scale) && typeof x==='number' && x>=min && x<=max;
-function validKit(k){
-    return k && valid(k.active,0,2) && typeof k.ring==='boolean' &&
-        Array.isArray(k.scopes) && k.scopes.length===3 &&
-        k.scopes.every(s=>Array.isArray(s) && valid(s[0],20,1000) && valid(s[1],100,9999) && valid(s[2],0,3)) &&
-        Array.isArray(k.lenses) && k.lenses.length===4 &&
-        k.lenses.every(l=>Array.isArray(l) && valid(l[0],1,80,10) && valid(l[1],20,120) && valid(l[2],0,60,10));
+function loadKit(){
+    const existing=stored(gearKey,null);
+    try{
+        const data=Equipment.validate(Equipment.backup(existing || defaults));
+        if(data.telescopes.length!==3 || data.eyepieces.length!==4)throw Error();
+        return Equipment.merge(defaults,data);
+    }catch{
+        return Equipment.merge(defaults,Equipment.backup(defaults));
+    }
 }
-const localKit=stored(gearKey,null);
-let kit=validKit(localKit)?localKit:defaults;
+let kit=loadKit();
+let gearDirty=false;
 const number=id=>$(id).valueAsNumber;
 function previewGear(){
     const a=number('aperture'), f=number('tube'), e=number('focal'), field=number('afov'), stop=number('stop');
@@ -832,32 +834,63 @@ function previewGear(){
     return ok;
 }
 function showLens(){
-    const [e,angle,stop]=kit.lenses[Number($('lens').value)];
+    const i=Number($('lens').value), [e,angle,stop]=kit.lenses[i];
+    $('lensName').value=kit.lensNames[i];
     $('focal').value=e; $('afov').value=angle; $('stop').value=stop;
     previewGear();
 }
-function showGear(){
-    $('scope').value=kit.active;
-    const [a,f,l]=kit.scopes[kit.active];
+function showGear(index=kit.active){
+    function options(id,names,label){
+        names.forEach((name,i)=>$(id).options[i].textContent=label+' '+(i+1)+(name?' · '+name:''));
+    }
+    options('scope',kit.scopeNames,'Scope');
+    options('lens',kit.lensNames,'Eyepiece');
+    $('scope').value=index;
+    $('scopeName').value=kit.scopeNames[index];
+    const [a,f,l]=kit.scopes[index];
     $('aperture').value=a; $('tube').value=f; $('lens').value=l;
     $('ring').checked=kit.ring;
     showLens();
+    const [aperture,tube,lens]=kit.scopes[kit.active];
+    $('kitSummary').textContent=(stored(gearKey,null)?'Active · ':'Example · ')+(kit.scopeNames[kit.active] || 'Scope '+(kit.active+1))+
+        ' · '+aperture+'/'+tube+' mm · '+kit.lenses[lens][0]+' mm eyepiece';
 }
 $('scope').onchange=()=>{
-    kit.active=Number($('scope').value);
-    showGear();
+    showGear(Number($('scope').value));
     $('gearStatus').textContent='Save to remember this scope.';
 };
 $('lens').onchange=()=>{showLens();$('gearStatus').textContent='Save to remember this eyepiece.';};
-$('gearForm').oninput=()=>{previewGear();$('gearStatus').textContent='';};
+$('gearForm').oninput=()=>{
+    gearDirty=true;
+    $('discardGear').hidden=false;
+    clearGearReview();
+    previewGear();
+    $('gearStatus').textContent=$('backupStatus').textContent='';
+};
+$('discardGear').onclick=()=>{
+    gearDirty=false;
+    $('discardGear').hidden=true;
+    $('gearStatus').textContent=$('backupStatus').textContent='';
+    showGear();
+    clearGearReview();
+};
 function saveGear(){
-    if(!previewGear()) return false;
-    const index=Number($('scope').value), lens=Number($('lens').value);
-    kit.scopes[index]=[number('aperture'),number('tube'),lens];
-    kit.lenses[lens]=[number('focal'),number('afov'),number('stop')];
-    kit.active=index;
-    kit.ring=$('ring').checked;
+    if(!previewGear())return false;
+    const index=Number($('scope').value),lens=Number($('lens').value);
+    const draft=Equipment.backup(kit);
+    draft.telescopes[index]={slot:index+1,name:$('scopeName').value,apertureMm:number('aperture'),
+        focalLengthMm:number('tube'),eyepieceSlot:lens+1};
+    draft.eyepieces[lens]={slot:lens+1,name:$('lensName').value,focalLengthMm:number('focal'),
+        apparentFieldDeg:number('afov'),fieldStopMm:number('stop')};
+    draft.activeScope=index+1;
+    draft.fieldRing=$('ring').checked;
+    try{kit=Equipment.merge(kit,draft);}
+    catch(error){$('gearStatus').textContent=error.message;return false;}
+    gearDirty=false;
+    $('discardGear').hidden=true;
+    clearGearReview();
     $('gearStatus').textContent=remember(gearKey,kit)?'Saved on this phone.':'Storage unavailable. Kept in this tab only.';
+    showGear();
     return true;
 }
 function gearPacket(id){
@@ -943,12 +976,13 @@ $('record').onclick=()=>{
     $('logStatus').textContent='Observation saved.';
     renderLog();
 };
-$('exportLog').onclick=()=>{
-    const url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}));
+function downloadJSON(name,data){
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
     const a=document.createElement('a');
-    a.href=url; a.download='sky-dot-log.json'; a.click();
+    a.href=url; a.download=name; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
-};
+}
+$('exportLog').onclick=()=>downloadJSON('sky-dot-log.json',journal);
 
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
@@ -1053,3 +1087,152 @@ function openSharedPlan(){
 }
 window.addEventListener('hashchange',openSharedPlan);
 openSharedPlan();
+
+// A backup contains only optics and their phone labels. File, paste and MCP
+// links share the same review path and never invoke Bluetooth.
+const maxGearLength=16384;
+let gearReview=null, readGeneration=0;
+function clearGearReview(message=''){
+    ++readGeneration;
+    gearReview=null;
+    $('gearReview').hidden=true;
+    $('gearChanges').replaceChildren();
+    $('gearResult').textContent=message;
+}
+function gearDiff(before,after){
+    const changes=[];
+    const row=(label,oldValue,newValue)=>{
+        if(oldValue===newValue)return;
+        changes.push({label,oldValue,newValue});
+    };
+    const scope=s=>[s.name,s.apertureMm+'/'+s.focalLengthMm+' mm','Eyepiece '+s.eyepieceSlot].filter(Boolean).join(' · ');
+    const lens=e=>[e.name,e.focalLengthMm+' mm',e.apparentFieldDeg+'°',e.fieldStopMm?e.fieldStopMm+' mm stop':'Stop unknown'].filter(Boolean).join(' · ');
+    after.telescopes.forEach((s,i)=>row('Scope '+s.slot,scope(before.telescopes[i]),scope(s)));
+    after.eyepieces.forEach((e,i)=>{
+        const scopes=after.telescopes.filter(s=>s.eyepieceSlot===e.slot).map(s=>s.slot);
+        row('Eyepiece '+e.slot+(scopes.length?' · used by '+(scopes.length>1?'scopes ':'scope ')+scopes.join(', '):''),
+            lens(before.eyepieces[i]),lens(e));
+    });
+    row('Active telescope','Scope '+before.activeScope,'Scope '+after.activeScope);
+    row('Field ring',before.fieldRing?'On':'Off',after.fieldRing?'On':'Off');
+    return changes;
+}
+function reviewGear(){
+    clearGearReview();
+    if(gearDirty){
+        $('gearResult').textContent='Save your edits below or discard them before reviewing. Your import will stay here.';
+        return;
+    }
+    try{
+        const raw=$('gearJSON').value.trim();
+        if(raw.length>maxGearLength)throw Error('Use an equipment file up to 16 KB.');
+        const parsed=JSON.parse(raw);
+        const next=Equipment.merge(kit,parsed);
+        const changes=gearDiff(Equipment.backup(kit),Equipment.backup(next));
+        if(!changes.length){
+            $('gearResult').textContent='This matches the equipment shown on this phone.';
+            return;
+        }
+        for(const {label,oldValue,newValue} of changes){
+            const item=document.createElement('div'),title=document.createElement('strong'),was=document.createElement('small');
+            title.textContent=label;
+            was.textContent='Was '+oldValue;
+            item.append(title,was,document.createTextNode('Now '+newValue));
+            $('gearChanges').append(item);
+        }
+        gearReview=next;
+        $('gearReview').hidden=false;
+        $('gearResult').textContent='Review '+changes.length+(changes.length===1?' change':' changes')+' before saving.';
+    }catch(error){
+        clearGearReview(error instanceof SyntaxError?'Paste just the JSON object or choose a Sky Dot equipment backup.':error.message);
+    }
+    $('gearResult').scrollIntoView({block:'center'});
+}
+$('gearJSON').oninput=()=>{clearGearReview();$('gearFile').value='';};
+$('reviewGear').onclick=reviewGear;
+$('gearFile').onchange=async()=>{
+    const file=$('gearFile').files[0];
+    if(!file)return;
+    $('gearJSON').value='';
+    clearGearReview();
+    const generation=readGeneration;
+    if(file.size>maxGearLength){clearGearReview('Use an equipment file up to 16 KB.');return;}
+    try{
+        const text=await file.text();
+        if(generation!==readGeneration)return;
+        $('gearJSON').value=text;
+        reviewGear();
+    }catch{if(generation===readGeneration)clearGearReview('Could not read the file. Try pasting the JSON.');}
+};
+function finishGear(message){
+    clearGearReview(message);
+    $('gearJSON').value=$('gearFile').value=$('backupStatus').textContent='';
+    $('gearResult').scrollIntoView({block:'center'});
+}
+$('cancelGear').onclick=()=>finishGear('Cancelled. Equipment unchanged.');
+$('applyGear').onclick=()=>{
+    if(!gearReview || busy || gearDirty)return;
+    if(!remember(gearKey,gearReview)){
+        $('gearResult').textContent='Storage unavailable. Nothing changed. Keep your backup and try again.';
+        return;
+    }
+    kit=gearReview;
+    showGear();
+    $('gearStatus').textContent='';
+    finishGear('Equipment saved on this phone. Send a setup separately when ready.');
+};
+window.addEventListener('storage',event=>{
+    if(event.key!==gearKey && event.key!==null)return;
+    if(gearDirty){clearGearReview('Equipment changed in another tab. Check your edits before saving.');return;}
+    kit=loadKit();
+    showGear();
+    clearGearReview('Equipment changed in another tab. Review again before saving.');
+});
+$('gearPrompt').value=[
+    'Help me set up my real telescope equipment in Sky Dot. Ask which numbered slots to update and ask for missing specifications. Never invent product details. Use 0 for an unknown field stop.',
+    'Return only a JSON object with version 1 and both arrays. Include only the slots I want to change. Omit activeScope and fieldRing to preserve them. Omit name to keep a label. Use [] for an unchanged group.',
+    'Scope slots 1–3. Aperture 20–1000 mm and focal length 100–9999 mm in whole numbers. Eyepiece slots 1–4 are shared. Focal length 1–80 mm and field stop 0–60 mm to one decimal. Apparent field 20–120 whole degrees. Names up to 40 characters.',
+    'Example format only. Replace these examples with my specifications.',
+    '{"version":1,"activeScope":1,"fieldRing":false,"telescopes":[{"slot":1,"name":"Travel scope","apertureMm":80,"focalLengthMm":480,"eyepieceSlot":2}],"eyepieces":[{"slot":2,"name":"Wide","focalLengthMm":24,"apparentFieldDeg":68,"fieldStopMm":0}]}',
+    'Schema '+Equipment.schema.$id
+].join('\n');
+async function copyEquipment(text,status,fallback){
+    try{
+        await navigator.clipboard.writeText(text);
+        status.textContent='Copied. Paste into your chosen app.';
+    }catch{status.textContent=fallback;}
+}
+$('copyGearPrompt').onclick=()=>copyEquipment($('gearPrompt').value,$('gearCopyStatus'),'Select the prompt above and copy it manually.');
+function exportGear(copy){
+    if(gearDirty){$('backupStatus').textContent='Save your edits below before exporting.';return;}
+    const doc=Equipment.backup(kit);
+    if(copy)copyEquipment(JSON.stringify(doc,null,2),$('backupStatus'),'Clipboard unavailable. Download JSON instead.');
+    else{
+        downloadJSON('sky-dot-equipment.json',doc);
+        $('backupStatus').textContent='Equipment backup prepared.';
+    }
+}
+$('copyGear').onclick=()=>exportGear(true);
+$('backupGear').onclick=()=>exportGear(false);
+function openSharedEquipment(){
+    if(!location.hash.startsWith('#equipment='))return;
+    const raw=location.hash.slice('#equipment='.length);
+    history.replaceState(null,'',location.pathname+location.search);
+    go('gear');
+    $('gearTools').open=true;
+    if($('gearJSON').value.trim()){
+        clearGearReview('An import is already open. Finish or clear it before reopening the link.');
+        return;
+    }
+    try{
+        if(raw.length>maxGearLength)throw Error();
+        $('gearJSON').value=decodeURIComponent(raw);
+        reviewGear();
+    }catch{clearGearReview('Invalid equipment link. Try a JSON backup.');}
+}
+window.addEventListener('hashchange',openSharedEquipment);
+if(location.search==='?gear=1' && view==='site'){
+    go('gear');
+    $('gearTools').open=true;
+}
+openSharedEquipment();

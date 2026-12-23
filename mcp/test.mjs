@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
+import Equipment from '../docs/equipment.js';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 const client=new Client({name:'catalog-test',version:'1.0.0'});
@@ -13,7 +15,25 @@ async function result(name,args){
 }
 try{
     await client.connect(io);
-    assert.equal((await client.listTools()).tools.length,3);
+    const tools=(await client.listTools()).tools;
+    assert.equal(tools.length,4);
+    assert.equal(tools.find(t=>t.name==='build_sky_equipment').inputSchema.properties.telescopes.maxItems,3);
+    assert.deepEqual(JSON.parse(readFileSync(new URL('../docs/equipment.schema.json',import.meta.url))),Equipment.schema);
+    const scope={slot:2,name:'Travel',apertureMm:90,focalLengthMm:625,eyepieceSlot:3};
+    const lens={slot:3,name:'Wide',focalLengthMm:12.3,apparentFieldDeg:62,fieldStopMm:11.2};
+    const gear={version:1,activeScope:2,fieldRing:true,telescopes:[scope],eyepieces:[lens]};
+    const response=await result('build_sky_equipment',gear);
+    assert.deepEqual(response.equipment,gear);
+    assert.deepEqual(JSON.parse(decodeURIComponent(new URL(response.reviewUrl).hash.slice(11))),gear);
+    assert.equal(new URL(response.reviewUrl).search,'?gear=1');
+    await result('build_sky_equipment',{version:1,telescopes:[],eyepieces:[lens]});
+    for(const bad of [{version:2},{site:[1,2]},{telescopes:[scope,scope]},{telescopes:[],eyepieces:[]},
+        {eyepieces:[{...lens,slot:0}]},{eyepieces:[{...lens,focalLengthMm:10.15}]},
+        {telescopes:[{...scope,apertureMm:1001}]},{eyepieces:[{...lens,name:'a'.repeat(41)}]},
+        {eyepieces:[{...lens,fieldStopMm:0,focalLengthMm:80,apparentFieldDeg:120}],telescopes:[{...scope,focalLengthMm:100}]}]){
+        assert((await call('build_sky_equipment',{...gear,...bad})).isError,JSON.stringify(bad));
+    }
+    console.log('Equipment schema, partial updates, review links, invalid slots and field limits passed');
     assert.equal((await result('search_sky_catalog',{query:'NGC 1976'}))[0].name,'M42');
     const choices=await result('suggest_observing_targets',{latitude:40.42,longitude:-3.7,startUTC:'2026-12-23T23:00:00Z',sky:'city'});
     assert(choices.some(p=>p.name==='M45') && choices.every(p=>p.type!=='Galaxy' && p.peak>=20));

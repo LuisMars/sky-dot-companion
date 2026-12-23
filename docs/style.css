@@ -164,3 +164,19 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #mapPanel>svg{position:absolute}
 [data-theme=night] #landMap{filter:url(#nightMap)}
 [data-theme=night] #mapFrame:after{border-color:red;box-shadow:0 0 0 2px black,inset 0 0 0 2px black}
+#gearTools{border-bottom:1px solid var(--line);margin:14px 0}
+#gearTools summary{font-weight:600}
+#gearTools h2{margin:8px 0}
+#gearTools details{margin:14px 0}
+#gearTools a{color:inherit;text-underline-offset:3px}
+#gearTransfer :is(p,small,strong),#kitSummary{overflow-wrap:anywhere}
+#gearTransfer p:empty{display:none}
+#gearTransfer .pair button{min-width:0;padding:8px 4px}
+#gearFile{padding:7px;font-size:.92rem}
+#gearFile::file-selector-button{color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:40px}
+#gearTransfer textarea{margin:10px 0;font:1rem/1.35 monospace}
+#gearChanges>div{padding:10px 0;border-top:1px solid var(--line)}
+#gearChanges small,#gearChanges strong{display:block}
+#gearResult,#applyGear,#gearStatus{scroll-margin-block:14px 104px}
+#gearReview button{font-size:1rem}
+#discardGear{margin-top:8px}

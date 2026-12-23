@@ -34,11 +34,55 @@ Tap **Use my location** and allow the request. The companion asks for a fresh po
 - **Position unavailable** or **Location timed out** — Check that Android Location is on. Keep the tab open and retry with a clear view of the sky.
 - To use a map instead, paste latitude and longitude and tap **Set**. Both `40.42, -3.70` and `40,42; -3,70` work. Editing the field cancels any pending result.
 
+## Move equipment between phones
+
+[Open Equipment](https://luismars.github.io/sky-dot-companion/?gear=1) or choose **Site → Equipment → Import, export & AI**. The first setup uses example optics. Give each telescope and shared eyepiece a name, check the specifications and choose **Save on phone** before switching slots.
+
+1. Choose **Download JSON** on the old phone. Keep the file before clearing browser data. **Copy JSON** also works for a text transfer.
+2. On the new phone, choose the file or paste the JSON and tap **Review changes**. Check the old and new values, including which scopes use each shared eyepiece. Choose **Save changes** or **Cancel**. The whole backup can be restored offline once the companion is cached.
+3. To transfer an individual setup, select the scope and eyepiece and tap **Send equipment**. Review and apply on the Kode Dot. This replaces one telescope and one shared eyepiece and selects them. Labels stay in the companion. There is no Bluetooth readback or automatic bulk sync.
+
+The backup includes three telescope slots, four shared eyepiece slots, their assignments, names, active telescope and field ring setting. Locations, observing lists, notes and NFC tags are excluded. Review names before sharing a file, clipboard text or link with someone else.
+
+### Set up with AI
+
+Open **Set up with AI → Copy AI prompt**, paste it into your preferred chat and give it the specifications and slot numbers you want to change. The prompt uses an example and does not include your own gear. If you want help editing an existing setup, include the JSON you choose to share. Ask for the JSON object alone and paste it into **Import equipment**. Check any suggested measurements against your own equipment.
+
+[Review an example change](https://luismars.github.io/sky-dot-companion/?gear=1#equipment=%7B%22version%22%3A1%2C%22activeScope%22%3A2%2C%22fieldRing%22%3Atrue%2C%22telescopes%22%3A%5B%7B%22slot%22%3A2%2C%22name%22%3A%22Travel%2090%22%2C%22apertureMm%22%3A90%2C%22focalLengthMm%22%3A625%2C%22eyepieceSlot%22%3A3%7D%5D%2C%22eyepieces%22%3A%5B%7B%22slot%22%3A3%2C%22name%22%3A%22Wide%22%2C%22focalLengthMm%22%3A12.5%2C%22apparentFieldDeg%22%3A62%2C%22fieldStopMm%22%3A11%7D%5D%7D) · [Equipment JSON Schema](https://luismars.github.io/sky-dot-companion/equipment.schema.json)
+
+```json
+{
+  "version": 1,
+  "activeScope": 2,
+  "fieldRing": true,
+  "telescopes": [
+    {
+      "slot": 2,
+      "name": "Travel 90",
+      "apertureMm": 90,
+      "focalLengthMm": 625,
+      "eyepieceSlot": 3
+    }
+  ],
+  "eyepieces": [
+    {
+      "slot": 3,
+      "name": "Wide",
+      "focalLengthMm": 12.5,
+      "apparentFieldDeg": 62,
+      "fieldStopMm": 11
+    }
+  ]
+}
+```
+
+A partial update uses the same format as a backup. Include both arrays and leave one empty to change just the other group. List each changed slot once with all its optical measurements. Omitted slots, names, `activeScope` and `fieldRing` retain their existing values. An empty name clears the label. Use 0 for an unknown field stop. The companion checks duplicate slots and the field ring against the merged setup. Imports are limited to 16 KB.
+
 ## Plan with AI
 
 Set a site and choose **Plan with AI**. Pick a goal, review the prompt and copy it to a chat of your choice. Paste the resulting catalog names back, one per line or separated by commas. Review the matches and choose whether to add them to your plan. Only send a plan after checking it. [Try a three-object review](https://luismars.github.io/sky-dot-companion/#plan=%5B%22M45%22%2C%22M42%22%2C%22Sirius%22%5D).
 
-The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The suggested prompt contains equipment and sky estimates, which can reveal information about your observing conditions. It excludes coordinates and log entries. GitHub serves the public files. Saved sites, lists, equipment and notes use browser storage. Clearing site data removes them. Imported links contain target names only and open a review screen.
+The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The suggested prompt contains equipment and sky estimates, which can reveal information about your observing conditions. It excludes coordinates and log entries. GitHub serves the public files. Saved sites, lists, equipment and notes use browser storage. Clearing site data removes them. Plan links contain target names. Equipment links contain the proposed setup, including any labels. Both open a review screen. The fragment is cleared from the address bar after opening.
 
 ### Optional desktop MCP server
 
@@ -67,14 +111,19 @@ Add the following entry to your client's MCP configuration using the actual abso
 - `search_sky_catalog` looks up names and aliases.
 - `suggest_observing_targets` takes user-supplied coordinates and a UTC start. It estimates altitude every five minutes and ranks bright stars and Messier objects. Only share a location with a client you trust.
 - `build_sky_plan` validates up to 32 targets and returns a review link. Open that link on the phone. You can also paste just the names.
+- `build_sky_equipment` accepts equipment JSON and returns a validated proposal and phone review link. The server cannot read the phone’s stored slots. The phone checks the merged setup before saving.
 
-Example request for a connected client
+Example requests for a connected client
 
 > Find six bright objects for a 90 mm telescope near Madrid at 2026-12-23T21:00:00Z, latitude 40.4 and longitude −3.7. Prioritize objects that set first. Make a Sky Dot review link.
+
+> Use build_sky_equipment for scope 2 with 90 mm aperture, 625 mm focal length and eyepiece 3. That eyepiece is 12.5 mm with a 62 degree apparent field and 11 mm field stop. Leave all other slots alone and send me a review link.
 
 ## Local development
 
 Serve the static site from the repository root with `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8765/). Update the release in `docs/sw.js` and the matching script and stylesheet queries in `docs/index.html` when changing the site. Keep catalog ordering aligned with the firmware.
+
+The browser and MCP tool share [equipment.js](docs/equipment.js). Regenerate the published schema from the repository root with `node -p "JSON.stringify(require('./docs/equipment.js').schema,null,2)" > docs/equipment.schema.json` after changing the format. The MCP tests check that it stays in sync.
 
 With Playwright and its Chromium browser available, create `build-sim/` and run each script in `test/` with Node. The browser tests simulate Bluetooth. Run `npm test` in `mcp/` for the stdio integration test.
 
