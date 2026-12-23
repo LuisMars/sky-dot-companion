@@ -39,6 +39,7 @@ const kit={active:1,ring:true,scopes:[[110,600,0],[80,480,0,2,false],[145,880,3]
             assert.match(await p.textContent('#power'),/76.8×.*0.78°/);
             await snap('preview');
             await p.click('#discardGear');
+            await p.click('[aria-controls=advisor]');
             assert.deepEqual(await getKit(),kit);
             await p.click('#adviceResult button');
             await p.click('#saveGear');
@@ -59,7 +60,7 @@ const kit={active:1,ring:true,scopes:[[110,600,0],[80,480,0,2,false],[145,880,3]
             await p.fill('#barlow','');
             assert(!await p.isChecked('#barlowInUse'));
             await p.click('#discardGear');
-            await p.click('#returnAim');
+            await p.click('#gearPlan');
             assert.match(await p.textContent('#compareAim'),/Sirius/);
             await p.context().setOffline(true);
             await p.reload();

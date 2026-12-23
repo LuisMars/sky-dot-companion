@@ -38,9 +38,9 @@ function go(next) {
     view=next;
     for (const id of ['assist','site','sky','plan','lists','gear','journal','custom']) $(id).hidden=id!==view;
     for (const button of document.querySelectorAll('nav button'))
-        button.setAttribute('aria-current',button.dataset.go===(['lists','assist','custom'].includes(view)?'plan':view)?'page':'false');
+        button.setAttribute('aria-current',button.dataset.go===(['lists','assist','custom','journal'].includes(view)?'plan':view)?'page':'false');
     if (view==='assist') {resetReview();$('aiSetup').hidden=false;renderAssist();}
-    if (view==='gear') renderAdvice();
+    if (view==='gear') {renderAdvice(); showGearPanel('setup');}
     if (view==='journal') renderLog();
     if (view==='custom') customPosition();
     if (view==='sky') renderSky();
@@ -116,7 +116,7 @@ async function showPermission(){
         const status=await navigator.permissions.query({name:'geolocation'});
         function render(){
             const labels={granted:'Allowed',denied:'Blocked',prompt:'Ask'};
-            $('permission').textContent='Location permission · '+labels[status.state];
+            $('permission').textContent=status.state==='prompt'?'':'Location permission · '+labels[status.state];
             if(status.state==='granted' && !locating && $('recover')) stopLocation('Access allowed. Tap Use my location.');
         }
         status.onchange=render;
@@ -218,12 +218,28 @@ $('locate').onclick=()=>{
 // Approximate J2000 sky for planning. The Kode Dot computes the final pointing
 // including precession and moving solar system objects with Astronomy Engine.
 function horizontal(now) {return planner.horizontal(now,site);}
+let chartPoints=[],chartPick=-1;
+$('chart').onclick=event=>{
+    const rect=$('chart').getBoundingClientRect();
+    const x=(event.clientX-rect.left)*320/rect.width-160;
+    const y=(event.clientY-rect.top)*320/rect.height-160;
+    let distance=16*320/rect.width, pick=-1;
+    for(const point of chartPoints){
+        const d=Math.hypot(point.x-x,point.y-y);
+        if(d<distance){distance=d;pick=point.i;}
+    }
+    chartPick=pick===chartPick?-1:pick;
+    drawChart(horizontal(previewTime()));
+};
 function drawChart(at) {
     const canvas=$('chart');
+    chartPoints=[];
+    $('chartChoice').replaceChildren();
     canvas.hidden=!site;
-    if (canvas.hidden) return;
+    if (!site) {chartPick=-1;return;}
     const c=canvas.getContext('2d'),night=document.documentElement.dataset.theme==='night';
     c.setTransform(2,0,0,2,320,320);
+    c.lineWidth=1;
     c.clearRect(-160,-160,320,320);
     const dot=(x,y,r,color,fill=false)=>{
         c.beginPath(); c.arc(x,y,r,0,2*Math.PI);
@@ -238,6 +254,8 @@ function drawChart(at) {
         const p=at(i);
         if (!p || p.alt<0) continue;
         const r=(90-p.alt)*1.5,x=-Math.sin(p.az)*r,y=-Math.cos(p.az)*r;
+        chartPoints.push({i,x,y});
+        if(i===chartPick)dot(x,y,10,night?'#ff0000':'#ffce80');
         if(saved.has(i)) dot(x,y,6,night?'#ff0000':'#67edff');
         dot(x,y,Math.max(1,2.4-catalog[i][3]*.4),night?(catalog[i][3]>3?'#8f0000':'#ee0000'):(catalog[i][3]>3?'#a1c2d7':'#ffffff'),true);
         if (!saved.has(i) && catalog[i][3]>1.4) continue;
@@ -247,6 +265,12 @@ function drawChart(at) {
             labels.some(a=>Math.abs(a.x-tx)<(a.w+w)/2+4 && Math.abs(a.y-y)<15)) continue;
         labels.push({x:tx,y,w,name});
     }
+    if(chartPoints.some(point=>point.i===chartPick)){
+        const row=objectRow(chartPick,at,false);
+        row.append(addButton('×','Close chart selection',()=>{chartPick=-1;drawChart(at);}));
+        $('chartChoice').append(row);
+    }else chartPick=-1;
+    c.fillStyle=night?'#ed0000':'#e4f6ff';
     for (const {x,y,name} of labels) {
         c.strokeStyle=night?'#000':'#102039'; c.lineWidth=3;
         c.strokeText(name,x,y+4);
@@ -295,8 +319,12 @@ function objectRow(i,at,plan) {
         $('feedback').textContent='';
         resetSequence();
         $('planLabel').textContent='Plan'+(saved.size?' ('+saved.size+')':'');
-        row.replaceWith(objectRow(i,at,plan));
-        if(plan) renderPlan(); else drawChart(at);
+        if(plan) renderPlan();
+        else if($('chartChoice').contains(row)) renderSky();
+        else {
+            row.replaceWith(objectRow(i,at,false));
+            drawChart(at);
+        }
     });
     if(!plan) toggle.setAttribute('aria-pressed',selected);
     toggle.disabled=busy;
@@ -490,7 +518,8 @@ hours.onchange=()=>{if(view==='lists') renderPicks();else renderSky();};
 function renderSky(){
     showPreview('skyHeading');
     const at=horizontal(previewTime()), q=normalize($('query').value);
-    $('skyNote').textContent=site?'Approximate altitude. East is left. Rings mark your plan.':'Set a site for altitude and a sky chart. You can still search the catalog.';
+    $('skySite').hidden=!!site;
+    $('skyNote').textContent=site?'Tap a star to identify it. Rings mark your plan. East is left.':'Set a site for the chart and altitudes, or search the catalog below.';
     drawChart(at);
     for(const id of ['suggest','stars','deep','all']) $(id).setAttribute('aria-pressed',id===filter);
     const hits=[];
@@ -672,6 +701,7 @@ function renderPlan(){
     $('previewWarning').hidden=!!session || !site || !saved.size || !Number(hours.value);
     $('previewWarning').textContent='Altitudes at '+previewLabel()+'. Change preview time in Sky. Phone time always sends the current time.';
     $('total').textContent=saved.size+' / 32';
+    $('listAction').textContent=saved.size?'Save or open':'Open a list';
     renderSequence();
     $('targetNote').textContent=target>=0?'Aim at '+catalog[target][0]+'. Sending it alone keeps your alignment, site and saved list.':
         saved.size?'Choose Aim to make one object the current target. Saved entries are merged.':'Add objects from Sky or open a list. You can also send just your site and time.';
@@ -682,7 +712,7 @@ function renderPlan(){
     $('send').textContent=busy?'Waiting for Kode Dot…':'Send to Kode Dot';
     $('options').disabled=busy;
     $('add').disabled=busy;
-    for(const b of document.querySelectorAll('[data-go]')) b.disabled=busy;
+    for(const b of document.querySelectorAll('[data-go],#gearModes button')) b.disabled=busy;
 }
 $('options').onchange=()=>{ $('feedback').textContent='';renderPlan(); };
 
@@ -741,7 +771,8 @@ async function sendRequest(build,feedback='feedback'){
                         report('All equipment already matches this phone.');
                         return;
                     }
-                    $('gearTools').open=true;
+                    syncReview=true;
+                    showGearPanel('gearTools');
                     $('gearJSON').value=JSON.stringify(incoming,null,2);
                     $('gearFile').value='';
                     report('Equipment received. Review it below.');
@@ -804,7 +835,7 @@ function refresh(){
 setInterval(refresh,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
 // Ask the controlling worker to check its own complete, versioned cache.
-const unavailable='Offline files unavailable. Keep this tab open.';
+const unavailable='Offline unavailable';
 const pageRelease=new URL(document.currentScript.src).searchParams.get('v');
 let cacheCheck=0;
 function checkOffline(){
@@ -820,7 +851,7 @@ function checkOffline(){
         clearTimeout(timeout);
         channel.port1.close();
         if(check!==cacheCheck)return;
-        $('offline').textContent=event.data===true?'Ready offline · Sky and catalog':unavailable;
+        $('offline').textContent=event.data===true?'Ready offline':unavailable;
     };
     // A previous worker may still control this tab while the new cache installs.
     controller.postMessage('check-cache:'+pageRelease,[channel.port2]);
@@ -856,7 +887,26 @@ function loadKit(){
     }
 }
 let kit=loadKit();
-let gearDirty=false, adviceFor=null;
+let gearDirty=false, adviceFor=null, syncReview=false;
+function showGearPanel(id){
+    for(const button of $('gearModes').children){
+        const panel=$(button.getAttribute('aria-controls'));
+        panel.hidden=panel.id!==id;
+        button.setAttribute('aria-pressed',String(!panel.hidden));
+    }
+    window.scrollTo(0,0);
+}
+for(const button of $('gearModes').children){
+    button.onclick=()=>showGearPanel(button.getAttribute('aria-controls'));
+}
+$('jumpLens').onclick=()=>{
+    $('lens').focus({preventScroll:true});
+    $('lens').scrollIntoView({block:'center'});
+};
+$('jumpScope').onclick=()=>{
+    $('scope').focus({preventScroll:true});
+    window.scrollTo(0,0);
+};
 let shownScope,shownLens,scopeEdited=false,lensEdited=false;
 function barlowLabel(scope){
     return scope.barlowFactor>1?scope.barlowFactor+'× Barlow '+(scope.barlowInUse?'on':'off'):'No Barlow';
@@ -881,9 +931,11 @@ function renderAdvice(){
     const result=$('adviceResult'),others=$('otherLenses');
     result.replaceChildren();
     others.replaceChildren();
+    $('draftHint').textContent='Unsaved changes in Setup';
+    $('draftHint').hidden=!gearDirty;
     $('alternatives').hidden=gearDirty || choices.length<2;
     if(gearDirty){
-        result.textContent='Save or discard your edits below before comparing.';
+        result.textContent='Save or discard your edits in Setup before comparing.';
         return;
     }
     if(!choices.length){
@@ -907,6 +959,7 @@ function renderAdvice(){
         }else{
             const preview=addButton('Review setup','Review '+description,()=>{
                 if(gearDirty || busy)return;
+                showGearPanel('setup');
                 showGear();
                 $('lens').value=i;
                 $('barlowInUse').checked=pick.multiplier>1;
@@ -924,7 +977,7 @@ function renderAdvice(){
 $('goal').onchange=renderAdvice;
 $('compareAim').onclick=()=>{
     go('gear');
-    $('advisor').open=true;
+    showGearPanel('advisor');
 };
 
 const number=id=>$(id).valueAsNumber;
@@ -970,6 +1023,9 @@ function showGear(index=kit.active){
     $('ring').checked=kit.ring;
     showLens();
     const [aperture,tube,lens]=kit.scopes[kit.active];
+    $('siteKit').textContent=stored(gearKey,null)?
+        (kit.scopeNames[kit.active] || 'Scope '+(kit.active+1))+' · '+aperture+'/'+tube+' mm · '+kit.lenses[lens][0]+' mm eyepiece':
+        'Telescope, Barlow and eyepieces';
     $('kitSummary').textContent=(stored(gearKey,null)?'Active · ':'Example · ')+(kit.scopeNames[kit.active] || 'Scope '+(kit.active+1))+
         ' · '+aperture+'/'+tube+' mm · '+kit.lenses[lens][0]+' mm eyepiece · '+
         barlowLabel(Equipment.backup(kit).telescopes[kit.active]);
@@ -978,7 +1034,7 @@ function showGear(index=kit.active){
 function keepEdits(id,index){
     $(id).value=index;
     $('gearStatus').textContent='Save or discard your edits before switching slots.';
-    $('saveGear').scrollIntoView({block:'center'});
+    $('gearStatus').scrollIntoView({block:'center'});
 }
 $('scope').onchange=()=>{
     if(scopeEdited || lensEdited)return keepEdits('scope',shownScope);
@@ -1045,7 +1101,14 @@ function gearPacket(id){
     [a,f,e*10,field,stop*10].forEach((value,i)=>data.setUint16(8+i*2,Math.round(value),true));
     return data;
 }
-$('saveGear').onclick=saveGear;
+$('saveGear').onclick=()=>{
+    saveGear();
+    if($('gearStatus').getBoundingClientRect().bottom>window.innerHeight-80) {
+        $('draftHint').textContent=$('gearStatus').textContent;
+        $('draftHint').hidden=false;
+        $('draftHint').scrollIntoView({block:'nearest'});
+    }
+};
 document.querySelector('#gear [data-go=lists]').onclick=()=>{if(saveGear()) go('lists');};
 $('sendGear').onclick=()=>{if(saveGear()) sendRequest(gearPacket,'gearStatus');};
 function resetSync(){
@@ -1055,7 +1118,7 @@ function resetSync(){
 }
 function canSync(){
     if(gearDirty || $('gearJSON').value.trim()){
-        $('syncStatus').textContent=gearDirty?'Save or discard your edits first.':'Finish or clear the pending import first.';
+        $('syncStatus').textContent=gearDirty?'Save or discard your edits in Setup first.':'Finish or clear the pending import in Files & AI first.';
         return false;
     }
     return !busy && bluetooth;
@@ -1312,7 +1375,7 @@ function gearDiff(before,after){
 function reviewGear(fromDevice=false){
     clearGearReview();
     if(gearDirty){
-        $('gearResult').textContent='Save your edits below or discard them before reviewing. Your import will stay here.';
+        $('gearResult').textContent='Save your edits in Setup or discard them before reviewing. Your import will stay here.';
         return;
     }
     try{
@@ -1344,11 +1407,12 @@ function reviewGear(fromDevice=false){
     }
     $('gearResult').scrollIntoView({block:'center'});
 }
-$('gearJSON').oninput=()=>{clearGearReview();$('gearFile').value='';};
+$('gearJSON').oninput=()=>{syncReview=false;clearGearReview();$('gearFile').value='';};
 $('reviewGear').onclick=reviewGear;
 $('gearFile').onchange=async()=>{
     const file=$('gearFile').files[0];
     if(!file)return;
+    syncReview=false;
     $('gearJSON').value='';
     clearGearReview();
     const generation=readGeneration;
@@ -1363,7 +1427,11 @@ $('gearFile').onchange=async()=>{
 function finishGear(message){
     clearGearReview(message);
     $('gearJSON').value=$('gearFile').value=$('backupStatus').textContent='';
-    $('gearResult').scrollIntoView({block:'center'});
+    if(syncReview){
+        syncReview=false;
+        showGearPanel('syncPanel');
+        $('syncStatus').textContent=message;
+    }else $('gearResult').scrollIntoView({block:'center'});
 }
 $('cancelGear').onclick=()=>finishGear('Cancelled. Equipment unchanged.');
 $('applyGear').onclick=()=>{
@@ -1404,7 +1472,7 @@ async function copyEquipment(text,status,fallback){
 }
 $('copyGearPrompt').onclick=()=>copyEquipment($('gearPrompt').value,$('gearCopyStatus'),'Select the prompt above and copy it manually.');
 function exportGear(copy){
-    if(gearDirty){$('backupStatus').textContent='Save your edits below before exporting.';return;}
+    if(gearDirty){$('backupStatus').textContent='Save your edits in Setup before exporting.';return;}
     const doc=Equipment.backup(kit);
     if(copy)copyEquipment(JSON.stringify(doc,null,2),$('backupStatus'),'Clipboard unavailable. Download JSON instead.');
     else{
@@ -1417,9 +1485,9 @@ $('backupGear').onclick=()=>exportGear(false);
 function openSharedEquipment(){
     if(!location.hash.startsWith('#equipment='))return;
     const raw=location.hash.slice('#equipment='.length);
-    history.replaceState(null,'',location.pathname+location.search);
+    history.replaceState(null,'',location.pathname+'?files=1');
     go('gear');
-    $('gearTools').open=true;
+    showGearPanel('gearTools');
     if($('gearJSON').value.trim()){
         clearGearReview('An import is already open. Finish or clear it before reopening the link.');
         return;
@@ -1431,12 +1499,10 @@ function openSharedEquipment(){
     }catch{clearGearReview('Invalid equipment link. Try a JSON backup.');}
 }
 window.addEventListener('hashchange',openSharedEquipment);
-if(location.search==='?gear=1' && view==='site'){
+const route=new URLSearchParams(location.search);
+if(view==='site' && ['gear','files','sync'].some(key=>route.get(key)==='1')){
     go('gear');
-    $('gearTools').open=true;
-}
-if(location.search==='?sync=1' && view==='site'){
-    go('gear');
-    $('syncPanel').open=true;
+    if(route.get('sync')==='1')showGearPanel('syncPanel');
+    else if(route.get('files')==='1')showGearPanel('gearTools');
 }
 openSharedEquipment();

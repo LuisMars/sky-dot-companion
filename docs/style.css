@@ -1,18 +1,18 @@
 /* Daylight by default. The red field palette is opt-in. */
-:root{color-scheme:dark;--main:#eb0000;--muted:#d50000;--line:#510000;--panel:#1b0000;background:#000;color:var(--main);font:17px/1.45 system-ui,sans-serif;accent-color:#b00000}
+:root{color-scheme:dark;--main:#eb0000;--muted:#d50000;--line:#510000;--panel:#1b0000;--paper:#000;background:var(--paper);color:var(--main);font:17px/1.45 system-ui,sans-serif;accent-color:#b00000}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 ::selection{background:#780000;color:red}
 body{max-width:36rem;margin:0 auto;padding:env(safe-area-inset-top) clamp(16px,5vw,32px) calc(115px + env(safe-area-inset-bottom))}
 header,nav,.field,.pair,#filters,fieldset label,.object{display:flex;align-items:center;gap:10px}
-header{height:70px;border-bottom:1px solid var(--line);font-size:19px}
+header{min-height:64px;border-bottom:1px solid var(--line);font-size:19px}
 time,#position,#coords,.angle{font-variant-numeric:tabular-nums}
 time,fieldset span{margin-left:auto;font-size:.88rem}
 svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-h1{font-size:clamp(1.7rem,7vw,2.1rem);line-height:1.1;letter-spacing:-.03em;margin:28px 0 15px}
+h1{font-size:clamp(1.7rem,7vw,2.1rem);line-height:1.1;letter-spacing:-.03em;margin:22px 0 14px}
 p{margin:12px 0 20px}
 .note,small,::placeholder,summary{font-size:.91rem;color:var(--muted);opacity:1}
 button,input,summary{font:inherit;min-height:50px;color:inherit}
-button,input{background:var(--panel);border:1px solid #770000;border-radius:8px;padding:10px 12px}
+button,input{background:var(--panel);border:1px solid #770000;border-radius:6px;padding:10px 12px}
 button,summary{cursor:pointer;touch-action:manipulation}
 button{font-weight:550}
 button:active,button[aria-pressed=true]{background:#510000;color:#ff0000}
@@ -26,16 +26,17 @@ input[type=search]::-webkit-search-cancel-button{appearance:none}
 #pair,#query{margin-top:7px}
 .field{align-items:flex-end}
 #set{min-width:70px}
-#position{margin:9px 0}
+#position{margin:-4px 0 17px;font-size:.96rem}
 #gps:empty{display:none}
 #recover{display:flex;width:auto;margin:auto}
 #permission:not(:empty){margin-top:8px}
+#permission:empty{display:none}
 .pair{margin:24px 0}
 .pair button,#filters button,nav button{flex:1}
 summary{padding:16px 0;border-top:1px solid var(--line)}
 details p{font-size:.94rem}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,36rem);background:#000;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);gap:0}
-nav button{display:grid;place-items:center;gap:4px;border:none;border-radius:0;background:none;color:var(--muted);font-size:.92rem}
+nav button{display:grid;place-items:center;padding:9px 2px;gap:3px;white-space:nowrap;border:none;border-radius:0;background:none;color:var(--muted);font-size:.87rem}
 nav svg{width:22px;height:22px}
 nav button[aria-current=page]{background:var(--panel);color:red}
 canvas{display:block;width:min(100%,320px);margin:0 auto 20px;touch-action:pan-y}
@@ -60,16 +61,15 @@ input[type=checkbox]:checked:before{content:"";height:6px;width:12px;border:soli
 @media(max-width:365px){:root{font-size:16px}button{padding:8px}header{font-size:17px}fieldset label{gap:6px}.pair{gap:6px}}
 h2{font-size:1.16rem;margin:26px 0 12px}
 .wide{width:100%}
-#offline{font-size:.89rem;margin:13px 0 0}
-#offline+h1{margin-top:14px}
-#site .pair{margin-bottom:10px}
+#brand{line-height:1.15}
+#offline{display:block;font-size:.75rem;margin-top:3px}
 #site details{margin-top:18px}
 #listState:empty,#listMessage:empty{display:none}
 #saveBox .field{margin-top:7px}
 .listRow{border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
 .listRow small{display:block;margin:4px 0 12px}
 .listRow button,.confirm button{min-width:88px;margin:0 10px 6px 0}
-.confirm{border-left:3px solid var(--muted);padding-left:12px;scroll-margin-block:14px 100px}
+.confirm{background:var(--panel);padding:12px;scroll-margin-block:14px 100px}
 .confirm p{margin:8px 0}
 #listMessage,#listState{overflow-wrap:anywhere}
 #library,#picks{font-size:.96rem}
@@ -77,7 +77,7 @@ h2{font-size:1.16rem;margin:26px 0 12px}
 .tools{margin:10px 0}
 #gearForm label,#customForm label,#journal label{display:block;border:0;min-height:0;margin:16px 0 6px}
 #gearForm .check{display:flex;align-items:center;min-height:46px}
-select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-height:50px;border:1px solid #770000;border-radius:8px;padding:10px}
+select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-height:50px;border:1px solid #770000;border-radius:6px;padding:10px}
 .twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .twocol label{display:flex!important;flex-direction:column;justify-content:space-between;align-items:stretch}
 #gearForm input,#customForm input{margin-top:5px}
@@ -118,7 +118,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #theme{min-height:44px;padding:5px 12px;font-size:16px}
 #clock{white-space:nowrap;font-size:14px}
 #siteReply:empty,#copyStatus:empty,#importStatus:empty,#reviewTargets:empty{display:none}
-#siteTransfer{border-block:1px solid var(--line);padding-bottom:16px;margin-bottom:16px}
+#siteTransfer{border-block-start:1px solid var(--line);padding-bottom:16px}
 #assist label{display:block;margin:18px 0 7px;font-weight:600}
 #assist textarea{margin:0 0 10px;display:block}
 #assist details,#replacePlan,#assist [data-go=plan]{margin:12px 0}
@@ -127,7 +127,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #reviewTargets small{display:block}
 #assist textarea,#assist p{overflow-wrap:anywhere}
 #acceptPlan{margin-bottom:16px}
-[data-theme=day]{color-scheme:light;--main:#192c43;--muted:#465d74;--line:#cbd6df;--panel:#fff;background:#f6f7fa;accent-color:#095e75}
+[data-theme=day]{color-scheme:light;--main:#192c43;--muted:#465d74;--line:#cbd6df;--panel:#fff;--paper:#f6f7fa;background:var(--paper);accent-color:#095e75}
 [data-theme=day] :is(button,input,textarea,select){color:var(--main);background:#fff;border-color:#a9bac9;caret-color:#095e75}
 [data-theme=day] .primary{background:#075773;border-color:#075773;color:white}
 [data-theme=day] :is(button:active,button[aria-pressed=true],nav button[aria-current=page]){background:#d9ecf2;color:#07495d}
@@ -143,11 +143,11 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #site a{color:inherit;text-underline-offset:3px}
 #siteActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #siteActions:has(#recover){grid-template-columns:1fr}
-#siteActions button{font-size:1rem;padding:8px}
+#siteActions button{font-size:1rem;padding:8px 3px}
 #siteError,#position,#placeReply{overflow-wrap:anywhere}
 #siteError:not(:empty),#placeReply:not(:empty){margin:12px 0;font-weight:600}
 #mapNotice,#linkHelp{margin:6px 0 16px}
-#site #places{margin:10px 0;border-bottom:1px solid var(--line)}
+#site #places{margin:10px 0 0}
 #places summary{font-weight:600;cursor:pointer}
 #places[open]{padding-bottom:12px}
 #savePlace .field{margin:6px 0 14px}
@@ -164,12 +164,10 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #mapPanel>svg{position:absolute}
 [data-theme=night] #landMap{filter:url(#nightMap)}
 [data-theme=night] #mapFrame:after{border-color:red;box-shadow:0 0 0 2px black,inset 0 0 0 2px black}
-#gearTools{border-bottom:1px solid var(--line);margin:14px 0}
 #gearTools summary{font-weight:600}
-#gearTools h2{margin:8px 0}
 #gearTools details{margin:14px 0}
 #gearTools a{color:inherit;text-underline-offset:3px}
-#gearTransfer :is(p,small,strong),#kitSummary{overflow-wrap:anywhere}
+#gearTransfer :is(p,small,strong),
 #gearTransfer p:empty{display:none}
 #gearTransfer .pair button{min-width:0;padding:8px 4px}
 #gearFile{padding:7px;font-size:.92rem}
@@ -179,8 +177,17 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #gearChanges small,#gearChanges strong{display:block}
 #gearResult,#applyGear,#gearStatus{scroll-margin-block:14px 104px}
 #gearReview button{font-size:1rem}
-#discardGear{margin-top:8px}
-#syncPanel summary{font-weight:600}
+#gearActions{display:flex;gap:8px;padding:8px 0}
+#gearActions button{min-height:48px}
+#gearActions #discardGear{min-width:88px}
+#draftHint{font-size:.92rem;margin:6px 0;font-weight:600}
+@media(min-height:540px){
+  #gearActions:has(#discardGear:not([hidden])){
+    position:sticky;bottom:calc(65px + env(safe-area-inset-bottom));background:var(--paper);
+    border-block-start:1px solid var(--line)
+  }
+  #gearForm :is(input,select){scroll-margin-bottom:75px}
+}
 #syncPanel fieldset{padding:0 0 12px}
 #syncPanel p:empty{display:none}
 #syncPanel p{margin:4px 0 14px}
@@ -195,4 +202,61 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #returnAim,#compareAim{margin-bottom:12px}
 #gearForm #barlowNote{margin:6px 0 10px}
 #power{white-space:pre-line}
-#kitSummary{overflow-wrap:anywhere}
+
+/* Common controls stay above the phone’s navigation bar. */
+html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+nav{z-index:5}
+#planLabel{font-variant-numeric:tabular-nums}
+#siteActions button,#gearModes button,#plan .tools button{min-height:48px}
+.shortcuts{border-bottom:1px solid var(--line)}
+.shortcuts button{
+  display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;
+  min-height:54px;width:100%;padding:12px 2px;background:transparent;
+  border:0;border-top:1px solid var(--line);border-radius:0
+}
+.shortcuts button::after{content:'';grid-column:2;grid-row:1 / span 2;width:8px;height:8px;
+  margin:0 6px 0 10px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.shortcuts small{font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+#linkHelp{font-size:.86rem}
+#skySite{margin:0 0 20px}
+#chart{margin-bottom:10px;cursor:crosshair}
+#chartChoice .object{border:0;background:var(--panel);padding:8px}
+#skyNote{margin:8px 0 16px}
+#sky label[for=query],#site label[for=pair]{font-weight:600}
+#results .object>div,#saved .object>div{font-weight:600}
+.object small{font-weight:400}
+#filters{gap:0}
+#filters button{border-radius:0;border:0;background:transparent;color:var(--muted);border-bottom:2px solid var(--line)}
+#filters button[aria-pressed=true]{color:var(--main);border-color:currentColor}
+#plan .shortcuts{margin-top:18px}
+#plan #add{font-size:1rem}
+#gearModes{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);gap:4px}
+#gearModes button{min-width:44px;background:transparent;color:var(--muted);font-size:.92rem;padding:8px 3px;border:0;
+  border-bottom:3px solid transparent;border-radius:0}
+#gearModes button[aria-pressed=true]{color:var(--main);border-color:currentColor}
+[data-theme=day] :is(#gearModes,#filters) button[aria-pressed=true]{color:#075773}
+#gear :is(h2,.formHeading){margin:18px 0 8px}
+#kitSummary{margin:12px 0 6px;font-variant-numeric:tabular-nums}
+#gearForm .formHeading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 0}
+#gearForm .formHeading label{font-size:1.16rem;font-weight:650;margin:0}
+#gearForm .formHeading button{background:none;color:var(--muted);border:0;padding:4px 0 4px 8px;min-height:44px;font-size:.91rem}
+#gearForm .formHeading:has(#jumpScope){border-top:1px solid var(--line);margin-top:18px;padding-top:8px}
+#gearForm .formHeading+p{margin:0 0 6px}
+#gearForm input,#gearForm select{scroll-margin-top:16px}
+#gearForm .twocol label{margin-bottom:0}
+#gearForm .twocol input{margin-top:0}
+#gearForm .check{gap:10px;margin:4px 0}
+#gearForm .check input{margin:0}
+#gearForm #stop{display:block}
+#power{border-top:1px solid var(--line);padding-top:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+#gearStatus:empty{display:none}
+#gearStatus{font-weight:600}
+#gearPlan,#setup>[data-go=lists]{margin-top:10px}
+#gear select{min-width:0;max-width:100%;text-overflow:ellipsis}
+#gear :is(#syncPanel,#gearTools) h2{margin-bottom:12px}
+#advisor .note,#syncPanel .note{line-height:1.45}
+@media(max-width:365px){
+  #gearModes button{font-size:.89rem;padding-inline:0}
+  #siteActions button{font-size:.95rem}
+  #gearForm .twocol{gap:8px}
+}

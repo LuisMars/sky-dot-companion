@@ -10,32 +10,32 @@
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=014-1">
+<link rel="stylesheet" href="style.css?v=014-2">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=014-1"></script>
-<script defer src="equipment.js?v=014-1"></script>
-<script defer src="gear-sync.js?v=014-1"></script>
-<script defer src="app.js?v=014-1"></script>
+<script defer src="sites.js?v=014-2"></script>
+<script defer src="equipment.js?v=014-2"></script>
+<script defer src="gear-sync.js?v=014-2"></script>
+<script defer src="app.js?v=014-2"></script>
 </head>
 <body>
 <header>
   <img src="sky-dot.svg" width="34" height="34" alt="">
-  <strong>Sky Dot</strong><time id="clock"></time>
+  <div id="brand"><strong>Sky Dot</strong><span id="offline" role="status">Checking files…</span></div><time id="clock"></time>
   <button id="theme" type="button">Night</button>
 </header>
 <main>
 <section id="site">
-  <p id="offline" role="status">Checking offline files…</p>
   <h1>Observing site</h1>
+  <div id="position" aria-live="polite">Choose where you’ll observe.</div>
   <div id="siteActions">
-    <button class="primary" id="openMap">Choose on map</button>
+    <button class="primary" id="openMap">Pick on map</button>
     <button id="locate">Use my location</button>
   </div>
   <div class="note" id="permission" role="status"></div>
   <p id="gps" role="status"></p>
-  <p class="note" id="mapNotice">The online map shares the area you view with OpenStreetMap. No GPS needed.</p>
+  <p class="note" id="mapNotice">The map shares the area you view with OpenStreetMap.</p>
   <dialog id="mapPanel" aria-labelledby="mapTitle">
     <div class="field"><h2 id="mapTitle">Observing site</h2><button id="closeMap">Cancel</button></div>
     <div id="mapFrame"><div id="landMap" aria-label="Observing site map"></div></div>
@@ -48,9 +48,8 @@
   </dialog>
   <label for="pair">Map link or coordinates</label>
   <div class="field"><input id="pair" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste link or 40.42, -3.70"><button id="set">Set</button></div>
-  <div class="note" id="linkHelp"><a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a> · Hold a spot to copy its coordinates.</div>
+  <div class="note" id="linkHelp">In <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>, hold a spot to copy coordinates.</div>
   <div id="siteError" role="status"></div>
-  <div id="position" aria-live="polite">No site selected</div>
   <details id="places">
     <summary id="placeCount">Saved sites</summary>
     <div id="savePlace" hidden>
@@ -65,10 +64,13 @@
     <button class="primary" id="sendSite">Send site and time</button>
     <p id="siteReply" role="status"></p>
   </div>
+  <div class="shortcuts">
+    <button data-go="gear">Set up gear<small id="siteKit">Telescope, Barlow and eyepieces</small></button>
+    <button data-go="lists">Observing lists</button>
+    <button data-go="assist">Plan with AI</button>
+    <button data-go="journal">Logbook</button>
+  </div>
   <p id="connectionNote" class="note" hidden></p>
-  <div class="pair"><button data-go="sky">Explore sky</button><button data-go="plan">Plan a session</button></div>
-  <div class="pair tools"><button data-go="lists">Observing lists</button><button data-go="assist">Plan with AI</button></div>
-  <div class="pair tools"><button data-go="gear">Equipment</button><button data-go="journal">Logbook</button></div>
   <details><summary>How to connect</summary>
     <p>Pair only your own trusted phone in KodeOS Bluetooth settings. Pairing also grants console access. Open Sky Dot on your Kode Dot and choose Menu → Phone. On your phone, choose what to share under Plan. Confirm the transfer on your Kode Dot.</p>
     <p id="support"></p>
@@ -82,8 +84,10 @@
     <select id="hours"><option value="0">Now</option></select>
     <p class="note" id="when"></p>
   </div>
-  <p id="skyNote"></p>
   <canvas id="chart" width="640" height="640" aria-label="Overhead view of bright stars and planned objects, with east on the left"></canvas>
+  <div id="chartChoice" aria-live="polite"></div>
+  <p id="skyNote" class="note"></p>
+  <button id="skySite" class="wide" data-go="site">Set observing site</button>
   <label for="query">Find an object</label>
   <input id="query" type="search" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="M42, Orion, Vega, HIP…">
   <div id="filters"><button id="suggest">Picks</button><button id="stars">Stars</button><button id="deep">Deep sky</button><button id="all">All</button></div>
@@ -93,8 +97,7 @@
 </section>
 <section id="plan" hidden>
   <h1>Observing plan</h1>
-  <div class="pair tools"><button id="add" data-go="sky">Add objects</button><button data-go="lists">Save or open</button></div>
-  <button class="wide" data-go="assist">Plan with AI</button>
+  <div class="pair tools"><button id="add" class="primary" data-go="sky">Add objects</button><button id="listAction" data-go="lists">Saved lists</button></div>
   <p class="note" id="listState"></p>
   <details id="sessionPanel">
     <summary id="sessionLabel">Set date and observing hours</summary>
@@ -124,7 +127,11 @@
   <button id="sendAim" class="primary" hidden>Send target only</button>
   <button id="compareAim" class="wide" hidden>Compare eyepieces</button>
   <p id="aimFeedback" role="status"></p>
-  <div class="pair tools"><button data-go="custom">Custom target</button><button data-go="journal">Log observation</button></div>
+  <div class="shortcuts">
+    <button data-go="assist">Plan with AI</button>
+    <button data-go="custom">Custom target</button>
+    <button data-go="journal">Log observation</button>
+  </div>
   <fieldset id="options">
     <legend>Send to Kode Dot</legend>
     <label><input id="useSite" type="checkbox" disabled>Site <span id="coords">Not set</span></label>
@@ -191,10 +198,17 @@
   <button data-go="plan" class="wide">Back to plan</button>
 </section>
 <section id="gear" hidden>
-  <h1>Equipment</h1>
+  <h1>Your gear</h1>
+  <div id="gearModes" role="group" aria-label="Gear tools">
+    <button aria-controls="setup" aria-pressed="true">Setup</button>
+    <button aria-controls="advisor" aria-pressed="false">Compare</button>
+    <button aria-controls="syncPanel" aria-pressed="false">Sync</button>
+    <button aria-controls="gearTools" aria-pressed="false">Files &amp; AI</button>
+  </div>
   <p class="note" id="kitSummary"></p>
-  <details id="advisor">
-    <summary id="adviceTitle">Compare eyepieces</summary>
+  <p id="draftHint" hidden>Unsaved changes in Setup</p>
+  <div id="advisor" hidden>
+    <h2 id="adviceTitle">Compare eyepieces</h2>
     <label for="goal">Observing goal</label>
     <select id="goal">
       <option value="find">Find the target</option>
@@ -204,11 +218,11 @@
     <p class="note" id="adviceWhy"></p>
     <div id="adviceResult" aria-live="polite"></div>
     <details id="alternatives"><summary>Other combinations</summary><div id="otherLenses"></div></details>
-    <p class="note" id="adviceLimits">Uses enabled eyepieces. Uncheck any example slots below. Limits are 200× and a 0.5 to 7 mm exit pupil. ~ marks an estimated field.</p>
+    <p class="note" id="adviceLimits">Uses enabled eyepieces. Exclude unused eyepieces in Setup. Limits are 200× and a 0.5 to 7 mm exit pupil. ~ marks an estimated field.</p>
     <button class="wide" data-go="plan" id="returnAim">Back to plan</button>
-  </details>
-  <details id="syncPanel">
-    <summary>Sync with Kode Dot</summary>
+  </div>
+  <div id="syncPanel" hidden>
+    <h2>Sync with Kode Dot</h2>
     <fieldset id="syncControls">
       <p class="note">Open Menu → Phone in Sky Dot 00.00.14 or later. Sync includes all 3 scopes, 4 eyepieces, Barlows, names, assignments, active scope and field ring.</p>
       <button id="readAll" class="primary">Read from Kode Dot</button>
@@ -221,11 +235,10 @@
       </div>
     </fieldset>
     <p id="syncStatus" role="status"></p>
-  </details>
-  <details id="gearTools">
-    <summary>Import, export &amp; AI</summary>
+  </div>
+  <div id="gearTools" hidden>
     <fieldset id="gearTransfer">
-      <h2>Move equipment</h2>
+      <h2>Back up your gear</h2>
       <p class="note">Back up all three telescopes, four shared eyepieces and the field ring. The file excludes sites, plans and notes.</p>
       <div class="pair tools"><button id="backupGear">Download JSON</button><button id="copyGear">Copy JSON</button></div>
       <p id="backupStatus" role="status"></p>
@@ -248,39 +261,43 @@
         <div class="pair tools"><button id="applyGear" class="primary">Save changes</button><button id="cancelGear">Cancel</button></div>
       </div>
     </fieldset>
-  </details>
-  <p class="note">Save before switching slots. Use full sync to include equipment names.</p>
-  <fieldset id="gearForm">
-    <label for="scope">Telescope</label>
-    <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
-    <label>Name (optional)<input id="scopeName" maxlength="40" autocomplete="off" placeholder="Telescope name"></label>
-    <div class="twocol">
-      <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
-      <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
-    </div>
-    <label for="barlow">Barlow factor for this scope</label>
-    <input type="number" id="barlow" min="1.1" max="5" step="0.1" placeholder="None" inputmode="decimal" aria-describedby="barlowNote">
-    <p id="barlowNote" class="note">Leave blank for none. For a 2× lens, enter 2 and use the telescope’s focal length before adding the Barlow.</p>
-    <label class="check" id="fitBarlow" hidden><input type="checkbox" id="barlowInUse">Barlow fitted now</label>
-    <label for="lens">Shared eyepiece</label>
-    <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
-    <label>Name (optional)<input id="lensName" maxlength="40" autocomplete="off" placeholder="Eyepiece name"></label>
-    <div class="twocol">
-      <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
-      <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
-    </div>
-    <label>Field stop in mm (0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
-    <label class="check"><input id="includeLens" type="checkbox" checked>Include in suggestions</label>
-    <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
-    <p id="power" aria-live="polite"></p>
-    <button id="saveGear" class="primary">Save on phone</button>
-    <button id="discardGear" class="wide" hidden>Discard edits</button>
-    <p class="note" id="sendGearNote">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Kode Dot.</p>
-    <button class="wide" id="sendGear">Send selected setup</button>
-  </fieldset>
-  <p id="gearStatus" role="status"></p>
-  <button class="wide" data-go="plan" id="gearPlan" hidden>Back to plan</button>
-  <button data-go="lists" class="wide">Save and find targets</button>
+  </div>
+  <div id="setup">
+    <fieldset id="gearForm">
+      <div class="formHeading"><label for="scope">Telescope</label><button id="jumpLens">Eyepiece ↓</button></div>
+      <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
+      <label>Telescope name<input id="scopeName" maxlength="40" autocomplete="off" placeholder="Optional"></label>
+      <div class="twocol">
+        <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
+        <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
+      </div>
+      <label for="barlow">Barlow multiplier</label>
+      <input type="number" id="barlow" min="1.1" max="5" step="0.1" placeholder="None" inputmode="decimal" aria-describedby="barlowNote">
+      <p id="barlowNote" class="note">For a 2× Barlow, enter 2. Use the telescope’s original focal length.</p>
+      <label class="check" id="fitBarlow" hidden><input type="checkbox" id="barlowInUse">Barlow fitted now</label>
+      <div class="formHeading"><label for="lens">Eyepiece</label><button id="jumpScope">Telescope ↑</button></div>
+      <p class="note">Shared across all telescopes.</p>
+      <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
+      <label>Eyepiece name<input id="lensName" maxlength="40" autocomplete="off" placeholder="Optional"></label>
+      <div class="twocol">
+        <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
+        <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
+      </div>
+      <label>Field stop (mm, 0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
+      <label class="check"><input id="includeLens" type="checkbox" checked>Include in suggestions</label>
+      <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
+      <p id="power" aria-live="polite"></p>
+      <div id="gearActions">
+        <button id="saveGear" class="primary">Save on phone</button>
+        <button id="discardGear" hidden>Discard</button>
+      </div>
+      <p id="gearStatus" role="status"></p>
+      <p class="note" id="sendGearNote">Send this telescope and eyepiece only. Use Sync to include names and all other gear.</p>
+      <button class="wide" id="sendGear">Send selected setup</button>
+    </fieldset>
+    <button class="wide" data-go="plan" id="gearPlan" hidden>Back to plan</button>
+    <button data-go="lists" class="wide">Save and find targets</button>
+  </div>
 </section>
 <section id="custom" hidden>
   <h1>Custom target</h1>
@@ -312,6 +329,7 @@
   <button data-go="site"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12Z"/></svg>Site</button>
   <button data-go="sky"><svg viewBox="0 0 24 24"><path d="m4 6 6 6 10-7m-10 7 6 7"/><circle cx="4" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="16" cy="19" r="2"/></svg>Sky</button>
   <button data-go="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></svg><span id="planLabel">Plan</span></button>
+  <button data-go="gear"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 14-7 3 6-14 7zM16 3l2-1 4 8-2 1M3 12l-2 1 1 2 2-1m6-1 1 2h2l1-4m-2 4-5 7m5-7 5 7m-5-7v6"/></svg>Gear</button>
 </nav>
 </body>
 </html>

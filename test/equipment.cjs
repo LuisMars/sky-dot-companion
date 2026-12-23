@@ -25,7 +25,7 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             let p=await phone();
             const click=id=>p.click('#'+id),fill=(id,text)=>p.fill('#'+id,String(text));
             const input=id=>p.inputValue('#'+id);
-            const open=async()=>{await p.click('#site [data-go=gear]');await p.click('#gearTools>summary');};
+            const open=async()=>{await p.click('#site [data-go=gear]');await p.click('[aria-controls=gearTools]');};
             const data=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(gearKey)));
             const shot=async label=>{
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
@@ -47,7 +47,7 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             await click('ring');
             await click('saveGear');
             const original=await data();
-            await p.click('#gearTools>summary');
+            await p.click('[aria-controls=gearTools]');
             await click('copyGear');
             const copied=JSON.parse(await p.evaluate(()=>window.copied));
             const download=p.waitForEvent('download');
@@ -104,10 +104,14 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             await fill('gearJSON','{}');
             assert(await p.isHidden('#applyGear'));
             await fill('gearJSON',JSON.stringify(patch));
+            await p.click('[aria-controls=setup]');
             await fill('tube','620');
+            await p.click('[aria-controls=gearTools]');
             await click('reviewGear');
             assert.match(await p.textContent('#gearResult'),/Save your edits/);
+            await p.click('[aria-controls=setup]');
             await click('discardGear');
+            await p.click('[aria-controls=gearTools]');
             assert.equal(await input('tube'),'625');
             await click('reviewGear');
             await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('Storage unavailable');};});
