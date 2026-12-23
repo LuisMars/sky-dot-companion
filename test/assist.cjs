@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-only
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
+const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']));
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME});
+ try{
+ for(const width of [320,390,430]){
+    const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,timezoneId:'Europe/Madrid'});
+    await ctx.addInitScript(()=>{
+        Date.now=()=>Date.parse('2026-12-23T23:00:00Z');
+        const service={async getCharacteristic(uuid){
+            if(uuid.startsWith('814d2291')) return {async writeValueWithResponse(v){
+                window.bytes=[...new Uint8Array(v.buffer)];
+                window.tag=v.getUint32(2,true).toString(16).padStart(8,'0');
+            }};
+            return {async readValue(){return new TextEncoder().encode(window.tag+' applied');}};
+        }};
+        Object.defineProperty(navigator,'bluetooth',{value:{
+            async requestDevice(){return {gatt:{async connect(){return {async getPrimaryService(){return service;}};}}};}
+        }});
+        Object.defineProperty(navigator,'clipboard',{value:{async writeText(text){window.copied=text;}}});
+    });
+    let p=await ctx.newPage();
+    const errors=[];
+    p.on('pageerror',err=>errors.push(err.message));
+    p.setDefaultTimeout(7500);
+    const tap=s=>p.locator(s).first().click();
+    const shot=async label=>{
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
+        await p.screenshot({path:'build-sim/assist-'+label+'-'+width+'.png'});
+    };
+    await p.goto(url);
+    await p.waitForFunction(()=>navigator.serviceWorker.controller);
+    assert.equal(await p.getAttribute('html','data-theme'),'day');
+    await p.fill('#pair','40.42,-3.70');
+    await tap('#set');
+    await shot('site');
+    await tap('#sendSite');
+    await p.waitForFunction(()=>document.querySelector('#siteReply').textContent.includes('Applied'));
+    const bytes=Buffer.from(await p.evaluate(()=>window.bytes));
+    assert.equal(bytes.length,16);
+    assert.equal(bytes[1],1);
+    assert.equal(bytes.readInt16LE(6),4042);
+    assert.equal(bytes.readInt16LE(8),-370);
+    assert.equal(bytes.readUInt16LE(14),65535);
+    await tap('#site [data-go=assist]');
+    await tap('#copyPrompt');
+    const text=await p.evaluate(()=>window.copied);
+    assert.match(text,/M45/);
+    assert(!/40\.42|-3\.70|4042|latitude|longitude/.test(text));
+    await shot('prompt');
+    for(const bad of ['M42, NGC 1976','M42, <img onerror=alert()>','HIP55203','M42, something unknown',Array(33).fill('M42').join(',')]){
+        await p.fill('#incoming',bad);await tap('#checkPlan');
+        assert(await p.isHidden('#acceptPlan'));
+        assert.equal(await p.evaluate(()=>saved.size),0);
+    }
+    await p.fill('#incoming','1. M 42\n2. Pleiades');
+    await tap('#checkPlan');
+    assert.equal(await p.locator('#reviewTargets li').count(),2);
+    await tap('#appendPlan');
+    assert.deepEqual(await p.evaluate(()=>[...saved].map(i=>catalog[i][0])),['M42','M45']);
+    await tap('#plan [data-go=assist]');
+    await p.fill('#incoming','Sirius');
+    await tap('#checkPlan');
+    await tap('#replacePlan');
+    await tap('#replacePrompt [aria-label=Cancel]');
+    assert.equal(await p.evaluate(()=>saved.size),2);
+    await tap('#theme');
+    await ctx.setOffline(true);
+    await p.reload();
+    assert.equal(await p.getAttribute('html','data-theme'),'night');
+    assert.equal(await p.inputValue('#pair'),'');
+    await shot('night');
+    await p.goto(link);
+    await p.waitForFunction(()=>document.querySelectorAll('#reviewTargets li').length===3);
+    assert.equal(await p.evaluate(()=>saved.size),0);
+    assert.equal(await p.evaluate(()=>!!window.bytes),false);
+    assert.equal(await p.evaluate(()=>location.hash),'');
+    await tap('#theme');
+    await shot('review');
+    await tap('#appendPlan');
+    assert.deepEqual(await p.evaluate(()=>[...saved].map(i=>catalog[i][0])),['M45','M42','Sirius']);
+    assert.deepEqual(errors,[]);
+    await ctx.close();
+    console.log(width+' px · site transfer, theme, prompt, import, offline link and draft protection passed');
+ }
+ }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

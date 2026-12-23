@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fa">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Sky Dot</title>
+<link rel="icon" type="image/svg+xml" href="sky-dot.svg">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="planner.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <img src="sky-dot.svg" width="34" height="34" alt="">
+  <strong>Sky Dot</strong><time id="clock"></time>
+  <button id="theme" type="button">Night</button>
+</header>
+<main>
+<section id="site">
+  <p id="offline" role="status">Checking offline files…</p>
+  <h1>Observing site</h1>
+  <p>Use your phone’s location or paste coordinates from a map. The Dot uses them to place the horizon.</p>
+  <button class="primary" id="locate">Use my location</button>
+  <p id="gps" role="status"></p>
+  <label for="pair">Latitude, longitude</label>
+  <div class="field"><input id="pair" autocomplete="off" spellcheck="false" placeholder="40.42, -3.70" maxlength="64"><button id="set">Set</button></div>
+  <div id="position" aria-live="polite">No site selected</div>
+  <p class="note">South and west are negative. Coordinates stay in this tab until you send them to the Dot.</p>
+  <div id="siteTransfer" hidden>
+    <p class="note">Open Menu → Phone on the paired Dot. Applying site and time resets alignment.</p>
+    <button class="primary" id="sendSite">Send site and time</button>
+    <p id="siteReply" role="status"></p>
+  </div>
+  <p id="connectionNote" class="note" hidden></p>
+  <div class="pair"><button data-go="sky">Explore sky</button><button data-go="plan">Plan a session</button></div>
+  <div class="pair tools"><button data-go="lists">Observing lists</button><button data-go="assist">Plan with AI</button></div>
+  <div class="pair tools"><button data-go="gear">Equipment</button><button data-go="journal">Logbook</button></div>
+  <details><summary>How to connect</summary>
+    <p>Pair only your own trusted phone in KodeOS Bluetooth settings. Pairing also grants console access. Start Sky Dot and open Phone on the Dot. Choose what to share under Plan, then confirm on the Dot.</p>
+    <p id="support"></p>
+    <p>Dim your phone before opening system prompts. The browser controls their colors.</p>
+  </details>
+</section>
+<section id="sky" hidden>
+  <h1 id="skyHeading">Sky now</h1>
+  <div id="preview" hidden>
+    <label for="hours">Preview the sky</label>
+    <select id="hours"><option value="0">Now</option></select>
+    <p class="note" id="when"></p>
+  </div>
+  <p id="skyNote"></p>
+  <canvas id="chart" width="640" height="640" aria-label="Overhead view of bright stars and planned objects, with east on the left"></canvas>
+  <label for="query">Find an object</label>
+  <input id="query" type="search" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="M42, Orion, Vega, HIP…">
+  <div id="filters"><button id="suggest">Picks</button><button id="stars">Stars</button><button id="deep">Deep sky</button><button id="all">All</button></div>
+  <p id="summary" class="note"></p>
+  <div id="results"></div>
+  <button id="more" hidden>Show more</button>
+</section>
+<section id="plan" hidden>
+  <h1>Observing plan</h1>
+  <div class="pair tools"><button id="add" data-go="sky">Add objects</button><button data-go="lists">Save or open</button></div>
+  <button class="wide" data-go="assist">Plan with AI</button>
+  <p class="note" id="listState"></p>
+  <details id="sessionPanel">
+    <summary id="sessionLabel">Set date and observing hours</summary>
+    <fieldset id="sessionForm">
+      <label for="sessionStart">Start in phone time</label>
+      <input id="sessionStart" type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59">
+      <div class="twocol">
+        <label>Duration<select id="sessionHours"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option></select></label>
+        <label>Min. altitude<select id="floorAlt"><option>10°</option><option selected>20°</option><option>30°</option><option>45°</option></select></label>
+      </div>
+      <p class="note">Pick a dark period. Estimates use altitude only. Check twilight, the Moon and local obstructions separately.</p>
+      <div class="pair tools"><button id="setSession">Set session</button><button id="clearSession">Use live sky</button></div>
+      <p id="sessionProblem" role="status"></p>
+    </fieldset>
+  </details>
+  <p id="previewWarning" class="note" hidden></p>
+  <p id="sessionSummary" class="note" hidden></p>
+  <div class="pair tools" id="sequence" hidden>
+    <button id="reorder" aria-pressed="false">Reorder</button>
+    <button id="settingFirst">Setting first</button>
+    <button id="undoSort" hidden>Undo sort</button>
+  </div>
+  <p id="orderStatus" role="status" class="note"></p>
+  <button class="wide" id="jumpSend" hidden>Go to transfer</button>
+  <div id="saved"></div>
+  <p id="targetNote" class="note"></p>
+  <button id="sendAim" class="primary" hidden>Send target only</button>
+  <p id="aimFeedback" role="status"></p>
+  <div class="pair tools"><button data-go="custom">Custom target</button><button data-go="journal">Log observation</button></div>
+  <fieldset id="options">
+    <legend>Send to the Dot</legend>
+    <label><input id="useSite" type="checkbox" disabled>Site <span id="coords">Not set</span></label>
+    <label><input id="useTime" type="checkbox" checked>Phone time <time id="planTime"></time></label>
+    <label><input id="useList" type="checkbox" checked>Save on Dot <span id="total"></span></label>
+  </fieldset>
+  <p id="reset" class="note">Changing site or time ends alignment. Uncheck both to keep tracking.</p>
+  <div class="send">
+    <button id="send" class="primary">Send to Dot</button>
+    <p id="feedback" role="status"></p>
+    <p id="instructions" class="note"></p>
+  </div>
+  <p class="note" id="mergeNote">New objects append in plan order. Objects already on the Dot keep their positions. To follow the phone order exactly, send one target at a time.</p>
+</section>
+<section id="lists" hidden>
+  <h1>Observing lists</h1>
+  <button class="wide" data-go="plan" id="backPlan">Back to plan</button>
+  <div id="saveBox">
+    <h2>Save on this phone</h2>
+    <label for="listName" id="saveLabel">List name</label>
+    <div class="field"><input id="listName" autocomplete="off" maxlength="40" placeholder="Winter favorites"><button id="storeList">Save</button></div>
+    <p class="note">This browser stores the name, ordered objects and any scheduled observing hours. Location and Aim stay out of saved lists.</p>
+  </div>
+  <div id="newBox"><button id="newPlan" class="wide">Start an empty plan</button></div>
+  <p id="listMessage" role="status"></p>
+  <h2>On this phone</h2>
+  <div id="library"></div>
+  <h2 id="pickHeading">Above 20° now</h2>
+  <label for="light">Sky brightness</label>
+  <select id="light"><option value="mixed">Suburban</option><option value="city">Urban</option><option value="dark">Dark sky</option></select>
+  <p id="pickNote" class="note"></p>
+  <div id="picks"></div>
+  <button class="wide" data-go="site" id="pickSite">Set observing site</button>
+</section>
+<section id="assist" hidden>
+  <h1>Plan with AI</h1>
+  <p>Copy a shortlist into your preferred chat. Paste its suggested targets below to check them against the offline catalog.</p>
+  <div id="aiSetup">
+    <label for="interest">Observing goal</label>
+    <select id="interest">
+      <option>Easy targets for a first session</option>
+      <option>Clusters and colorful stars</option>
+      <option>Galaxies and nebulae</option>
+      <option>Short hops near bright alignment stars</option>
+    </select>
+    <p id="aiSummary" class="note"></p>
+    <button id="aiSite" class="wide" data-go="site">Set a site for local suggestions</button>
+    <details id="promptPanel"><summary>Preview the prompt</summary>
+      <textarea id="prompt" readonly rows="8" aria-label="Planning prompt"></textarea>
+    </details>
+    <button class="primary" id="copyPrompt">Copy prompt</button>
+    <p id="copyStatus" role="status" class="note"></p>
+  </div>
+  <label for="incoming">Suggested objects</label>
+  <textarea id="incoming" rows="3" maxlength="2048" placeholder="M45, M42, Sirius" autocapitalize="off" spellcheck="false"></textarea>
+  <button id="checkPlan" class="wide">Review targets</button>
+  <p role="status" id="importStatus"></p>
+  <ol id="reviewTargets"></ol>
+  <div id="acceptPlan" hidden>
+    <button id="appendPlan" class="primary">Add to plan</button>
+    <button id="replacePlan" class="wide">Replace draft</button>
+    <div id="replacePrompt"></div>
+  </div>
+  <button data-go="plan" class="wide">Back to plan</button>
+</section>
+<section id="gear" hidden>
+  <h1>Equipment</h1>
+  <p>Match the numbered slots on the Dot. Save each setup before switching scopes or eyepieces.</p>
+  <fieldset id="gearForm">
+    <label for="scope">Telescope</label>
+    <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
+    <div class="twocol">
+      <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
+      <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
+    </div>
+    <label for="lens">Shared eyepiece</label>
+    <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
+    <div class="twocol">
+      <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
+      <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
+    </div>
+    <label>Field stop in mm (0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
+    <label class="check"><input id="ring" type="checkbox">Show field ring on the Dot</label>
+    <p id="power" aria-live="polite"></p>
+    <button id="saveGear" class="wide">Save on phone</button>
+    <p class="note">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Dot.</p>
+    <button class="primary" id="sendGear">Send equipment</button>
+  </fieldset>
+  <p id="gearStatus" role="status"></p>
+  <button data-go="lists" class="wide">Save and find targets</button>
+</section>
+<section id="custom" hidden>
+  <h1>Custom target</h1>
+  <p>Use J2000 coordinates in decimal degrees. Multiply right ascension in hours by 15.</p>
+  <fieldset id="customForm">
+    <label>Target name<input id="customName" maxlength="20" required placeholder="Up to 20 ASCII characters"></label>
+    <label>Right ascension (°)<input id="ra" type="number" min="0" max="359.999" step="0.001" required></label>
+    <label>Declination (°)<input id="dec" type="number" min="-90" max="90" step="0.001" required></label>
+    <p id="customPosition"></p>
+    <button class="primary" id="sendCustom">Send custom target</button>
+  </fieldset>
+  <p id="customStatus" role="status"></p>
+  <button class="wide" data-go="plan">Back to plan</button>
+</section>
+<section id="journal" hidden>
+  <h1>Observing log</h1>
+  <p class="note">Notes stay in this browser. The Dot keeps its own session checklist.</p>
+  <label for="logName">Object</label>
+  <input id="logName" maxlength="60" placeholder="Object name or catalog ID" list="planned"><datalist id="planned"></datalist>
+  <label for="note">Notes</label>
+  <textarea id="note" rows="3" maxlength="1200" placeholder="Conditions, detail, eyepiece…"></textarea>
+  <button class="primary" id="record">Log observation</button>
+  <p id="logStatus" role="status"></p>
+  <button class="wide" id="exportLog">Download JSON</button>
+  <div id="history"></div>
+</section>
+</main>
+<nav aria-label="Companion">
+  <button data-go="site"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12Z"/></svg>Site</button>
+  <button data-go="sky"><svg viewBox="0 0 24 24"><path d="m4 6 6 6 10-7m-10 7 6 7"/><circle cx="4" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="16" cy="19" r="2"/></svg>Sky</button>
+  <button data-go="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></svg><span id="planLabel">Plan</span></button>
+</nav>
+</body>
+</html>

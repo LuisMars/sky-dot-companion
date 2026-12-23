@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Sky Dot</title>
+  <g stroke="#d50000" stroke-width="8" stroke-linecap="round" fill="none">
+    <path d="M15 66A49 49 0 0 1 77 17M113 61A49 49 0 0 1 93 104"/>
+    <path d="M39 106L60 74 81 106M60 75v33"/>
+  </g>
+  <g fill="#eb0000">
+    <path d="M98 17Q101 31 114 34 101 37 98 51 95 37 82 34 95 31 98 17Z"/>
+    <g transform="translate(56 63) rotate(-33)">
+      <rect x="-36" y="-7" width="23" height="14" rx="3"/>
+      <rect x="-8" y="-12" width="26" height="24" rx="3"/>
+      <rect x="23" y="-16" width="9" height="32" rx="3"/>
+    </g>
+    <circle cx="60" cy="74" r="9" stroke="#000" stroke-width="4"/>
+  </g>
+</svg>
