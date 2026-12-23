@@ -180,3 +180,19 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #gearResult,#applyGear,#gearStatus{scroll-margin-block:14px 104px}
 #gearReview button{font-size:1rem}
 #discardGear{margin-top:8px}
+#syncPanel summary{font-weight:600}
+#syncPanel fieldset{padding:0 0 12px}
+#syncPanel p:empty{display:none}
+#syncPanel p{margin:4px 0 14px}
+#syncSlots>div{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+#syncSlots small{display:block}
+#syncStatus,#confirmSync{scroll-margin-block:12px 100px}
+#advisor summary{font-weight:600;overflow-wrap:anywhere}
+#advisor select{margin-top:7px}
+#adviceResult,#otherLenses>div{padding:10px 0 16px;overflow-wrap:anywhere}
+#otherLenses>div+div{border-top:1px solid var(--line)}
+#advisor small{display:block;margin:6px 0 10px}
+#returnAim,#compareAim{margin-bottom:12px}
+#gearForm #barlowNote{margin:6px 0 10px}
+#power{white-space:pre-line}
+#kitSummary{overflow-wrap:anywhere}

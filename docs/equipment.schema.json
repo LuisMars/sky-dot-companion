@@ -51,6 +51,17 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4
+          },
+          "barlowFactor": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5,
+            "multipleOf": 0.1,
+            "description": "Barlow magnification. Use 1 for none and specify the telescope focal length without it."
+          },
+          "barlowInUse": {
+            "type": "boolean",
+            "description": "True only when the configured Barlow is fitted."
           }
         },
         "required": [
@@ -97,6 +108,9 @@
             "maximum": 60,
             "multipleOf": 0.1,
             "description": "Use 0 for an unknown field stop."
+          },
+          "includeInSuggestions": {
+            "type": "boolean"
           }
         },
         "required": [

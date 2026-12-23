@@ -10,13 +10,14 @@
 <link rel="icon" type="image/svg+xml" href="sky-dot.svg">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=011-10">
+<link rel="stylesheet" href="style.css?v=014-1">
 <script defer src="catalog.js"></script>
 <script defer src="planner.js"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=011-10"></script>
-<script defer src="equipment.js?v=011-10"></script>
-<script defer src="app.js?v=011-10"></script>
+<script defer src="sites.js?v=014-1"></script>
+<script defer src="equipment.js?v=014-1"></script>
+<script defer src="gear-sync.js?v=014-1"></script>
+<script defer src="app.js?v=014-1"></script>
 </head>
 <body>
 <header>
@@ -121,6 +122,7 @@
   <div id="saved"></div>
   <p id="targetNote" class="note"></p>
   <button id="sendAim" class="primary" hidden>Send target only</button>
+  <button id="compareAim" class="wide" hidden>Compare eyepieces</button>
   <p id="aimFeedback" role="status"></p>
   <div class="pair tools"><button data-go="custom">Custom target</button><button data-go="journal">Log observation</button></div>
   <fieldset id="options">
@@ -191,6 +193,35 @@
 <section id="gear" hidden>
   <h1>Equipment</h1>
   <p class="note" id="kitSummary"></p>
+  <details id="advisor">
+    <summary id="adviceTitle">Compare eyepieces</summary>
+    <label for="goal">Observing goal</label>
+    <select id="goal">
+      <option value="find">Find the target</option>
+      <option value="observe">General viewing</option>
+      <option value="detail">Fine detail</option>
+    </select>
+    <p class="note" id="adviceWhy"></p>
+    <div id="adviceResult" aria-live="polite"></div>
+    <details id="alternatives"><summary>Other combinations</summary><div id="otherLenses"></div></details>
+    <p class="note" id="adviceLimits">Uses enabled eyepieces. Uncheck any example slots below. Limits are 200× and a 0.5 to 7 mm exit pupil. ~ marks an estimated field.</p>
+    <button class="wide" data-go="plan" id="returnAim">Back to plan</button>
+  </details>
+  <details id="syncPanel">
+    <summary>Sync with Kode Dot</summary>
+    <fieldset id="syncControls">
+      <p class="note">Open Menu → Phone in Sky Dot 00.00.14 or later. Sync includes all 3 scopes, 4 eyepieces, Barlows, names, assignments, active scope and field ring.</p>
+      <button id="readAll" class="primary">Read from Kode Dot</button>
+      <p class="note">Review changes before saving on this phone.</p>
+      <button id="writeAll" class="wide">Send all to Kode Dot</button>
+      <div id="syncConfirm" hidden>
+        <p>Replace every equipment slot on your Kode Dot? Check the examples and names first. NFC links stay with their numbered slots.</p>
+        <div id="syncSlots"></div>
+        <div class="pair tools"><button id="confirmSync" class="primary">Send all</button><button id="cancelSync">Cancel</button></div>
+      </div>
+    </fieldset>
+    <p id="syncStatus" role="status"></p>
+  </details>
   <details id="gearTools">
     <summary>Import, export &amp; AI</summary>
     <fieldset id="gearTransfer">
@@ -218,7 +249,7 @@
       </div>
     </fieldset>
   </details>
-  <p class="note">Save before switching slots. Names stay on the phone when you send a setup.</p>
+  <p class="note">Save before switching slots. Use full sync to include equipment names.</p>
   <fieldset id="gearForm">
     <label for="scope">Telescope</label>
     <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
@@ -227,6 +258,10 @@
       <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
       <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
     </div>
+    <label for="barlow">Barlow factor for this scope</label>
+    <input type="number" id="barlow" min="1.1" max="5" step="0.1" placeholder="None" inputmode="decimal" aria-describedby="barlowNote">
+    <p id="barlowNote" class="note">Leave blank for none. For a 2× lens, enter 2 and use the telescope’s focal length before adding the Barlow.</p>
+    <label class="check" id="fitBarlow" hidden><input type="checkbox" id="barlowInUse">Barlow fitted now</label>
     <label for="lens">Shared eyepiece</label>
     <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
     <label>Name (optional)<input id="lensName" maxlength="40" autocomplete="off" placeholder="Eyepiece name"></label>
@@ -235,14 +270,16 @@
       <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
     </div>
     <label>Field stop in mm (0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
+    <label class="check"><input id="includeLens" type="checkbox" checked>Include in suggestions</label>
     <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
     <p id="power" aria-live="polite"></p>
-    <button id="saveGear" class="wide">Save on phone</button>
+    <button id="saveGear" class="primary">Save on phone</button>
     <button id="discardGear" class="wide" hidden>Discard edits</button>
-    <p class="note">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Kode Dot.</p>
-    <button class="primary" id="sendGear">Send equipment</button>
+    <p class="note" id="sendGearNote">Sending replaces the selected scope and shared eyepiece. Check the preview under Menu → Phone on the Kode Dot.</p>
+    <button class="wide" id="sendGear">Send selected setup</button>
   </fieldset>
   <p id="gearStatus" role="status"></p>
+  <button class="wide" data-go="plan" id="gearPlan" hidden>Back to plan</button>
   <button data-go="lists" class="wide">Save and find targets</button>
 </section>
 <section id="custom" hidden>

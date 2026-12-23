@@ -2,7 +2,7 @@
 
 [Open Sky Dot on your phone](https://luismars.github.io/sky-dot-companion/)
 
-Build a telescope observing plan using a catalog of 9,761 entries. The companion works in a browser and can send your site, time, list, target and equipment to Sky Dot 00.00.11 on Kode Dot. It opens in daylight colors. Tap **Night** for a red display. The browser remembers that choice on this device. System dialogs may still be bright.
+Build a telescope observing plan using a catalog of 9,761 entries. The companion works in a browser and can send your site, time, list, target and equipment to Sky Dot on Kode Dot. It opens in daylight colors. Tap **Night** for a red display. The browser remembers that choice on this device. System dialogs may still be bright.
 
 ## Connect your Kode Dot
 
@@ -34,13 +34,33 @@ Tap **Use my location** and allow the request. The companion asks for a fresh po
 - **Position unavailable** or **Location timed out** — Check that Android Location is on. Keep the tab open and retry with a clear view of the sky.
 - To use a map instead, paste latitude and longitude and tap **Set**. Both `40.42, -3.70` and `40,42; -3,70` work. Editing the field cancels any pending result.
 
+## Compare eyepieces
+
+1. Open **Site → Equipment** and replace the example values. Set the focal length without the Barlow. If your old setup already included it, remove that multiplier first. Enter one Barlow factor per telescope, such as 2 for a 2× lens. Leave it blank if you have none. Check **Barlow fitted now** only when using it.
+2. Keep **Include in suggestions** checked for the eyepieces you have with you. Save each edit. The four eyepieces are shared by all scopes.
+3. In **Plan**, tap **Aim** on an object, then **Eyepieces for…**. Start with **Find the target** for a wide view. **General viewing** aims for a 2 mm exit pupil. **Fine detail** or **Split a close pair** aims for 1 mm in steady air. Look under **Other combinations** to see how magnification, field and exit pupil change.
+4. Choose **Review setup**. Check the lens and whether the Barlow should be fitted. Choose **Save on phone** or **Discard edits**. To use the setup on Kode Dot, send the selected setup or sync all equipment. Physically fit the indicated optics.
+
+These offline suggestions use the active scope, enabled eyepieces and target type. The app considers combinations up to 200× with exit pupils from 0.5 to 7 mm and fields from 0.01° to 30°. The catalog lacks angular sizes and pair separations. It cannot predict how much detail the atmosphere will allow. A tilde indicates a field estimated from the apparent angle.
+
+## Sync equipment with Kode Dot
+
+Use the companion from this build and Sky Dot **00.00.14** or later. In Chrome on Android, open **Site → Equipment → Sync with Kode Dot**. The query `?sync=1` opens this panel directly. Use a trusted phone paired in KodeOS because pairing also grants console access. On the Kode Dot, open **Menu → Phone** or **Phone** on the first site screen. Leave it on **Ready to receive**.
+
+Sync copies the three telescopes, Barlow factors and fitted states, four shared eyepieces, inclusion settings, names, assignments, active telescope and field ring in the direction you choose. It replaces the destination collection after review. If you have different edits on both devices, download your phone’s JSON backup first and read the Kode Dot before sending anything. There is no automatic conflict resolution.
+
+1. **Kode Dot to phone** — Tap **Read from Kode Dot**. Choose your paired Kode Dot, then **Share** on its screen. Compare the old and new values on the phone and choose **Save changes** or **Cancel**. If the collections match, the phone confirms that immediately. You can now download a backup.
+2. **Phone to Kode Dot** — Check every slot, including any remaining examples. Choose **Save on phone** for any edits. Tap **Send all to Kode Dot**, check the preview and tap **Send all**. Choose your paired Kode Dot. On its review screen, press Up or tap the list to switch between names and values. Choose **Apply** or **Decline** within a minute. A name the display font cannot show appears as **See phone**. The original text stays intact.
+3. **Check the result** — Reopen **Menu → Phone** and read again. Check for a match, especially after an interrupted transfer. If the final reply was lost, the Kode Dot may already have saved the changes.
+
+Equipment sync leaves the site, time, alignment, lists, logs and NFC links alone. An existing tag still points to its numbered telescope slot even if you replace the telescope there. To update just one scope and shared eyepiece after site setup, use **Send selected setup**. This transfer updates those slots, the Barlow, inclusion setting and ring, leaving the names on each device unchanged.
+
 ## Move equipment between phones
 
 [Open Equipment](https://luismars.github.io/sky-dot-companion/?gear=1) or choose **Site → Equipment → Import, export & AI**. The first setup uses example optics. Give each telescope and shared eyepiece a name, check the specifications and choose **Save on phone** before switching slots.
 
 1. Choose **Download JSON** on the old phone. Keep the file before clearing browser data. **Copy JSON** also works for a text transfer.
 2. On the new phone, choose the file or paste the JSON and tap **Review changes**. Check the old and new values, including which scopes use each shared eyepiece. Choose **Save changes** or **Cancel**. The whole backup can be restored offline once the companion is cached.
-3. To transfer an individual setup, select the scope and eyepiece and tap **Send equipment**. Review and apply on the Kode Dot. This replaces one telescope and one shared eyepiece and selects them. Labels stay in the companion. There is no Bluetooth readback or automatic bulk sync.
 
 The backup includes three telescope slots, four shared eyepiece slots, their assignments, names, active telescope and field ring setting. Locations, observing lists, notes and NFC tags are excluded. Review names before sharing a file, clipboard text or link with someone else.
 

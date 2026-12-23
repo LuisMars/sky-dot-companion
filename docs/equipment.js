@@ -7,9 +7,9 @@ const Equipment=(()=>{
     const mm=(minimum,maximum)=>({type:'number',minimum,maximum,multipleOf:0.1});
     const name={type:'string',maxLength:40,pattern:'^[^\\u0000-\\u001f\\u007f]*$',description:'Optional phone label. Use an empty string to clear it.'};
     const object=(properties,required)=>({type:'object',additionalProperties:false,properties,required});
-    const slots=(maxItems,properties)=>({
+    const slots=(maxItems,properties,optional={})=>({
         type:'array',maxItems,description:'Use each slot once. Omitted slots are unchanged.',
-        items:object({slot:integer(1,maxItems),name,...properties},['slot',...Object.keys(properties)])
+        items:object({slot:integer(1,maxItems),name,...properties,...optional},['slot',...Object.keys(properties)])
     });
     const schema={
         $schema:'http://json-schema.org/draft-07/schema#',
@@ -20,9 +20,12 @@ const Equipment=(()=>{
             version:{type:'integer',const:1},
             activeScope:integer(1,3),
             fieldRing:{type:'boolean'},
-            telescopes:slots(3,{apertureMm:integer(20,1000),focalLengthMm:integer(100,9999),eyepieceSlot:integer(1,4)}),
+            telescopes:slots(3,{apertureMm:integer(20,1000),focalLengthMm:integer(100,9999),eyepieceSlot:integer(1,4)},{
+                barlowFactor:{...mm(1,5),description:'Barlow magnification. Use 1 for none and specify the telescope focal length without it.'},
+                barlowInUse:{type:'boolean',description:'True only when the configured Barlow is fitted.'}
+            }),
             eyepieces:slots(4,{focalLengthMm:mm(1,80),apparentFieldDeg:integer(20,120),
-                fieldStopMm:{...mm(0,60),description:'Use 0 for an unknown field stop.'}})
+                fieldStopMm:{...mm(0,60),description:'Use 0 for an unknown field stop.'}},{includeInSuggestions:{type:'boolean'}})
         },['version','telescopes','eyepieces']),
         anyOf:[{properties:{telescopes:{minItems:1}}},{properties:{eyepieces:{minItems:1}}}]
     };
@@ -67,12 +70,16 @@ const Equipment=(()=>{
     function validate(doc){
         check(schema,doc,'Equipment');
         if(!doc.telescopes.length && !doc.eyepieces.length)throw Error('Include at least one telescope or eyepiece.');
+        for(const s of doc.telescopes){
+            if(s.barlowInUse && (s.barlowFactor??1)<=1)throw Error('Choose a Barlow factor above 1 before turning it on.');
+        }
         if(doc.fieldRing && doc.activeScope){
             const scope=doc.telescopes.find(s=>s.slot===doc.activeScope);
             const lens=doc.eyepieces.find(l=>l.slot===scope?.eyepieceSlot);
             if(scope && lens){
-                const angle=lens.fieldStopMm?lens.fieldStopMm/scope.focalLengthMm*180/Math.PI:
-                    lens.apparentFieldDeg*lens.focalLengthMm/scope.focalLengthMm;
+                const focal=scope.focalLengthMm*(scope.barlowInUse?scope.barlowFactor:1);
+                const angle=lens.fieldStopMm?lens.fieldStopMm/focal*180/Math.PI:
+                    lens.apparentFieldDeg*lens.focalLengthMm/focal;
                 if(angle<0.01 || angle>30)throw Error('The active field must be 0.01° to 30°. Turn off the field ring or change the setup.');
             }
         }
@@ -81,11 +88,11 @@ const Equipment=(()=>{
     function backup(kit){
         return {
             version:1,activeScope:kit.active+1,fieldRing:kit.ring,
-            telescopes:kit.scopes.map(([apertureMm,focalLengthMm,l],i)=>({
-                slot:i+1,name:kit.scopeNames?.[i]??'',apertureMm,focalLengthMm,eyepieceSlot:l+1
+            telescopes:kit.scopes.map(([apertureMm,focalLengthMm,l,barlowFactor=1,barlowInUse=false],i)=>({
+                slot:i+1,name:kit.scopeNames?.[i]??'',apertureMm,focalLengthMm,eyepieceSlot:l+1,barlowFactor,barlowInUse
             })),
-            eyepieces:kit.lenses.map(([focalLengthMm,apparentFieldDeg,fieldStopMm],i)=>({
-                slot:i+1,name:kit.lensNames?.[i]??'',focalLengthMm,apparentFieldDeg,fieldStopMm
+            eyepieces:kit.lenses.map(([focalLengthMm,apparentFieldDeg,fieldStopMm,includeInSuggestions=true],i)=>({
+                slot:i+1,name:kit.lensNames?.[i]??'',focalLengthMm,apparentFieldDeg,fieldStopMm,includeInSuggestions
             }))
         };
     }
@@ -100,11 +107,31 @@ const Equipment=(()=>{
         validate(all);
         return {
             active:all.activeScope-1,ring:all.fieldRing,
-            scopes:all.telescopes.map(s=>[s.apertureMm,s.focalLengthMm,s.eyepieceSlot-1]),
-            lenses:all.eyepieces.map(l=>[l.focalLengthMm,l.apparentFieldDeg,l.fieldStopMm]),
+            scopes:all.telescopes.map(s=>[s.apertureMm,s.focalLengthMm,s.eyepieceSlot-1,...(s.barlowFactor>1?[s.barlowFactor,s.barlowInUse]:[])]),
+            lenses:all.eyepieces.map(l=>[l.focalLengthMm,l.apparentFieldDeg,l.fieldStopMm,...(l.includeInSuggestions===false?[false]:[])]),
             scopeNames:all.telescopes.map(s=>s.name.trim()),lensNames:all.eyepieces.map(l=>l.name.trim())
         };
     }
-    return {schema,validate,backup,merge};
+    function view(aperture,tube,[mm,afov,stop],factor=1){
+        const mag=tube*factor/mm;
+        return {mag,pupil:aperture/mag,angle:stop?stop/(tube*factor)*180/Math.PI:afov/mag,estimated:!stop};
+    }
+    function compare(kit,goal){
+        const [aperture,tube,,factor=1]=kit.scopes[kit.active];
+        const aim=Math.min(200,goal==='detail'?aperture:aperture/2);
+        const choices=[];
+        for(const multiplier of factor>1?[1,factor]:[1]){
+            kit.lenses.forEach((lens,index)=>{
+                if(lens[3]===false)return;
+                const v=view(aperture,tube,lens,multiplier);
+                if(v.pupil<0.5 || v.pupil>7 || v.mag>200 || v.angle<0.01 || v.angle>30)return;
+                const score=goal==='find'?-v.angle:Math.abs(Math.log(v.mag/aim));
+                choices.push({...v,index,multiplier,score});
+            });
+        }
+        return choices.sort((a,b)=>Math.abs(a.score-b.score)<1e-5?
+            a.multiplier-b.multiplier || a.index-b.index:a.score-b.score);
+    }
+    return {schema,validate,backup,merge,view,compare};
 })();
 if(typeof module!=='undefined')module.exports=Equipment;
