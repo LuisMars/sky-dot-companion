@@ -13,6 +13,14 @@ Build a telescope observing plan using a catalog of 9,761 entries. The companion
 
 Wait for **Ready offline** before leaving network coverage. Reopen this same URL and set your observing site each time. The cached app works without a hotspot. If your browser lacks Web Bluetooth, use manual site entry on the Dot. See [Web Bluetooth availability](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API).
 
+## Location on Android
+
+Tap **Use my location** and allow the request. The companion asks for a fresh position and retries once with high accuracy if the first request times out or returns no position. Check the estimated accuracy before sending. If it exceeds 1 km, tap **Improve accuracy** to request a more precise reading.
+
+- **Location blocked** — In [Chrome site settings](https://support.google.com/chrome/answer/142065?co=GENIE.Platform%3DAndroid&hl=en), allow location for the site. In [Android app permissions](https://support.google.com/android/answer/9431959?hl=en), allow Chrome to access location while in use.
+- **Position unavailable** or **Location timed out** — Check that Android Location is on. Keep the tab open and retry with a clear view of the sky.
+- To use a map instead, paste latitude and longitude and tap **Set**. Both `40.42, -3.70` and `40,42; -3,70` work. Editing the field cancels any pending result.
+
 ## Plan with AI
 
 Set a site and choose **Plan with AI**. Pick a goal, review the prompt and copy it to a chat of your choice. Paste the resulting catalog names back, one per line or separated by commas. Review the matches and choose whether to add them to your plan. Only send a plan after checking it. [Try a three-object review](https://luismars.github.io/sky-dot-companion/#plan=%5B%22M45%22%2C%22M42%22%2C%22Sirius%22%5D).
@@ -53,7 +61,7 @@ Example request for a connected client
 
 ## Local development
 
-Serve the static site from the repository root with `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8765/). Increment the cache version in `docs/sw.js` when changing the site. Keep catalog ordering aligned with the firmware.
+Serve the static site from the repository root with `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8765/). Update the release in `docs/sw.js` and the matching script query in `docs/index.html` when changing the site. Keep catalog ordering aligned with the firmware.
 
 With Playwright and its Chromium browser available, create `build-sim/` and run each script in `test/` with Node. The browser tests simulate Bluetooth. Run `npm test` in `mcp/` for the stdio integration test.
 

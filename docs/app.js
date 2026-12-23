@@ -34,6 +34,7 @@ function clock() {
     $('clock').textContent=$('planTime').textContent=s;
 }
 function go(next) {
+    if (next!=='site' && locating) stopLocation('Location cancelled.');
     view=next;
     for (const id of ['assist','site','sky','plan','lists','gear','journal','custom']) $(id).hidden=id!==view;
     for (const button of document.querySelectorAll('nav button'))
@@ -70,18 +71,20 @@ function setSite(lat,lon) {
     if (view==='plan') renderPlan();
 }
 $('set').onclick=()=>{
-    const parts=$('pair').value.trim().replace(/−/g,'-').split(/\s*,\s*|\s+/);
+    stopLocation('');
+    const raw=$('pair').value.trim().replace(/−/g,'-');
+    const parts=raw.includes(';') ? raw.split(/\s*;\s*/).map(s=>s.replace(',','.')) : raw.split(/\s*,\s*|\s+/);
     if (parts.length!==2 || !parts.every(s=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s))) {
-        $('gps').textContent='Paste two decimal numbers separated by a comma.';
+        $('gps').textContent='Use two numbers like 40.42, -3.70 or 40,42; -3,70.';
         return;
     }
-    $('gps').textContent='';
     setSite(...parts.map(Number));
 };
 // Mobile browsers can restore field values independently of the active site.
 window.addEventListener('pageshow',()=>{if(!site)$('pair').value='';});
 $('pair').onkeydown=e=>{if(e.key==='Enter') $('set').click();};
 $('pair').oninput=()=>{
+    stopLocation('');
     $('siteTransfer').hidden=true;
     $('useSite').checked=false;
     $('useSite').disabled=true;
@@ -89,17 +92,71 @@ $('pair').oninput=()=>{
     $('coords').textContent='Not set';
     $('position').textContent='Tap Set to use these coordinates';
 };
+// getCurrentPosition cannot be aborted. Ignore callbacks after a manual edit,
+// cancellation or retry, including when a permission prompt outlives our timer.
+let locating=null, refine=false;
+function stopLocation(message,coarse=false) {
+    clearTimeout(locating?.timer);
+    locating=null;
+    refine=coarse;
+    $('locate').textContent=coarse?'Improve accuracy':'Use my location';
+    $('gps').textContent=message;
+    $('sendSite').disabled=busy;
+}
+function locationError(code) {
+    const android=/Android/i.test(navigator.userAgent);
+    const chrome=android && /Chrome\//.test(navigator.userAgent);
+    const permissions=chrome?
+        'In Chrome, open ⋮ → Settings → Site settings → Location and allow '+location.hostname+'. In Android Settings → Apps → Chrome → Permissions, allow Location while using the app.':
+        'Allow location for this site and for your browser in your phone settings.';
+    const service=android?'Turn on Android Location and check your browser’s location permission.':
+        'Check that location services are on.';
+    const message=code===1?'Location blocked. '+permissions:
+        code===2?'Position unavailable. '+service+' Try again outdoors.':
+        code===3?'Location timed out. Keep this tab open and try again with a clear view of the sky.':
+        'Location request failed. '+service;
+    stopLocation(message+(site?' Previous site kept.':' You can also paste coordinates below.'));
+}
+function requestLocation(precise) {
+    const attempt={};
+    locating=attempt;
+    $('locate').textContent='Cancel location';
+    $('sendSite').disabled=true;
+    $('gps').textContent=precise?'Waiting for a more precise position…':'Finding your site… Allow location if asked.';
+    // The browser timeout can exclude time waiting for permission.
+    attempt.timer=setTimeout(()=>{
+        if(locating===attempt) stopLocation('No response. Check the location prompt and try again.'+(site?' Previous site kept.':''));
+    },45000);
+    function failure(error) {
+        if(locating!==attempt) return;
+        const code=error?.name==='SecurityError'?1:error?.code;
+        if(!precise && (code===2 || code===3)) {
+            clearTimeout(attempt.timer);
+            requestLocation(true);
+        } else locationError(code);
+    }
+    function success({coords}) {
+        if(locating!==attempt) return;
+        const {latitude,longitude,accuracy}=coords;
+        if(!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude)>90 || Math.abs(longitude)>180) {
+            failure({code:2});
+            return;
+        }
+        const coarse=accuracy>1000;
+        const radius=coarse?(accuracy/1000).toFixed(1)+' km':Math.ceil(accuracy)+' m';
+        const estimate=Number.isFinite(accuracy) && accuracy>0?'Phone accuracy ±'+radius+'. ':'';
+        stopLocation(estimate+(coarse?'Check the site before sending.':'Rounded to 0.01° for the Dot.'),coarse);
+        setSite(latitude,longitude);
+    }
+    try {
+        navigator.geolocation.getCurrentPosition(success,failure,{
+            enableHighAccuracy:precise,maximumAge:0,timeout:precise?25000:8000
+        });
+    } catch(error) {failure(error);}
+}
 $('locate').onclick=()=>{
-    $('gps').textContent='Waiting for location…';
-    $('locate').disabled=true;
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-        $('locate').disabled=false;
-        $('gps').textContent='Location rounded to 0.01° for the Dot.';
-        setSite(coords.latitude,coords.longitude);
-    },()=>{
-        $('locate').disabled=false;
-        $('gps').textContent='No location received. Check permissions or paste coordinates.';
-    },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+    if(locating) stopLocation('Location cancelled.'+(site?' Previous site kept.':''));
+    else requestLocation(refine);
 };
 
 // Approximate J2000 sky for planning. The Dot computes the final pointing
@@ -602,7 +659,7 @@ async function sendRequest(build,feedback='feedback'){
     let device, written=false;
     const report=s=>$(feedback).textContent=s;
     const payload=build(id);
-    $('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
+    $('locate').disabled=$('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=true;
     busy=true;
     renderPlan();
     report('Choose the Dot paired in KodeOS.');
@@ -638,6 +695,7 @@ async function sendRequest(build,feedback='feedback'){
     }finally{
         if(device?.gatt?.connected) device.gatt.disconnect();
         busy=false;
+        $('locate').disabled=!window.isSecureContext || !navigator.geolocation;
         $('sendSite').disabled=$('pair').disabled=$('set').disabled=$('gearForm').disabled=$('customForm').disabled=false;
         renderPlan();
     }

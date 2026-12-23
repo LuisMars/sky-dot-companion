@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Cache only published files. User data stays out of the service worker cache.
 const prefix='astrohopper:'+self.registration.scope+':';
-const version=prefix+'011-4';
-const urls=['./','index.html','app.js','style.css','catalog.js','sky-dot.svg','theme.js','planner.js'].map(x=>new URL(x,self.registration.scope).href);
+const release='011-5';
+const version=prefix+release;
+const root=self.registration.scope;
+const entry=root+'?v='+release;
+const urls=[entry,'app.js?v='+release,'style.css','catalog.js','sky-dot.svg','theme.js','planner.js'].map(x=>new URL(x,root).href);
 self.addEventListener('install',event=>{
-    event.waitUntil(caches.open(version).then(cache=>cache.addAll(urls)));
+    event.waitUntil((async()=>{
+        const cache=await caches.open(version);
+        await cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})));
+        await self.skipWaiting();
+    })());
 });
 self.addEventListener('activate',event=>{
     event.waitUntil((async()=>{
@@ -16,8 +23,9 @@ self.addEventListener('activate',event=>{
 });
 self.addEventListener('fetch',event=>{
     const request=event.request;
-    if (request.method==='GET' && urls.includes(request.url)) {
-        event.respondWith(caches.open(version).then(cache=>cache.match(request)).then(hit=>hit || fetch(request)));
+    const key=request.url===root || request.url===root+'index.html'?entry:request.url;
+    if (request.method==='GET' && urls.includes(key)) {
+        event.respondWith(caches.open(version).then(cache=>cache.match(key)).then(hit=>hit || fetch(request)));
     }
 });
 self.addEventListener('message',event=>{
