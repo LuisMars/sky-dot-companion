@@ -4,37 +4,246 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7fa">
+<!-- Set to the public Sky Dot listing URL only after publication. -->
+<meta name="kode-listing" content="">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src 'self' http://*/.well-known/dot-host http://*/api/read http://*/api/sync; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Sky Dot</title>
-<link rel="icon" type="image/svg+xml" href="sky-dot.svg">
+<link rel="icon" type="image/png" sizes="16x16" href="sky-dot-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="sky-dot-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="sky-dot.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="sky-dot-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=014-3">
+<link rel="stylesheet" href="style.css?v=029-4">
+<script defer src="qrcode.js"></script>
 <script defer src="catalog.js"></script>
-<script defer src="planner.js"></script>
+<script defer src="planner.js?v=029-4"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=014-3"></script>
-<script defer src="equipment.js?v=014-3"></script>
-<script defer src="gear-sync.js?v=014-3"></script>
-<script defer src="app.js?v=014-3"></script>
+<script defer src="sites.js?v=029-4"></script>
+<script defer src="equipment.js?v=029-4"></script>
+<script defer src="gear-sync.js?v=029-4"></script>
+<script defer src="mount.js?v=029-4"></script>
+<script defer src="measure.js?v=029-4"></script>
+<script defer src="dot-link.js?v=029-4"></script>
+<script defer src="dot-host.js?v=029-4"></script>
+<script defer src="app.js?v=029-4"></script>
+<script defer src="nearby.js?v=029-4"></script>
+<script defer src="backup.js?v=029-4"></script>
+<script defer src="controls.js?v=029-4"></script>
 </head>
 <body>
 <header>
+  <button id="toolsToggle" aria-controls="toolLinks" aria-expanded="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+    Menu
+  </button>
   <img src="sky-dot.svg" width="34" height="34" alt="">
-  <div id="brand"><strong>Sky Dot</strong><span id="offline" role="status">Checking files…</span></div><time id="clock"></time>
+  <div id="brand">
+    <strong>Sky Dot</strong>
+    <span id="offline" role="status">Preparing offline…</span>
+  </div>
+<div id="destinations">
+<nav aria-label="Companion">
+  <button data-go="home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>Home</button>
+  <button data-go="site"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12Z"/></svg>Site</button>
+  <button data-go="sky"><svg viewBox="0 0 24 24"><path d="m4 6 6 6 10-7m-10 7 6 7"/><circle cx="4" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="16" cy="19" r="2"/></svg>Explore</button>
+  <button data-go="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></svg><span id="planLabel">Plan</span></button>
+  <button data-go="gear"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 14-7 3 6-14 7zM16 3l2-1 4 8-2 1M3 12l-2 1 1 2 2-1m6-1 1 2h2l1-4m-2 4-5 7m5-7 5 7m-5-7v6"/></svg>Gear</button>
+</nav>
+</div>
+  <time id="clock"></time>
   <button id="theme" type="button">Night</button>
+  <button id="linkStatus" data-pairing aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5"/></svg><span id="deviceLabel" aria-live="polite">Connect</span></button>
 </header>
+<dialog id="toolsDialog" aria-labelledby="toolsTitle">
+  <div class="dotHeading">
+    <h2 id="toolsTitle">Menu</h2>
+    <button id="toolsClose" aria-label="Close menu" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </div>
+  <div id="toolLinks" role="navigation" aria-label="All sections">
+    <div>
+      <button data-go="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h15v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m4-11h5m-5 4h4"/></svg>Logbook</button>
+      <button data-go="mount"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4H3v9h18V4h-2M7 3h10v7H7zm1 10v7m8-7v7M3 20q9-6 18 0"/></svg>Mount designer</button>
+    </div>
+    <div>
+      <h2>Kode Dot</h2>
+      <button id="toolsInstall" data-go="installGuide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Install guide</button>
+      <button data-go="syncPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 5a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Sync gear</button>
+    </div>
+  </div>
+</dialog>
 <main>
-<section id="site">
+<section id="home" hidden>
+  <div class="homeTop">
+    <div>
+      <h1 id="homeTitle">Sky Dot</h1>
+      <p id="homeHint">Use your Kode Dot to guide your telescope from a bright star to your target.</p>
+      <div class="homeActions">
+        <button id="homeNext" class="primary" data-go="site">Plan a session</button>
+        <button id="installDot" data-go="installGuide">Install on Kode Dot</button>
+        <button id="homeConnect" data-pairing aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5"/></svg>
+          <span id="connectLabel">Connect</span>
+        </button>
+        <button id="resumeLog" class="primary" hidden>Import observations</button>
+        <button id="homeResume" hidden></button>
+      </div>
+    </div>
+    <button id="homeMount" data-go="mount" aria-labelledby="homeMountTitle" aria-describedby="homeMountHint">
+      <svg id="homeScope" viewBox="0 0 460 320" aria-hidden="true">
+        <defs>
+          <linearGradient id="scopeMetal" x2="0" y2="100%">
+            <stop stop-color="#b5cbd6"/><stop offset=".23" stop-color="#f8fcff"/>
+            <stop offset=".51" stop-color="#d5e4ed"/><stop offset=".84" stop-color="#8ba9ba"/><stop offset="1" stop-color="#547689"/>
+          </linearGradient>
+          <linearGradient id="tubeEnds">
+            <stop/><stop offset=".22" stop-color="white"/><stop offset=".88" stop-color="white"/><stop offset="1"/>
+          </linearGradient>
+          <mask id="scopeCrop"><rect x="-247" y="-156" width="494" height="312" stroke="none" fill="url(#tubeEnds)"/></mask>
+          <g id="scopeBelt">
+            <path d="M-21-146a54 146 0 0 0 0 292h43a54 146 0 0 1 0-292Z" fill="#204658"/>
+            <path d="M-16-146a54 146 0 0 0 0 292m33 0a54 146 0 0 1 0-292" stroke="#81c6ce" stroke-width="2.4" stroke-dasharray="3 5"/>
+          </g>
+          <path id="dotGrip" d="M-137-48v-9q0-29 30-29h14v16h-13q-13 0-13 14v8Z"/>
+          <filter id="scopeRed" color-interpolation-filters="sRGB">
+            <feColorMatrix values=".2 .44 .1 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+          </filter>
+        </defs>
+        <g stroke="#163348" stroke-width="2">
+          <g transform="translate(230 266) rotate(-24.24)" mask="url(#scopeCrop)">
+            <path d="M-196-144a53 144 0 0 0 0 288h444a53 144 0 0 1 0-288Z" fill="url(#scopeMetal)" stroke="none"/>
+            <use href="#scopeBelt" x="64"/><use href="#scopeBelt" x="198"/>
+            <ellipse cx="27" cy="-89" rx="152" ry="48" fill="#132f46" stroke="none" opacity=".16"/>
+          </g>
+          <g transform="translate(230 103) matrix(.848 -.382 .53 .611 0 0)">
+            <!-- The saddle and two webbing tunnels under the case -->
+            <path fill="#116e83" d="M-137-56V64q0 22 22 22h230q22 0 22-22l-46 74q-5 18-22 18h-230q-22 0-22-22V14Z"/>
+            <path fill="#1496aa" d="M-137-56V64q0 22 22 22l-46 70q-22 0-22-22V14Z"/>
+            <path fill="#163348" d="M-122 132h54l-9 15h-54Zm146 0h54l-9 15H15Z"/>
+            <!-- Curved shell, USB-C and side window -->
+            <path fill="#c6c6bf" d="M-124-55V55q0 18 18 18h212q18 0 18-18L96 100q0 18-18 18h-212q-18 0-18-18V-10Z"/>
+            <path fill="#e1dfd5" stroke="none" d="M-123-55V55q0 18 18 18l-28 44q-18 0-18-18V-10Z"/>
+            <path d="M-147 65q6-10 12-10v29q-6 10-12 10Z" fill="#1d3242" transform="translate(3 -27)"/>
+            <path fill="#263743" d="M-33 86h64l-12 20h-64Z"/>
+            <path fill="#116e83" d="M93-70v9l29 21 15-8-27-33Z"/>
+            <rect x="-124" y="-73" width="248" height="146" rx="19" fill="#fff9ee"/>
+            <rect x="-48" y="-61" width="159" height="122" rx="31" fill="#102535" stroke="#091721" stroke-width="6"/>
+            <g stroke="#84d6dc">
+              <path d="M-28 15 2-17 21-1 48-18 83 11 67 34 31 26 21-1" opacity=".55"/>
+              <path d="M-28 15v.1M2-17v.1M21-1v.1M48-18v.1M83 11v.1M67 34v.1M31 26v.1" stroke="#fff9dc" stroke-width="6"/>
+              <circle cx="48" cy="-18" r="13"/><path d="M48-38v11m0 18V2M28-18h11m18 0h11"/>
+            </g>
+            <g fill="#203142" stroke="#172231" stroke-width="4">
+              <path d="M-89-51h12v17h18v13h-18v17h-13v-17h-17v-13h18Z" stroke-linejoin="round"/>
+              <circle cx="-94" cy="23" r="12" fill="#ee5657"/><circle cx="-68" cy="40" r="12" fill="#32b4e1"/>
+            </g>
+            <g fill="#19a7b5">
+              <path d="M-137-48v-9l-39 62-7 12V24h18l46-72Zm0 96v13q0 25 23 25h21l-46 70h-21q-23 0-23-25v-13Z"/>
+              <path d="M93 70h12q14 0 14-14v-8h18v11l-46 72q0 25-23 25H47Z" fill="#107b91"/>
+              <use href="#dotGrip"/><use href="#dotGrip" transform="scale(-1 1)"/>
+              <use href="#dotGrip" transform="scale(1 -1)"/><use href="#dotGrip" transform="scale(-1)"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      <span>
+        <strong id="homeMountTitle">Mount designer <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></strong>
+        <span id="homeMountHint">Design a 3D-printable cradle for your Dot.</span>
+      </span>
+    </button>
+  </div>
+  <footer id="astroCredit">Based on <a href="https://github.com/artyom-beilis/skyhopper" target="_blank" rel="noopener noreferrer">AstroHopper</a> by Artyom Beilis · <a href="NOTICE.md" target="_blank" rel="noopener">Credits</a></footer>
+</section>
+<section id="installGuide" aria-labelledby="installTitle" hidden>
+  <h1 id="installTitle">Install Sky Dot on Kode Dot</h1>
+  <div id="storeInstall" hidden>
+    <a id="openStore" class="primary" target="_blank" rel="noopener">Get Sky Dot from Kode ↗</a>
+    <p>Follow the installation steps on Kode. Open Sky Dot on your Dot, then return here to connect.</p>
+  </div>
+  <div id="testInstall">
+    <p id="buildStatus" role="status">Sky Dot is a test build. If you have skyhopper.bin, follow these steps. You can also plan in the browser without installing anything.</p>
+    <a id="downloadDot" class="primary" download="skyhopper.bin" hidden>Download skyhopper.bin</a>
+    <ol>
+      <li>Copy <b>skyhopper.bin</b> to the top level of a microSD card. Insert it into your Kode Dot.</li>
+      <li>Tap the clock face, open <b>Apps → All</b> and highlight Sky Dot. Hold <b>TOP</b> to check the version. Press <b>BOT</b> to return.</li>
+      <li>Press <b>TOP</b> to install. The Dot restarts into Sky Dot.</li>
+    </ol>
+    <p class="note">If space is tight, KodeOS may move older apps to the card. <a href="https://docs.kode.diy/internals/gui/launcher" target="_blank" rel="noopener">Kode’s launcher guide ↗</a></p>
+  </div>
+  <button id="backToTransfer" class="wide" data-go="plan" data-detail="planTransfer" hidden>Back to Send plan</button>
+  <button id="installedDot" data-pairing aria-haspopup="dialog" class="wide">I’ve installed Sky Dot</button>
+</section>
+<dialog class="taskDialog" id="wifiDialog" aria-labelledby="wifiTitle">
+  <div class="dotHeading"><h2 id="wifiTitle">Wi-Fi sync</h2><button id="closeWifi" data-close autofocus>Close</button></div>
+  <div id="wifiSlot"></div>
+  <p id="wifiOutcome" role="status"></p>
+</dialog>
+<dialog id="homeDot" aria-labelledby="dotTitle">
+  <div class="dotHeading">
+    <h2 id="dotTitle">Connect your Kode Dot</h2>
+    <button id="closeDot" autofocus>Close</button>
+  </div>
+  <p class="syncIntro" id="syncIntro">Open <b>Menu → Sync</b> on the Dot. For Wi-Fi, tap <b>Wi-Fi sync</b> on the same trusted network.</p>
+  <p id="homeWifi" role="status" class="note"></p>
+  <div id="homeTransfers">
+    <button id="homeSync" data-go="syncPanel"><b>Equipment</b><small>Send or receive gear</small></button>
+    <button id="homePlanSend" data-go="plan" data-detail="planTransfer"><b>Plan</b><small id="planSyncHint">Send targets in order</small></button>
+    <button id="homeImport"><b>Logbook</b><small>Import observations</small></button>
+  </div>
+  <div id="sessionLink" hidden>
+    <button id="startLink" class="primary">Connect Bluetooth</button>
+    <p id="linkMessage" role="status"></p>
+  </div>
+  <p id="homeBluetooth" class="note"></p>
+  <button id="homeSiteSend" data-go="site" class="wide">Site &amp; time</button>
+  <p class="note" id="homeTransferHint"></p>
+  <button class="wide" id="manualSite" data-go="site" hidden>Set site manually</button>
+  <dl id="homeManual" hidden>
+    <dt>Latitude</dt><dd id="homeLat"></dd>
+    <dt>Longitude</dt><dd id="homeLon"></dd>
+    <dt>UTC now</dt><dd id="homeUTC"></dd>
+  </dl>
+  <button id="manualDone" class="wide" hidden>I’ve entered the site and time</button>
+  <p id="homeLast" hidden></p>
+  <button id="endLink" class="wide" hidden>Disconnect</button>
+
+  <div class="guideLinks">
+    <button class="pairHelp" id="pairSteps">Pairing steps</button>
+    <button class="pairHelp" id="phoneLink" aria-haspopup="dialog">Show QR code</button>
+  </div>
+  <p class="companionAddress">luismars.github.io/sky-dot-companion/</p>
+  <div id="homePair" hidden>
+    <h3>Pair your Dot</h3>
+    <ol>
+      <li>Enable Bluetooth and pair your phone or computer in KodeOS settings. Pairing also grants console access.</li>
+      <li>Open <b>Sync</b> from the site screen or Menu. On .22 and earlier, choose <b>Phone</b>. Leave <b>Ready to receive</b> open.</li>
+      <li>In this browser, choose what to transfer. Select your Dot when prompted.</li>
+      <li>Check the Dot’s screen. Choose <b>Apply</b> to accept changes or <b>Share</b> to read gear. Reopen Sync for the next transfer.</li>
+    </ol>
+    <p class="note">System prompts may be bright. Dim your screen before opening the device chooser.</p>
+  </div>
+</dialog>
+<dialog id="sharePhone" class="taskDialog" aria-labelledby="shareTitle">
+  <div class="dotHeading"><h2 id="shareTitle">QR code and link</h2><button data-close autofocus>Close</button></div>
+  <p id="shareInfo"></p>
+  <button id="includeTargets" class="wide" hidden>Include my targets</button>
+  <img src="phone-qr.png" width="205" height="205" alt="QR code for the public Sky Dot companion">
+  <canvas id="planCode" role="img" aria-label="Scan to review these targets on another device" hidden></canvas>
+  <a id="publicURL" href="https://luismars.github.io/sky-dot-companion/" target="_blank" rel="noopener noreferrer">luismars.github.io/sky-dot-companion/</a>
+  <button id="copyURL" class="wide">Copy link</button>
+  <p id="copyURLStatus" role="status"></p>
+</dialog>
+<section id="site" hidden>
+  <div id="siteEditor">
   <h1>Observing site</h1>
-  <div id="position" aria-live="polite">Choose where you’ll observe.</div>
+  <p id="siteIntent" class="note" hidden></p>
   <div id="siteActions">
-    <button class="primary" id="openMap">Pick on map</button>
     <button id="locate">Use my location</button>
+    <button id="openMap">Pick on map</button>
   </div>
   <div class="note" id="permission" role="status"></div>
-  <p id="gps" role="status"></p>
   <p class="note" id="mapNotice">The map shares the area you view with OpenStreetMap.</p>
   <dialog id="mapPanel" aria-labelledby="mapTitle">
     <div class="field"><h2 id="mapTitle">Observing site</h2><button id="closeMap">Cancel</button></div>
@@ -46,188 +255,754 @@
     <p id="mapHelp" role="status"></p>
     <button class="primary" id="usePin" disabled>Use this site</button>
   </dialog>
-  <label for="pair">Map link or coordinates</label>
-  <div class="field"><input id="pair" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste link or 40.42, -3.70"><button id="set">Set</button></div>
-  <div class="note" id="linkHelp">In <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>, hold a spot to copy coordinates.</div>
-  <div id="siteError" role="status"></div>
-  <details id="places">
-    <summary id="placeCount">Saved sites</summary>
-    <div id="savePlace" hidden>
-      <label for="placeName">Save this site on this phone</label>
-      <div class="field"><input id="placeName" placeholder="Site name" maxlength="40" autocomplete="off"><button id="storePlace">Save</button></div>
+  <label for="pair">City, coordinates or map link</label>
+  <div class="field"><input id="pair" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Madrid or 40.42, -3.70" aria-controls="cityResults"><button id="set">Use once</button></div>
+  <div id="cityResults" hidden>
+    <p id="cityStatus" class="note" role="status"></p>
+    <div id="cityChoices"></div>
+  </div>
+  <form id="savePlace">
+    <label for="placeName">Site name</label>
+    <div class="field">
+      <input id="placeName" placeholder="e.g. Hilltop" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <button id="storePlace" type="submit">Save and use</button>
     </div>
     <div id="placeReply" role="status"></div>
+  </form>
+  <div id="siteError" role="status"></div>
+  <p id="gps" role="status"></p>
+  <div id="activeSite" hidden><span id="sitePersistence">Current site</span><div id="position" tabindex="-1" aria-live="polite"></div></div>
+  <div id="manualSetup" hidden>
+    <h2>On your Dot</h2>
+    <p>Open <b>Menu → Site &amp; time</b>. Check these values before aligning.</p>
+    <p id="manualCoordinates"></p>
+    <p id="manualClock"></p>
+    <button id="manualPlan" class="primary wide" data-go="plan">Start a new plan</button>
+  </div>
+  <button id="continuePlan" class="primary wide" data-go="plan" hidden>Build your plan</button>
+  </div>
+  <div id="places" hidden>
+    <h2>Saved sites</h2>
     <div id="placeList"></div>
-  </details>
+  </div>
+  <div id="siteNextSteps">
   <div id="siteTransfer" hidden>
-    <p class="note">On your Kode Dot, open Menu → Phone. Applying site and time resets alignment.</p>
-    <button class="primary" id="sendSite">Send site and time</button>
+    <p class="note" id="siteWarning">Open Sync on your Dot (Phone on .22 or earlier). Sending site and time resets alignment.</p>
+    <button class="primary wide" id="sendSite">Send site and time</button>
     <p id="siteReply" role="status"></p>
   </div>
-  <div class="shortcuts">
-    <button data-go="gear">Set up gear<small id="siteKit">Telescope, Barlow and eyepieces</small></button>
-    <button data-go="lists">Observing lists</button>
-    <button data-go="assist">Plan with AI</button>
-    <button data-go="journal">Logbook</button>
+  <div id="firstHop" hidden>
+    <h2>Site and time set</h2>
+    <button class="primary" id="siteToPlan" data-go="plan">Build your plan</button>
+    <button class="wide" data-go="mount">Mounting guide</button>
   </div>
-  <p id="connectionNote" class="note" hidden></p>
-  <details><summary>How to connect</summary>
-    <p>Pair only your own trusted phone in KodeOS Bluetooth settings. Pairing also grants console access. Open Sky Dot on your Kode Dot and choose Menu → Phone. On your phone, choose what to share under Plan. Confirm the transfer on your Kode Dot.</p>
-    <p id="support"></p>
-    <p>Dim your phone before opening system prompts. The browser controls their colors.</p>
-  </details>
+  </div>
 </section>
+      <dialog class="taskDialog" id="sessionPanel" aria-labelledby="dateTitle">
+        <div class="dotHeading"><h2 id="dateTitle">Observing hours</h2><button data-close autofocus>Close</button></div>
+        <fieldset id="sessionForm">
+          <label for="sessionStart">Start in local time</label>
+          <input id="sessionStart" type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59">
+          <div class="scheduleChoices">
+            <label>Duration (hours)</label><select hidden id="sessionHours"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option></select>
+            <label>Min. altitude</label><select hidden id="floorAlt"><option>10°</option><option selected>20°</option><option>30°</option><option>45°</option></select>
+          </div>
+          <p id="hoursHint" class="note" role="status"></p>
+          <button type="button" id="startAtNight" hidden>Start at nightfall</button>
+          <p class="note" id="zoneNote"></p>
+          <div class="pair tools"><button id="setSession" class="primary">Set hours</button><button id="clearSession">Use live sky</button></div>
+          <p id="sessionProblem" role="status"></p>
+        </fieldset>
+      </dialog>
 <section id="sky" hidden>
-  <h1 id="skyHeading">Sky now</h1>
-  <div id="preview" hidden>
-    <label for="hours">Preview the sky</label>
-    <select id="hours"><option value="0">Now</option></select>
-    <p class="note" id="when"></p>
+  <div class="columns">
+    <div>
+      <div class="skyTitle" id="skyTitle"><h1 id="skyHeading">Explore the sky</h1>
+        <button id="skyHours" aria-haspopup="dialog">Set time</button></div>
+      <div id="preview" hidden>
+        <div class="lightLine"><strong id="skyLight"></strong><span id="skyPlace"></span></div>
+        <div id="previewControls">
+          <button id="now" type="button">Now</button>
+          <button id="earlier" aria-label="One hour earlier">−1 h</button>
+          <output id="hourLabel" aria-live="polite"></output>
+          <button id="later" aria-label="One hour later">+1 h</button>
+          <button id="scheduled" hidden>Return to plan time</button>
+        </div>
+        <select hidden id="hours"><option value="0">Now</option></select>
+        <p class="note" id="when"></p>
+      </div>
+      <canvas id="chart" width="640" height="640" aria-label="Overhead view of bright stars, filtered matches and planned objects, with east on the left"></canvas>
+      <div id="chartChoice" aria-live="polite"></div>
+      <p id="skyNote" class="note"></p>
+      <button id="skySite" class="wide" data-go="site">Choose a site for the chart</button>
+    </div>
+    <div>
+      <div class="searchHeading">
+        <label for="query">Find an object</label>
+        <button data-go="custom">Custom target</button>
+      </div>
+      <div class="skySearch">
+        <div class="searchBox">
+          <input id="query" type="search" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="Search M42, Vega…">
+          <button id="clearQuery" aria-label="Clear search" hidden>×</button>
+        </div>
+        <button id="openFilters" aria-haspopup="dialog" aria-controls="skyFilters">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Filters
+        </button>
+      </div>
+      <div id="activeFilters" hidden>
+        <span id="filterLabel"></span>
+        <button id="toggleChart" aria-controls="chart" hidden>Chart</button>
+        <button id="clearFilters">Reset</button>
+      </div>
+      <dialog class="taskDialog" id="skyFilters" aria-labelledby="filterTitle">
+        <div class="dotHeading"><h2 id="filterTitle">What to observe</h2><button data-close autofocus>Cancel</button></div>
+        <fieldset><legend>Object type</legend><div class="filterGrid" id="objectType"></div></fieldset>
+        <fieldset id="altFilter"><legend>Minimum altitude</legend><div class="filterGrid" id="altitude"></div></fieldset>
+        <fieldset id="dirFilter"><legend>Direction</legend><div class="filterGrid" id="direction"></div></fieldset>
+        <fieldset id="magFilter"><legend>Brightness</legend><div class="filterGrid" id="brightness"></div>
+          <p class="note">Lower magnitudes are brighter.</p>
+        </fieldset>
+        <p id="filterHint" class="note"></p>
+        <div id="filterActions"><button id="resetFilters">Reset</button><button id="applyFilters" class="primary" aria-live="polite"></button></div>
+      </dialog>
+      <div class="skyResults"><p id="summary" class="note" role="status"></p><button id="reviewPlan" data-go="plan" hidden>View plan</button></div>
+      <div id="results"></div>
+      <button id="more" hidden>Show more</button>
+    </div>
   </div>
-  <canvas id="chart" width="640" height="640" aria-label="Overhead view of bright stars and planned objects, with east on the left"></canvas>
-  <div id="chartChoice" aria-live="polite"></div>
-  <p id="skyNote" class="note"></p>
-  <button id="skySite" class="wide" data-go="site">Set observing site</button>
-  <label for="query">Find an object</label>
-  <input id="query" type="search" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="M42, Orion, Vega, HIP…">
-  <div id="filters"><button id="suggest">Picks</button><button id="stars">Stars</button><button id="deep">Deep sky</button><button id="all">All</button></div>
-  <p id="summary" class="note"></p>
-  <div id="results"></div>
-  <button id="more" hidden>Show more</button>
 </section>
 <section id="plan" hidden>
-  <h1>Observing plan</h1>
-  <div class="pair tools"><button id="add" class="primary" data-go="sky">Add objects</button><button id="listAction" data-go="lists">Saved lists</button></div>
-  <p class="note" id="listState"></p>
-  <details id="sessionPanel">
-    <summary id="sessionLabel">Set date and observing hours</summary>
-    <fieldset id="sessionForm">
-      <label for="sessionStart">Start in phone time</label>
-      <input id="sessionStart" type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59">
-      <div class="twocol">
-        <label>Duration<select id="sessionHours"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option></select></label>
-        <label>Min. altitude<select id="floorAlt"><option>10°</option><option selected>20°</option><option>30°</option><option>45°</option></select></label>
-      </div>
-      <p class="note">Pick a dark period. Estimates use altitude only. Check twilight, the Moon and local obstructions separately.</p>
-      <div class="pair tools"><button id="setSession">Set session</button><button id="clearSession">Use live sky</button></div>
-      <p id="sessionProblem" role="status"></p>
-    </fieldset>
-  </details>
+  <div class="planHeading">
+    <h1 id="planTitle">Observing plan</h1>
+    <button id="jumpSend" class="primary" aria-haspopup="dialog" hidden>Send plan</button>
+  </div>
+  <div id="planTiming">
+    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planLight" class="note" hidden></p></div>
+    <button id="sessionLabel" aria-haspopup="dialog">Set hours</button>
+  </div>
+  <p id="planScope" class="note" hidden>Only targets go to the Dot. Set the site and clock on the Dot before observing.</p>
   <p id="previewWarning" class="note" hidden></p>
-  <p id="sessionSummary" class="note" hidden></p>
-  <div class="pair tools" id="sequence" hidden>
-    <button id="reorder" aria-pressed="false">Reorder</button>
-    <button id="settingFirst">Setting first</button>
-    <button id="undoSort" hidden>Undo sort</button>
+  <button id="returnLog" class="wide" hidden>Import observations from Dot</button>
+  <div class="pair tools" id="planTools"><button id="add" data-go="sky">Add targets</button><button id="listAction" data-go="lists">Saved lists</button></div>
+  <div id="emptyPlan">
+    <p>New targets go into a separate list. All lists share your current site and gear.</p>
+    <div class="pair tools">
+      <button id="planWithAI" data-go="assist">Plan with AI</button>
+      <button id="planResume" hidden></button>
+    </div>
   </div>
-  <p id="orderStatus" role="status" class="note"></p>
-  <button class="wide" id="jumpSend" hidden>Go to transfer</button>
-  <div id="saved"></div>
-  <p id="targetNote" class="note"></p>
-  <button id="sendAim" class="primary" hidden>Send target only</button>
-  <button id="compareAim" class="wide" hidden>Compare eyepieces</button>
-  <p id="aimFeedback" role="status"></p>
-  <div class="shortcuts">
-    <button data-go="assist">Plan with AI</button>
-    <button data-go="custom">Custom target</button>
-    <button data-go="journal">Log observation</button>
-  </div>
-  <fieldset id="options">
-    <legend>Send to Kode Dot</legend>
-    <label><input id="useSite" type="checkbox" disabled>Site <span id="coords">Not set</span></label>
-    <label><input id="useTime" type="checkbox" checked>Phone time <time id="planTime"></time></label>
-    <label><input id="useList" type="checkbox" checked>Save on Kode Dot <span id="total"></span></label>
-  </fieldset>
-  <p id="reset" class="note">Changing site or time ends alignment. Uncheck both to keep tracking.</p>
-  <div class="send">
-    <button id="send" class="primary">Send to Kode Dot</button>
-    <p id="feedback" role="status"></p>
-    <p id="instructions" class="note"></p>
-  </div>
-  <p class="note" id="mergeNote">New objects append in plan order. Objects already on the Kode Dot keep their positions. To follow the phone order exactly, send one target at a time.</p>
+      <div class="pair tools" id="sequence" hidden>
+        <button id="reorder" aria-pressed="false">Reorder</button>
+        <button id="settingFirst">Sort by setting time</button>
+        <button id="undoSort" hidden>Undo sort</button>
+      </div>
+      <p id="orderStatus" role="status" class="note"></p>
+      <p id="sessionSummary" class="note" hidden></p>
+      <div id="saved"></div>
+      <p id="targetNote" class="note"></p>
+      <p class="note" id="visibilityNow" hidden></p>
+      <button id="sendAim" class="primary" hidden>Send target only</button>
+      <button id="compareAim" class="wide" hidden>Compare eyepieces</button>
+      <p id="aimFeedback" role="status"></p>
+      <p class="note" id="listState"></p>
+      <div id="planActions" hidden>
+        <button id="shareTargets" aria-haspopup="dialog" hidden>Share target list</button>
+      </div>
+      <dialog id="planTransfer" class="taskDialog" aria-labelledby="transferHeading">
+        <div class="dotHeading"><h2 id="transferHeading">Send plan</h2><button id="closeTransfer" data-close autofocus>Close</button></div>
+        <p id="transferObjects"></p>
+        <p id="activeTarget"></p>
+        <p class="note" id="mergeNote">This replaces the target list on your Dot. Observing hours stay in this browser.</p>
+        <div id="clockCheck">
+          <strong>Check Menu → Site &amp; time on the Dot</strong>
+          <p id="checkSite"></p>
+          <p id="checkUTC"></p>
+        </div>
+        <p id="planWifiHint" class="note">Wi-Fi plan transfer works on .22 and later, including .24.</p>
+        <div class="send" id="planMethods">
+          <button id="installForPlan" data-go="installGuide" class="wide">Install Sky Dot on Kode Dot</button>
+          <p id="instructions" class="note"></p>
+          <button id="send" class="primary">Send over Bluetooth</button>
+          <button id="sendPlanWifi" class="wide">Send over Wi-Fi</button>
+          <p id="feedback" role="status"></p>
+        </div>
+        <div id="planSent" hidden>
+          <p>On the Dot, choose <b>Start observing</b> to resume. Tap <b>Seen</b> after a sighting or <b>Skip</b> to return later. Choose <b>Share log</b> before closing Sky Dot.</p>
+          <button class="primary wide" id="bringLog">Import observations</button>
+          <p class="note">On .23 and .24, use Log &amp; next for sightings.</p>
+        </div>
+      </dialog>
 </section>
 <section id="lists" hidden>
-  <h1>Observing lists</h1>
-  <button class="wide" data-go="plan" id="backPlan">Back to plan</button>
-  <div id="saveBox">
-    <h2>Save on this phone</h2>
-    <label for="listName" id="saveLabel">List name</label>
-    <div class="field"><input id="listName" autocomplete="off" maxlength="40" placeholder="Winter favorites"><button id="storeList">Save</button></div>
-    <p class="note">This browser stores the name, ordered objects and any scheduled observing hours. Location and Aim stay out of saved lists.</p>
+  <h1 id="listsHeading">Observing lists</h1>
+  <div class="columns">
+    <div>
+      <div id="saveBox">
+        <h2>Save a named list</h2>
+        <p id="listTargets"></p>
+        <div class="field"><p class="note" id="scheduleHint"></p><button id="saveHours">Set hours</button></div>
+        <label for="listName" id="saveLabel">List name</label>
+        <div class="field"><input id="listName" autocomplete="off" maxlength="40" placeholder="Winter favorites"><button id="storeList">Save</button></div>
+        <p class="note">This browser saves the targets and hours. All lists share your current site and gear.</p>
+      </div>
+      <div id="newBox"><button id="newPlan" class="wide">Start a new plan</button></div>
+      <p id="listMessage" role="status"></p>
+      <button class="wide" data-go="plan" id="backPlan">Back to plan</button>
+      <button class="wide" id="browseLists" hidden>Browse existing lists</button>
+      <div id="listLibrary">
+      <h2>Saved in this browser</h2>
+      <div id="library"></div>
+      </div>
+      <button class="wide" data-go="assist">Plan with AI</button>
+    </div>
+    <div id="listSuggestions">
+      <h2 id="pickHeading">Above 20° now</h2>
+      <div id="picks"></div>
+      <button class="wide" data-go="site" id="pickSite">Set observing site</button>
+      <label for="light">Sky brightness</label>
+      <select hidden id="light"><option value="mixed">Suburban</option><option value="city">Urban</option><option value="dark">Dark sky</option></select>
+      <p id="pickNote" class="note"></p>
+    </div>
   </div>
-  <div id="newBox"><button id="newPlan" class="wide">Start an empty plan</button></div>
-  <p id="listMessage" role="status"></p>
-  <h2>On this phone</h2>
-  <div id="library"></div>
-  <h2 id="pickHeading">Above 20° now</h2>
-  <label for="light">Sky brightness</label>
-  <select id="light"><option value="mixed">Suburban</option><option value="city">Urban</option><option value="dark">Dark sky</option></select>
-  <p id="pickNote" class="note"></p>
-  <div id="picks"></div>
-  <button class="wide" data-go="site" id="pickSite">Set observing site</button>
 </section>
 <section id="assist" hidden>
-  <h1>Plan with AI</h1>
-  <p>Copy a shortlist into your preferred chat. Paste its suggested targets below to check them against the offline catalog.</p>
-  <div id="aiSetup">
-    <label for="interest">Observing goal</label>
-    <select id="interest">
-      <option>Easy targets for a first session</option>
-      <option>Clusters and colorful stars</option>
-      <option>Galaxies and nebulae</option>
-      <option>Short hops near bright alignment stars</option>
-    </select>
-    <p id="aiSummary" class="note"></p>
-    <button id="aiSite" class="wide" data-go="site">Set a site for local suggestions</button>
-    <details id="promptPanel"><summary>Preview the prompt</summary>
-      <textarea id="prompt" readonly rows="8" aria-label="Planning prompt"></textarea>
-    </details>
-    <button class="primary" id="copyPrompt">Copy prompt</button>
-    <p id="copyStatus" role="status" class="note"></p>
+  <h1 id="assistTitle">Plan with AI</h1>
+  <p id="assistIntro">Copy the prompt into your AI chat. Paste the reply here to check each target.</p>
+  <div class="columns">
+    <div>
+      <div id="aiSetup">
+        <label for="interest">Observing goal</label>
+        <select hidden id="interest">
+          <option>Easy targets for a first session</option>
+          <option>Clusters and colorful stars</option>
+          <option>Galaxies and nebulae</option>
+          <option>Short hops near bright alignment stars</option>
+        </select>
+        <p id="aiSummary" class="note"></p>
+        <button id="aiSite" class="wide" data-go="site">Set a site for local suggestions</button>
+        <button id="open-promptPanel" class="pairHelp" data-dialog="promptPanel" aria-haspopup="dialog">Preview the prompt</button>
+      <dialog class="taskDialog" id="promptPanel" aria-label="Preview the prompt">
+        <div class="dotHeading"><h2>Preview the prompt</h2><button data-close autofocus>Close</button></div>
+          <textarea id="prompt" readonly rows="8" aria-label="Planning prompt"></textarea>
+        </dialog>
+        <button class="primary" id="copyPrompt">Copy prompt</button>
+        <p id="copyStatus" role="status" class="note"></p>
+      </div>
+    </div>
+    <div>
+      <label for="incoming">Paste suggested targets</label>
+      <textarea id="incoming" rows="3" maxlength="2048" placeholder="M45, M42, Sirius" autocapitalize="off" spellcheck="false"></textarea>
+      <button id="checkPlan" class="wide">Review targets</button>
+      <p role="status" id="importStatus"></p>
+      <ol id="reviewTargets"></ol>
+      <div id="acceptPlan" hidden>
+        <button id="appendPlan" class="primary">Add to plan</button>
+        <button id="replacePlan" class="wide">Replace draft</button>
+        <div id="replacePrompt"></div>
+      </div>
+      <button data-go="plan" class="wide">Back to plan</button>
+    </div>
   </div>
-  <label for="incoming">Suggested objects</label>
-  <textarea id="incoming" rows="3" maxlength="2048" placeholder="M45, M42, Sirius" autocapitalize="off" spellcheck="false"></textarea>
-  <button id="checkPlan" class="wide">Review targets</button>
-  <p role="status" id="importStatus"></p>
-  <ol id="reviewTargets"></ol>
-  <div id="acceptPlan" hidden>
-    <button id="appendPlan" class="primary">Add to plan</button>
-    <button id="replacePlan" class="wide">Replace draft</button>
-    <div id="replacePrompt"></div>
-  </div>
-  <button data-go="plan" class="wide">Back to plan</button>
 </section>
+    <dialog class="taskDialog" id="gearAI" aria-labelledby="gearAITitle">
+      <div class="dotHeading"><h2 id="gearAITitle">Set up with AI</h2><button data-close autofocus>Close</button></div>
+      <p>Copy the prompt into your chat and describe your gear. Check the names and barrel sizes, then paste the reply below.</p>
+      <label id="gearContext" hidden><input type="checkbox" id="includeGear">Include saved gear and names in the prompt</label>
+      <textarea id="gearPrompt" rows="3" readonly aria-label="Equipment prompt"></textarea>
+      <button id="copyGearPrompt" class="wide">Copy AI prompt</button>
+      <p id="gearCopyStatus" role="status"></p>
+    </dialog>
 <section id="gear" hidden>
   <h1>Your gear</h1>
   <div id="gearModes" role="group" aria-label="Gear tools">
     <button aria-controls="setup" aria-pressed="true">Setup</button>
-    <button aria-controls="advisor" aria-pressed="false">Compare</button>
-    <button aria-controls="syncPanel" aria-pressed="false">Sync</button>
-    <button aria-controls="gearTools" aria-pressed="false">Files &amp; AI</button>
+    <button aria-controls="advisor" aria-pressed="false">Compare eyepieces</button>
   </div>
   <p class="note" id="kitSummary"></p>
   <p id="draftHint" hidden>Unsaved changes in Setup</p>
   <div id="advisor" hidden>
     <h2 id="adviceTitle">Compare eyepieces</h2>
     <label for="goal">Observing goal</label>
-    <select id="goal">
+    <select hidden id="goal">
       <option value="find">Find the target</option>
       <option value="observe">General viewing</option>
       <option value="detail">Fine detail</option>
     </select>
     <p class="note" id="adviceWhy"></p>
+    <div class="choices" id="pairingFilter" role="group" aria-label="Eyepiece combinations" hidden>
+      <button value="all" aria-pressed="true">All</button>
+      <button value="alone" aria-pressed="false">No Barlow</button>
+      <button value="with" aria-pressed="false">With Barlow</button>
+    </div>
     <div id="adviceResult" aria-live="polite"></div>
-    <details id="alternatives"><summary>Other combinations</summary><div id="otherLenses"></div></details>
-    <p class="note" id="adviceLimits">Uses enabled eyepieces. Exclude unused eyepieces in Setup. Limits are 200× and a 0.5 to 7 mm exit pupil. ~ marks an estimated field.</p>
+    <div id="alternatives"><h3>Other combinations</h3><div id="otherLenses"></div></div>
+    <p class="note" id="adviceLimits">Checks enabled eyepieces with and without the Barlow. Limits are 200× and a 0.5 to 7 mm exit pupil. Check focus travel separately. ~ marks an estimated field.</p>
     <button class="wide" data-go="plan" id="returnAim">Back to plan</button>
   </div>
-  <div id="syncPanel" hidden>
-    <h2>Sync with Kode Dot</h2>
+  <div id="setup">
+    <div id="gearStart">
+      <button id="open-gearAI" class="pairHelp" aria-haspopup="dialog">Set up with AI</button>
+      <button class="pairHelp" data-go="syncPanel">Sync gear</button>
+      <button id="exampleKit" class="pairHelp">Try example gear</button>
+    </div>
+    <fieldset id="gearForm">
+  <div class="columns">
+    <div id="scopeStep">
+          <div class="formHeading"><label for="scope">Telescopes</label><button class="editEquipment" id="addScope">+ Add telescope</button></div>
+          <select hidden id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
+          <div class="pair editEquipment" id="scopeTools">
+            <button id="editScope">Edit telescope</button>
+            <button id="removeScope">Remove telescope</button>
+          </div>
+          <div id="scopeEdit" hidden>
+            <h2 id="scopeTitle"></h2>
+            <label>Telescope name<input id="scopeName" maxlength="40" autocomplete="off" placeholder="e.g. Travel 80/480"></label>
+            <div class="twocol">
+              <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
+              <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
+            </div>
+            <label for="holderMm">Eyepiece holder (including adapter)</label>
+            <select hidden class="diameter" id="holderMm"><option value="0">Unknown</option><option value="24.5">0.965″</option><option value="31.75">1.25″</option><option value="50.8">2″</option></select>
+          </div>
+    </div>
+    <div id="lensStep">
+          <div class="formHeading"><label for="lens">Eyepieces</label><button class="editEquipment" id="addLens">+ Add eyepiece</button></div>
+          <select hidden id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
+          <div class="pair editEquipment" id="lensTools">
+            <button id="editLens">Edit eyepiece</button>
+            <button id="removeLens">Remove eyepiece</button>
+          </div>
+          <div id="lensEdit" hidden>
+            <h2 id="lensTitle"></h2>
+            <label>Eyepiece name<input id="lensName" maxlength="40" autocomplete="off" placeholder="e.g. Wide 24 mm"></label>
+            <div class="twocol">
+              <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
+              <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
+            </div>
+            <label>Field stop (mm, optional)<input id="stop" type="number" min="0" max="60" step="0.1" placeholder="Unknown"></label>
+            <label for="barrelMm">Eyepiece barrel</label>
+            <select hidden class="diameter" id="barrelMm"><option value="0">Unknown</option><option value="24.5">0.965″</option><option value="31.75">1.25″</option><option value="50.8">2″</option></select>
+            <label class="check"><input id="includeLens" type="checkbox" checked>Include in suggestions</label>
+            <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
+          </div>
+    </div>
+    <div id="accessoryStep" class="editEquipment">
+          <div class="formHeading"><h2>Barlows</h2><button id="addBarlow">+ Add Barlow</button></div>
+          <div class="choices" id="barlowChoices" role="group" aria-label="Select a Barlow"></div>
+          <div class="pair" id="barlowTools">
+            <button id="editBarlow">Edit Barlow</button>
+            <button id="removeBarlow">Remove Barlow</button>
+          </div>
+    </div>
+    <div id="barlowStep" hidden>
+          <h2 id="barlowTitle">Barlow</h2>
+          <div id="barlowEdit">
+            <div class="twocol">
+              <label>Barlow name<input id="barlowName" maxlength="40" autocomplete="off" placeholder="e.g. Shorty 2×"></label>
+              <label>Multiplier<input type="number" id="barlow" min="1.1" max="5" step="0.1" required placeholder="e.g. 2" inputmode="decimal" aria-describedby="barlowNote"></label>
+            </div>
+            <p id="barlowNote" class="note">Enter 2 for a 2× Barlow. Use the original focal lengths on your other gear.</p>
+            <label for="barlowBarrelMm">Barrel facing the telescope</label>
+            <select hidden class="diameter" id="barlowBarrelMm"><option value="0">Unknown</option><option value="24.5">0.965″</option><option value="31.75">1.25″</option><option value="50.8">2″</option></select>
+            <label for="barlowHolderMm">Holder facing the eyepiece</label>
+            <select hidden class="diameter" id="barlowHolderMm"><option value="0">Unknown</option><option value="24.5">0.965″</option><option value="31.75">1.25″</option><option value="50.8">2″</option></select>
+          </div>
+    </div>
+  </div>
+      <label class="check" id="fitBarlow" hidden><input type="checkbox" id="barlowInUse">Barlow fitted now</label>
+      <p id="power" aria-live="polite"></p>
+      <p id="fitNote" class="note" role="status" hidden></p>
+      <div id="gearActions">
+        <button id="saveGear" class="primary">Save setup</button>
+        <button id="discardGear" hidden>Discard</button>
+      </div>
+      <div id="gearRemoval" hidden>
+        <button id="deleteGear">Delete</button>
+      </div>
+      <p id="gearStatus" role="status"></p>
+      <div id="setupTransfer" hidden>
+        <button id="sendGear">Send selected setup</button>
+        <button id="sendSetupWifi" hidden>Send over Wi-Fi</button>
+      </div>
+    </fieldset>
+    <button class="wide" data-go="plan" id="gearPlan" hidden>Back to plan</button>
+    <button id="findTargets" data-go="sky" class="wide">Find targets</button>
+  </div>
+</section>
+<section id="mount" hidden>
+  <button id="mount-swap" class="mobileOnly" aria-controls="mount-guide" aria-expanded="false">Preview</button>
+  <h1>Mount designer</h1>
+  <div id="mountPanel">
+    <div id="mount-config">
+      <div class="pair tools" role="group" aria-label="Mount type">
+        <button id="mount-saddle" aria-pressed="true">Printed cradle</button>
+        <button id="mount-simple" aria-pressed="false">Sleeve + straps</button>
+      </div>
+      <div id="mount-form">
+        <div id="mount-stages" role="group" aria-label="Cradle measurements">
+          <button data-stage="tube">Tube</button>
+          <button data-stage="body">Case</button>
+          <button data-stage="strap">Straps</button>
+          <button data-stage="fit">Grip</button>
+          <button data-stage="review">Review</button>
+        </div>
+        <div class="stageHeading" aria-live="polite">
+          <span id="mount-count"></span>
+          <h2 id="mount-stageTitle">Measure the tube</h2>
+        </div>
+        <div id="mount-tubeBlock">
+          <div class="twocol" data-guide="tube"><select hidden id="mount-mode" aria-label="Measurement type"><option value="d">Diameter</option><option value="c">Circumference</option></select><input id="mount-tube" type="number" step="any" min="1" max="3142" required value="150" aria-label="Outer tube size (mm)"></div>
+          <small>Measure the outside where the straps will sit.</small>
+          <div class="mountStats" aria-live="polite"><div><span>Tube diameter</span><strong id="mount-od"></strong></div><div><span>Two straps, each</span><strong id="mount-cut"></strong></div></div>
+          <p class="note" id="mount-allowance"></p>
+        </div>
+        <div id="mount-printBlock" hidden>
+          <p class="note" id="mount-example">Measure in mm with the case on.</p>
+          <div class="twocol" data-guide="body">
+            <label>Kode Dot width<input id="mount-w" type="number" min="30" max="85" step="0.1" value="43" required></label>
+            <label>Kode Dot length<input id="mount-l" type="number" min="50" max="130" step="0.1" value="73" required></label>
+          </div>
+          <div class="twocol" data-guide="strap">
+            <label>Strap width<input id="mount-sw" type="number" min="6" max="30" step="0.1" value="16" required></label>
+            <label>Strap thickness<input id="mount-st" type="number" min="0.5" max="4" step="0.1" value="2" required></label>
+          </div>
+          <div class="twocol" data-guide="seat">
+            <label>Gap per side<input id="mount-g" type="number" min="0.2" max="3" step="0.1" value="0.6" required></label>
+            <label>Compressed liner<input id="mount-pad" type="number" min="0" max="5" step="0.1" value="1" required></label>
+          </div>
+          <div id="mount-gripStep">
+          <div class="retainers" role="radiogroup" aria-label="Case retention">
+            <label><input id="mount-locked" type="radio" name="retainer" checked>Flex grip</label>
+            <label><input id="mount-band" type="radio" name="retainer">Elastic</label>
+            <label><input id="mount-open" type="radio" name="retainer">Open tray</label>
+          </div>
+          <div id="mount-gripFit">
+            <p class="note">Example measurements. Check your case before printing. Leave the pad at 0 unless you add one.</p>
+            <div class="twocol" data-guide="depth">
+              <label>Case thickness<input id="mount-height" type="number" min="10" max="35" step="0.1" value="16" required></label>
+              <label>Optional pad<input id="mount-foam" type="number" min="0" max="3" step="0.1" value="0" required></label>
+            </div>
+            <div class="twocol" data-guide="clear">
+              <label>Clear rim width<input id="mount-rim" type="number" min="0" max="12" step="0.1" value="4" required></label>
+              <label>Clear side length<input id="mount-land" type="number" min="0" max="65" step="0.1" value="12" required></label>
+            </div>
+            <div class="twocol" data-guide="curve">
+              <label>Corner radius<input id="mount-radius" type="number" min="4" max="10" step="0.1" value="4.8" required></label>
+              <label>Corner drop<input id="mount-drop" type="number" min="0" max="3" step="0.1" value="1.2" required></label>
+            </div>
+          </div>
+          <div id="mount-keeper" hidden>
+            <p class="note">Measure both distances from the USB end. Include the D-pad and all raised buttons.</p>
+            <div class="twocol" data-guide="elastic">
+              <label>Far edge of controls<input id="mount-controls" type="number" min="1" max="125" step="0.1" value="19" required></label>
+              <label>Near edge of glass<input id="mount-glass" type="number" min="1" max="130" step="0.1" value="25" required></label>
+            </div>
+            <p class="note">A 6 mm clear strip must span the face. The 6 × 3 mm tunnel fits flat elastic up to 4 mm wide and 2 mm thick.</p>
+          </div>
+          </div>
+          <div id="mount-backOptions" hidden>
+            <div class="backHeading">
+              <h3>Tray back</h3>
+              <button data-dialog="mount-power" aria-haspopup="dialog" id="mount-backEdit">Adjust dimensions</button>
+            </div>
+            <div id="mount-backs" role="group" aria-label="Tray back">
+              <button data-back="usb"><svg viewBox="0 0 80 46" aria-hidden="true"><rect x="10" y="4" width="60" height="38" rx="6"/></svg>Plain</button>
+              <button data-back="magnets"><svg viewBox="0 0 80 46" aria-hidden="true"><rect x="10" y="4" width="60" height="38" rx="6"/><circle cx="29" cy="23" r="4"/><circle cx="51" cy="23" r="4"/></svg>Magnets only</button>
+              <button data-back="rear"><svg viewBox="0 0 80 46" aria-hidden="true"><rect x="10" y="4" width="60" height="38" rx="6"/><path d="M70 20H55V17H25V29H55V26H70"/></svg>Pogo + cable</button>
+            </div>
+            <div id="mount-routeHome">
+              <div id="mount-cableExit" hidden>
+                <h3 id="mount-routeHeading">Cable exit</h3>
+                <div class="cableMap" role="radiogroup" aria-labelledby="mount-routeHeading" aria-describedby="mount-orientation">
+                  <label><input id="mount-exitFront" type="radio" name="cableSide" value="2">Front · Expansion</label>
+                  <label><input id="mount-exitLeft" type="radio" name="cableSide" value="-1">Left</label>
+                  <svg viewBox="0 0 124 126" aria-hidden="true">
+                    <rect x="30" y="10" width="64" height="106" rx="10" fill="var(--shell)" stroke="var(--edge)"/>
+                    <rect x="36" y="17" width="52" height="61" rx="10" fill="var(--display)" stroke="none"/>
+                    <path d="M47 88v17m-9-8h18M72 101h.1M80 91h.1" stroke="var(--display)" stroke-width="7"/>
+                    <path d="M43 10h38M55 116h14" stroke="var(--edge)" stroke-width="4"/>
+                    <path id="mount-cord" d="M62 63H120" stroke="var(--strap)" stroke-width="6"/>
+                    <circle cx="62" cy="63" r="6" fill="var(--strap)" stroke="var(--shell)"/>
+                  </svg>
+                  <label><input id="mount-exitRight" type="radio" name="cableSide" value="1" checked>Right</label>
+                  <label><input id="mount-exitBack" type="radio" name="cableSide" value="-2">Back · USB-C</label>
+                </div>
+                <p id="mount-orientation" class="note">Face the screen with USB-C at the bottom.</p>
+              </div>
+            </div>
+            <p id="mount-cutNotice" class="note" hidden>Estimate only. Measure before printing.</p>
+          </div>
+          <p id="mount-openNotice" class="note" hidden>The open tray has no retaining lip. Fit a separate tether before tilting the telescope.</p>
+          <div id="mount-review">
+          <dl id="mount-summary"></dl>
+          <p id="mount-backReview">Tray back · <span id="mount-backSummary"></span></p>
+          <p id="mount-clearance" class="note"></p>
+          <p id="mount-size"></p>
+
+          <div class="mountOutput">
+            <button id="mount-inspect" hidden>Inspect tray</button>
+            <button id="mount-download" class="primary" disabled>Download cradle STL</button>
+          </div>
+          <small>Prototype in millimeters. Check the dimensions in your slicer and test the fit before mounting.</small>
+          </div>
+        </div>
+        <p id="mount-status" role="alert"></p>
+        <div id="mount-stepActions" class="pair">
+          <button id="mount-prev">Back</button>
+          <button id="mount-next" class="primary">Next</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="mount-detail" aria-labelledby="mount-detailTitle">
+      <div class="detailHeading">
+        <h2 id="mount-detailTitle"></h2>
+        <button id="mount-detailClose" type="button" autofocus>Close</button>
+      </div>
+      <div id="mount-detailImage"></div>
+      <dl id="mount-detailText"></dl>
+      <small>Dimensions in millimeters. Small features are enlarged for clarity.</small>
+    </dialog>
+    <div id="mount-guide">
+      <div id="mount-viewer" hidden>
+        <div class="modelTools" role="group" aria-label="Assembly view">
+          <button id="mount-together" aria-pressed="true">Assembled</button>
+          <button id="mount-apart" aria-pressed="false">Lifted</button>
+          <button id="mount-dot" aria-pressed="false">Dot only</button>
+          <button id="mount-tray" aria-pressed="false">Tray only</button>
+          <button id="mount-reset" aria-label="Reset view" title="Reset view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
+        </div>
+        <canvas id="mount-model" tabindex="0" aria-label="3D mount. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+        <div id="mount-motion" hidden>
+          <button id="mount-play">Play fit</button>
+          <input id="mount-progress" type="range" min="0" max="1000" value="0" aria-label="Removal and refitting animation">
+          <span id="mount-step">Seated</span>
+        </div>
+        <div class="modelFooter">
+          <span>Drag to rotate</span>
+          <span class="patchLabel" id="mount-piece">Hook patches</span>
+          <span class="strapLabel">Tube straps</span>
+          <button id="mount-out" aria-label="Zoom out">−</button>
+          <button id="mount-in" aria-label="Zoom in">+</button>
+        </div>
+        <p class="note" id="mount-key"></p>
+      </div>
+      <div id="mount-access" hidden>
+        <div id="mount-views" role="group" aria-label="Inspect an edge" hidden>
+          <button data-edge="top">Expansion</button>
+          <button data-edge="left">Left</button>
+          <button data-edge="right">Right</button>
+          <button data-edge="usb">USB-C</button>
+        </div>
+        <p id="mount-edge" aria-live="polite"></p>
+      </div>
+      <div class="mountHelp">
+        <button data-dialog="mount-supplies" aria-haspopup="dialog" id="mount-what">Materials</button>
+        <button data-dialog="mount-assembly" aria-haspopup="dialog">Assembly</button>
+        <button data-dialog="mount-power" aria-haspopup="dialog" id="mount-powerButton">Tray back · Plain</button>
+        <button data-dialog="mount-dock" aria-haspopup="dialog">Magnet guide</button>
+        <button id="mount-openDiagram" data-dialog="mount-diagram" aria-haspopup="dialog">Diagrams</button>
+      </div>
+      <dialog class="taskDialog" id="mount-diagram" aria-label="Mounting diagrams">
+        <div class="dotHeading"><h2>Mounting diagrams</h2><button data-close autofocus>Close</button></div>
+      <svg id="mount-side" role="img" aria-label="Side view showing two hook patches under the sleeve aligned with two loop straps around the telescope" viewBox="0 0 480 242">
+        <g stroke="var(--edge)" stroke-width="1.5">
+          <rect x="14" y="146" width="270" height="76" rx="8" fill="var(--tube)"/>
+          <rect x="48" y="31" width="202" height="42" rx="10" fill="var(--shell)"/>
+          <path d="M56 31V24H89V31M107 31V25H236V31" fill="var(--display)"/>
+          <rect x="71" y="74" width="40" height="11" fill="var(--band)"/>
+          <rect x="187" y="74" width="40" height="11" fill="var(--band)"/>
+        </g>
+        <g fill="var(--strap)">
+          <rect x="71" y="140" width="40" height="88" rx="3"/>
+          <rect x="187" y="140" width="40" height="88" rx="3"/>
+        </g>
+        <g stroke="var(--main)" stroke-width="2">
+          <path d="M91 96v31l-6-6m6 6 6-6M207 96v31l-6-6m6 6 6-6"/>
+          <path d="M250 48H303M227 80H303M227 161H303M260 205H303" stroke-width="1.3"/>
+        </g>
+        <g fill="var(--main)" font-size="19">
+          <text x="311" y="54">Dot in sleeve</text>
+          <text x="311" y="86">Hook patches</text>
+          <text x="311" y="167">Soft loop straps</text>
+          <text x="311" y="211">Telescope tube</text>
+        </g>
+      </svg>
+      <figure><svg id="mount-plan" viewBox="0 0 520 350" role="img" aria-label="Top view of the telescope with two straps, the Kode Dot and its pointing direction"></svg>
+      <figcaption id="mount-caption"></figcaption></figure>
+        <svg id="mount-section" viewBox="0 0 500 208" role="img" aria-label="End section showing the flat tray, lower strap path and nonslip liner on the curved tube" hidden></svg>
+      </dialog>
+      <dialog class="taskDialog" id="mount-power" aria-labelledby="powerTitle">
+        <div class="dotHeading"><h2 id="powerTitle">Tray back</h2><button data-close autofocus>Close</button></div>
+        <div class="powerRoutes">
+          <label><input id="mount-usb" type="radio" name="route" checked> Plain</label>
+          <label><input id="mount-magnets" type="radio" name="route"> Magnets only</label>
+          <label><input id="mount-rear" type="radio" name="route"> Pogo + cable</label>
+        </div>
+        <div id="mount-powerHelp">
+          <svg viewBox="0 0 360 134" role="img" aria-label="A power bank on separate straps beside the cradle with a short slack USB cable">
+            <g stroke="var(--edge)" stroke-width="1.5">
+              <rect x="4" y="12" width="352" height="104" rx="14" fill="var(--tube)"/>
+              <rect x="22" y="34" width="128" height="60" rx="6" fill="var(--display)"/>
+              <rect x="222" y="26" width="112" height="76" rx="10" fill="var(--tray)"/>
+              <path d="M37 12V116M134 12V116M244 12V116M312 12V116" stroke="var(--strap)" stroke-width="12"/>
+              <rect x="226" y="32" width="104" height="64" rx="8" fill="var(--display)"/>
+              <path d="M149 64H165C189 64 160 112 185 112S184 64 209 64H226" stroke="var(--main)" stroke-width="4"/>
+            </g>
+            <g fill="var(--star)" font-size="15" text-anchor="middle" stroke="none">
+              <text x="86" y="59">Power</text><text x="86" y="77">bank</text><text x="278" y="69">Kode Dot</text>
+            </g>
+          </svg>
+          <p>Keep the USB-C port clear. Strap a power bank separately to the tube and leave slack at the plug.</p>
+        </div>
+        <fieldset id="mount-discs" hidden disabled>
+          <legend>Magnet pockets (mm)</legend>
+          <div class="twocol">
+            <label>Diameter<input name="diameter" type="number" step="0.1" min="2" max="8" value="4" required></label>
+            <label>Depth<input name="depth" type="number" step="0.1" min="1" max="6" value="3.6" required></label>
+          </div>
+          <label>Center spacing<input name="spacing" type="number" step="0.1" min="4" value="14.2" required></label>
+        </fieldset>
+        <p id="mount-magnetNote" class="note" hidden>Secure and insulate the inserts below the surface. Keep the four contact pads clear.</p>
+        <div id="mount-routeDialog"></div>
+        <fieldset id="mount-pocket" hidden disabled>
+          <legend>Connector pocket (mm)</legend>
+          <div class="twocol">
+            <label>Width<input name="width" type="number" value="19.7" step="0.1" min="4" required></label>
+            <label>Length<input name="length" type="number" value="7" step="0.1" min="4" required></label>
+            <label>Depth<input name="depth" type="number" value="8.3" step="0.1" min="1" max="12" required></label>
+            <label>Cable slot width<input name="cable" type="number" value="5" step="0.1" min="1" required></label>
+          </div>
+        </fieldset>
+        <fieldset id="mount-location" hidden disabled>
+          <legend>Pocket center (mm)</legend>
+          <div class="centerGuide">
+            <svg viewBox="0 0 98 110" role="img" aria-label="Case from the rear. C runs from the left edge to the midpoint between the magnets. D runs from the USB-C edge to that midpoint.">
+              <g stroke="var(--edge)">
+                <rect x="14" y="3" width="70" height="104" rx="10" fill="var(--tube)"/>
+                <rect x="42" y="103" width="14" height="4" rx="2" fill="var(--edge)"/>
+                <circle cx="33" cy="63" r="5" fill="var(--tray)"/>
+                <circle cx="65" cy="63" r="5" fill="var(--tray)"/>
+              </g>
+              <path d="M14 37H49V107M14 32v10M49 32v10M44 63h10M44 107h10" stroke="currentColor" stroke-width="1.5" fill="none"/>
+              <circle cx="49" cy="63" r="3" fill="currentColor"/>
+              <g fill="currentColor" font-size="16" font-weight="600"><text x="26" y="30">C</text><text x="54" y="92">D</text></g>
+            </svg>
+            <p>Look at the back with USB-C at the bottom. Measure to the midpoint between the magnets.</p>
+          </div>
+          <div class="twocol">
+            <label>C · From left<input id="mount-left" name="left" type="number" step="0.1" min="1" value="21.5" required></label>
+            <label>D · From USB-C<input id="mount-bottom" name="bottom" type="number" step="0.1" min="1" value="29.9" required></label>
+          </div>
+          <p class="note">Example dimensions from the <a href="https://cdn-shop.adafruit.com/product-files/5412/5412_C17238_4P.pdf" target="_blank" rel="noopener">Adafruit 5412 drawing</a>. <a href="rear-dock.svg" target="_blank" rel="noopener">Measure your Dot</a> and check polarity before use. Compatibility is unverified.</p>
+        </fieldset>
+        <p id="mount-powerStatus" role="status"></p>
+        <p class="note" id="mount-powerWarning">Use <a href="https://docs.kode.diy/device/expansion" target="_blank" rel="noopener noreferrer">one power input at a time</a>. Never connect USB-C and the rear dock together.</p>
+      </dialog>
+      <dialog class="taskDialog" id="mount-dock" aria-labelledby="magnetTitle">
+        <div class="dotHeading"><h2 id="magnetTitle">Magnetic mounting</h2><button data-close autofocus>Close</button></div>
+        <div class="choices" role="group" aria-label="Mount concept">
+          <button id="gripMagnets" aria-pressed="true">In the cradle</button>
+          <button id="baseMagnets" aria-pressed="false">Direct mount</button>
+        </div>
+        <svg id="dockSection" viewBox="0 0 360 172" role="img" aria-label="Cross section through the two rear magnets. Two open pockets flank a flat center under the four contacts.">
+          <g stroke="var(--edge)" stroke-width="1.5">
+            <path fill="var(--shell)" d="M66 20Q44 20 44 38V61Q44 73 60 75Q180 80 300 75Q316 73 316 61V38Q316 20 294 20Z"/>
+            <path fill="var(--display)" d="M75 20Q75 15 83 15H277Q285 15 285 20Z"/>
+            <path d="M47 58H313"/>
+            <path fill="var(--strap)" d="M92 76h34v6H92zM234 76h34v6h-34z"/>
+            <g fill="var(--band)" stroke="none">
+              <rect x="151" y="77" width="8" height="6"/><rect x="168" y="77" width="8" height="6"/>
+              <rect x="185" y="77" width="8" height="6"/><rect x="202" y="77" width="8" height="6"/>
+            </g>
+            <path fill="var(--tray)" d="M69 89H90V112H128V89H232V112H270V89H291V127H69Z"/>
+            <g id="dockCorners" fill="var(--tray)">
+              <path d="M69 127H35Q21 127 21 112V30Q21 5 45 5H65V19H56Q40 20 40 36V88H69Z"/>
+              <path d="M291 127H325Q339 127 339 112V30Q339 5 315 5H295V19H304Q320 20 320 36V88H291Z"/>
+            </g>
+            <path fill="var(--strap)" d="M92 96H126V108H92Z M234 96H268V108H234Z"/>
+            <path stroke="var(--strap)" stroke-dasharray="2 3" d="M109 82V96M251 82V96"/>
+            <path d="M109 109v26M251 109v26M109 135H251"/>
+          </g>
+          <g font-size="15" text-anchor="middle" fill="currentColor" stroke="none">
+            <text x="180" y="46">Kode Dot</text>
+            <text x="180" y="156" id="dockLabel">Two insert pockets</text>
+          </g>
+        </svg>
+        <div aria-live="polite">
+          <p id="gripConcept">The STL leaves two open pockets and a flat center. Secure and insulate the inserts below the surface. Keep a grip or separate restraint in place.</p>
+          <p id="baseConcept" hidden>A low base straps to the tube. Two steel inserts would meet the Dot’s rear magnets. Without corner grips the Dot could slide or twist. Test with a dummy load and a tether first.</p>
+        </div>
+        <p class="note">The Magnets only option cuts two pockets in any printed tray. Direct mounting is a concept. Keep the four <a href="https://docs.kode.diy/device/expansion" target="_blank" rel="noopener noreferrer">power and USB pads</a> clear of metal and pressure.</p>
+        <a id="dockSheet" href="rear-dock.svg" target="_blank" rel="noopener">Open measurement drawing ↗</a>
+      </dialog>
+      <dialog class="taskDialog" id="mount-supplies" aria-label="Materials">
+        <div class="dotHeading"><h2>Materials</h2><button data-close autofocus>Close</button></div>
+      <p id="mount-noParts">Check the marked measurements before choosing materials.</p>
+      <div id="mount-parts" hidden>
+        <h2>What to use</h2>
+        <ul>
+          <li><b id="mount-roll"></b> Use a non-adhesive, cut-to-length roll such as <a href="https://www.velcro.es/business/products/autocierres-gancho-y-bucle-en-una-cinta/" target="_blank" rel="noopener noreferrer">VELCRO Brand ONE-WRAP</a>. Measure the actual width and thickness before printing. <span id="mount-tunnel"></span></li>
+          <li id="mount-liner"></li>
+          <li id="mount-retention"></li>
+          <li id="mount-pads"></li>
+          <li>A short safety tether from the sleeve or harness to a fixed support.</li>
+        </ul>
+      </div>
+      </dialog>
+      <dialog class="taskDialog" id="mount-assembly" aria-label="Assembly">
+        <div class="dotHeading"><h2>Assembly</h2><button data-close autofocus>Close</button></div>
+        <p id="mount-intro">Wrap two straps around the telescope. Attach the back of the Dot’s sleeve to both straps with hook-and-loop patches. Leave the screen clear.</p>
+      <div id="mount-instructions">
+
+        <div id="mount-simpleSteps">
+          <h2>How the sleeve attaches</h2>
+          <ol>
+            <li><b>Wrap the tube.</b> Place thin rubber under two 16 mm double-sided hook-and-loop straps. Keep the soft side facing out and the closures underneath.</li>
+            <li><b>Prepare the sleeve.</b> Fix two matching hook patches to its back, one near each end. Keep the charging contacts clear. Use a sleeve that accepts adhesive and has a secure tether point.</li>
+            <li><b>Press the patches onto the straps.</b> Match their spacing, point the top edge toward the open end of the tube and press both ends firmly. Nothing goes over the screen.</li>
+          </ol>
+          <p>For a silicone sleeve, use a cradle with mechanical retention unless you can verify the bond.</p>
+        </div>
+        <div id="mount-printSteps" hidden>
+          <h2>Assemble the cradle</h2>
+          <p id="mount-method"></p>
+          <ol>
+            <li>Check the print orientation and supports in your slicer. Clear both tunnels and smooth the strap exits.</li>
+            <li id="mount-hardware">Use flexible material for the grips. Check the overhangs in your slicer and test the flex and recovery on a dummy. Stop if a grip splits, stays open or pushes on a control.</li>
+            <li>Place the nonslip liner under the curved base. Feed a separate strap through each lower tunnel and around the tube. Put both closures underneath.</li>
+            <li id="mount-secure"></li>
+          </ol>
+        </div>
+        <p>Use an independent safety tether. Try a dummy load over padding first. Tilt through the full range and press the buttons. Mark the tray position on the tube with removable tape. Watch for movement at the marks and between the case and tray. Stop if anything slips, rocks or flexes. Recheck alignment after moving the mount.</p>
+      </div>
+      <button id="open-mount-examples" class="pairHelp" data-dialog="mount-examples" aria-haspopup="dialog">Similar telescope mounts</button>
+      <dialog class="taskDialog" id="mount-examples" aria-label="Similar telescope mounts">
+        <div class="dotHeading"><h2>Similar telescope mounts</h2><button data-close autofocus>Close</button></div>
+        <p><a href="https://www.starhopnavigator.com/en/mounting/" target="_blank" rel="noopener noreferrer">StarHop Navigator</a> shows a printed phone holder with a sliding clamp. Its tube strap and phone clamp have separate jobs.</p>
+        <p><a href="https://zenigo.app/diy-accessories/" target="_blank" rel="noopener noreferrer">Zenigo</a> shows an adjustable V-block and a finder shoe adapter. The Sky Dot tray uses a curved base sized to your tube.</p>
+      </dialog>
+      <p class="note">Keep the buttons, connectors and focuser clear. Point the top edge toward the open end of the tube. Scan any NFC tag before covering the back.</p>
+      </dialog>
+    </div>
+  </div>
+</section>
+<section id="syncPanel" hidden>
+    <h1>Sync gear</h1>
+    <div id="syncTransport" class="pair" role="group" aria-label="Equipment connection">
+      <button id="gearBluetooth" aria-pressed="true">Bluetooth</button>
+      <button id="gearWifi" aria-pressed="false">Wi-Fi</button>
+    </div>
     <fieldset id="syncControls">
-      <p class="note">Open Menu → Phone in Sky Dot 00.00.14 or later. Sync includes all 3 scopes, 4 eyepieces, Barlows, names, assignments, active scope and field ring.</p>
+      <p class="note"><span id="gearRoute"></span> Sync copies optics and fitted state. Barrel sizes and Barlow names stay in this browser and JSON backups.</p>
       <button id="readAll" class="primary">Read from Kode Dot</button>
-      <p class="note">Review changes before saving on this phone.</p>
-      <button id="writeAll" class="wide">Send all to Kode Dot</button>
+      <p class="note">Review changes before saving in this browser.</p>
+      <button id="writeAll" class="wide">Send all gear to Kode Dot</button>
+      <div id="partialGear" hidden>
+        <p class="note">Send the selected telescope and eyepiece from Gear. Other slots stay as they are.</p>
+        <button data-go="gear" class="wide">Choose setup</button>
+      </div>
+      <button class="pairHelp" data-pairing aria-haspopup="dialog">Connection guide</button>
       <div id="syncConfirm" hidden>
         <p>Replace every equipment slot on your Kode Dot? Check the examples and names first. NFC links stay with their numbered slots.</p>
         <div id="syncSlots"></div>
@@ -235,69 +1010,45 @@
       </div>
     </fieldset>
     <p id="syncStatus" role="status"></p>
-  </div>
-  <div id="gearTools" hidden>
+    <dialog id="receivedGear" class="taskDialog" aria-labelledby="receivedTitle">
+      <div class="dotHeading"><h2 id="receivedTitle">Equipment from Kode Dot</h2><button id="closeReceived" autofocus>Close</button></div>
+    </dialog>
+    <div id="syncFallback" hidden>
+      <p class="companionAddress">luismars.github.io/sky-dot-companion/</p>
+      <button id="syncPhone" class="wide" aria-haspopup="dialog">Show QR code</button>
+    </div>
+    <button data-go="gearTools" class="pairHelp">Import &amp; export gear files</button>
+</section>
+<section id="gearTools" hidden>
+    <button data-go="syncPanel" class="pairHelp">← Sync gear</button>
+    <h1>Import &amp; export gear files</h1>
     <fieldset id="gearTransfer">
-      <h2>Back up your gear</h2>
-      <p class="note">Back up all three telescopes, four shared eyepieces and the field ring. The file excludes sites, plans and notes.</p>
-      <div class="pair tools"><button id="backupGear">Download JSON</button><button id="copyGear">Copy JSON</button></div>
-      <p id="backupStatus" role="status"></p>
-      <details id="gearAI">
-        <summary>Set up with AI</summary>
-        <p>Copy this prompt into your chat and describe your gear. Check the numbers against your equipment before saving.</p>
-        <textarea id="gearPrompt" rows="5" readonly aria-label="Equipment prompt"></textarea>
-        <button id="copyGearPrompt" class="wide">Copy AI prompt</button>
-        <p id="gearCopyStatus" role="status"></p>
-      </details>
-      <h2>Import equipment</h2>
-      <p class="note">Choose a backup or paste JSON from a chat. <a href="equipment.schema.json" target="_blank" rel="noopener">JSON schema ↗</a></p>
-      <input id="gearFile" type="file" accept=".json,application/json" aria-label="Choose equipment file">
-      <textarea id="gearJSON" rows="4" placeholder="Paste equipment JSON" aria-label="Equipment JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-      <button id="reviewGear" class="wide">Review changes</button>
-      <p id="gearResult" role="status"></p>
-      <div id="gearReview" hidden>
-        <div id="gearChanges"></div>
-        <p class="note">Only the listed changes will be saved on this phone. Sending to Kode Dot is a separate step.</p>
-        <div class="pair tools"><button id="applyGear" class="primary">Save changes</button><button id="cancelGear">Cancel</button></div>
-      </div>
-    </fieldset>
+  <div class="columns">
+    <div>
+          <h2>Back up your gear</h2>
+          <p class="note">Save your equipment, empty slots and field ring setting. The file excludes sites, plans and notes.</p>
+          <div class="pair tools"><button id="backupGear">Download JSON</button><button id="copyGear">Copy JSON</button></div>
+          <p id="backupStatus" role="status"></p>
+          <button id="fileGearAI" class="pairHelp" aria-haspopup="dialog">Set up with AI</button>
+
+    </div>
+    <div id="gearFileImport">
+          <h2>Import equipment</h2>
+          <p class="note">Choose a backup or paste JSON from a chat. <a href="equipment.schema.json" target="_blank" rel="noopener">JSON schema ↗</a></p>
+          <input id="gearFile" type="file" accept=".json,application/json" aria-label="Choose equipment file">
+          <div id="gearPaste">
+          <textarea id="gearJSON" rows="4" placeholder="Paste equipment JSON" aria-label="Equipment JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <button id="reviewGear" class="primary">Review changes</button>
+          <p id="gearResult" role="status"></p>
+          <div id="gearReview" hidden>
+            <div id="gearChanges"></div>
+            <p class="note">Only the listed changes will be saved in this browser. Sending to Kode Dot is a separate step.</p>
+            <div class="pair tools"><button id="applyGear" class="primary">Save changes</button><button id="cancelGear">Cancel</button></div>
+          </div>
+          </div>
+    </div>
   </div>
-  <div id="setup">
-    <fieldset id="gearForm">
-      <div class="formHeading"><label for="scope">Telescope</label><button id="jumpLens">Eyepiece ↓</button></div>
-      <select id="scope"><option value="0">Scope 1</option><option value="1">Scope 2</option><option value="2">Scope 3</option></select>
-      <label>Telescope name<input id="scopeName" maxlength="40" autocomplete="off" placeholder="Optional"></label>
-      <div class="twocol">
-        <label>Aperture (mm)<input type="number" id="aperture" min="20" max="1000" required></label>
-        <label>Focal length (mm)<input type="number" id="tube" min="100" max="9999" required></label>
-      </div>
-      <label for="barlow">Barlow multiplier</label>
-      <input type="number" id="barlow" min="1.1" max="5" step="0.1" placeholder="None" inputmode="decimal" aria-describedby="barlowNote">
-      <p id="barlowNote" class="note">For a 2× Barlow, enter 2. Use the telescope’s original focal length.</p>
-      <label class="check" id="fitBarlow" hidden><input type="checkbox" id="barlowInUse">Barlow fitted now</label>
-      <div class="formHeading"><label for="lens">Eyepiece</label><button id="jumpScope">Telescope ↑</button></div>
-      <p class="note">Shared across all telescopes.</p>
-      <select id="lens"><option value="0">Eyepiece 1</option><option value="1">Eyepiece 2</option><option value="2">Eyepiece 3</option><option value="3">Eyepiece 4</option></select>
-      <label>Eyepiece name<input id="lensName" maxlength="40" autocomplete="off" placeholder="Optional"></label>
-      <div class="twocol">
-        <label>Focal length (mm)<input id="focal" type="number" min="1" max="80" step="0.1" required></label>
-        <label>Apparent field (°)<input id="afov" type="number" min="20" max="120" required></label>
-      </div>
-      <label>Field stop (mm, 0 if unknown)<input id="stop" type="number" min="0" max="60" step="0.1" required></label>
-      <label class="check"><input id="includeLens" type="checkbox" checked>Include in suggestions</label>
-      <label class="check"><input id="ring" type="checkbox">Show field ring on the Kode Dot</label>
-      <p id="power" aria-live="polite"></p>
-      <div id="gearActions">
-        <button id="saveGear" class="primary">Save on phone</button>
-        <button id="discardGear" hidden>Discard</button>
-      </div>
-      <p id="gearStatus" role="status"></p>
-      <p class="note" id="sendGearNote">Send this telescope and eyepiece only. Use Sync to include names and all other gear.</p>
-      <button class="wide" id="sendGear">Send selected setup</button>
     </fieldset>
-    <button class="wide" data-go="plan" id="gearPlan" hidden>Back to plan</button>
-    <button data-go="lists" class="wide">Save and find targets</button>
-  </div>
 </section>
 <section id="custom" hidden>
   <h1>Custom target</h1>
@@ -310,26 +1061,59 @@
     <button class="primary" id="sendCustom">Send custom target</button>
   </fieldset>
   <p id="customStatus" role="status"></p>
-  <button class="wide" data-go="plan">Back to plan</button>
+  <button class="wide" data-go="sky">Back to sky</button>
 </section>
 <section id="journal" hidden>
-  <h1>Observing log</h1>
-  <p class="note">Notes stay in this browser. The Kode Dot keeps its own session checklist.</p>
+  <div class="planHeading"><h1>Logbook</h1><button id="openObserved" aria-haspopup="dialog">Import from Dot</button></div>
+  <dialog class="taskDialog" id="observedDialog" aria-labelledby="observedTitle">
+    <div class="dotHeading"><h2 id="observedTitle">From Kode Dot</h2><button data-close id="closeObserved" autofocus>Close</button></div>
+    <p id="observedHelp"></p>
+
+    <button class="primary" id="readObserved">Read over Bluetooth</button>
+    <div id="observedWifiSlot"><div id="wifiPanel">
+      <h3 id="wifiHeading">Wi-Fi</h3>
+      <p id="wifiInstructions">Choose Wi-Fi sync on the Dot.</p>
+      <p class="note">Use the same trusted Wi-Fi. HTTP is unencrypted.</p>
+      <p id="wifiStatus" class="note" role="status"></p>
+      <div id="wifiManual" hidden><label for="wifiIP">IP from the Dot (optional)</label>
+        <div class="wifiEntry"><input id="wifiIP" placeholder="Shown on the Dot" autocomplete="off"><button id="findWifi" class="primary">Find Dot</button></div>
+      </div>
+      <div id="wifiRead" hidden><label for="wifiCode">One-time code</label>
+        <div class="wifiEntry"><input id="wifiCode" type="password" maxlength="8" inputmode="numeric" autocomplete="off"><button class="primary" id="wifiSubmit">Read log</button></div>
+      </div>
+    </div></div>
+    <p id="observedStatus" role="status"></p>
+    <div id="observedList"></div>
+    <button class="primary" id="saveObserved" hidden>Import observations</button>
+  </dialog>
+  <p class="note" id="backupHint" role="status">Saved in this browser.</p>
   <label for="logName">Object</label>
   <input id="logName" maxlength="60" placeholder="Object name or catalog ID" list="planned"><datalist id="planned"></datalist>
   <label for="note">Notes</label>
   <textarea id="note" rows="3" maxlength="1200" placeholder="Conditions, detail, eyepiece…"></textarea>
+  <p class="note" id="logSetup"></p>
   <button class="primary" id="record">Log observation</button>
-  <p id="logStatus" role="status"></p>
-  <button class="wide" id="exportLog">Download JSON</button>
+  <p id="logStatus" role="status" tabindex="-1"></p>
+  <div class="pair tools"><button id="exportLog">Export log</button><button id="openBackup" aria-haspopup="dialog">Backups</button></div>
+  <dialog class="taskDialog" id="backupDialog" aria-labelledby="backupTitle">
+    <div class="dotHeading"><h2 id="backupTitle">Backups</h2><button data-close autofocus>Close</button></div>
+    <p>Save your logbook, including private notes, gear and named plans. Only saved changes are included.</p>
+    <label class="backupChoice"><input type="checkbox" id="backupSites"> Include site names and coordinates</label>
+    <div id="folderOptions" hidden>
+      <h3>Automatic copies</h3>
+      <p class="note">Choose a private folder in Google Drive or another synced drive. Sky Dot writes dated files while this page is open. Your drive app handles sync.</p>
+      <p id="folderState" role="status"></p>
+      <div class="pair tools"><button id="pickFolder" class="primary">Choose folder</button><button id="stopFolder" hidden>Stop backups</button></div>
+    </div>
+    <h3>Backup file</h3>
+    <div class="pair tools"><button id="saveBackup">Download</button><button id="readBackup">Restore from file</button></div>
+    <input id="backupFile" type="file" accept=".json,application/json" hidden>
+    <p id="restoreMessage" role="status"></p>
+    <button class="primary" id="confirmRestore" hidden>Add to this browser</button>
+  </dialog>
   <div id="history"></div>
 </section>
 </main>
-<nav aria-label="Companion">
-  <button data-go="site"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12Z"/></svg>Site</button>
-  <button data-go="sky"><svg viewBox="0 0 24 24"><path d="m4 6 6 6 10-7m-10 7 6 7"/><circle cx="4" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="16" cy="19" r="2"/></svg>Sky</button>
-  <button data-go="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></svg><span id="planLabel">Plan</span></button>
-  <button data-go="gear"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 14-7 3 6-14 7zM16 3l2-1 4 8-2 1M3 12l-2 1 1 2 2-1m6-1 1 2h2l1-4m-2 4-5 7m5-7 5 7m-5-7v6"/></svg>Gear</button>
-</nav>
+
 </body>
 </html>

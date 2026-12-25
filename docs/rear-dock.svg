@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1220" viewBox="0 0 840 1220" role="img" aria-labelledby="title description">
+  <title id="title">Sky Dot · Magnetic pogo connector measurements</title>
+  <desc id="description">With the case fitted, look at the rear with USB-C at the bottom. Record the distance between outer disc centers, the diameter of each disc, and the distance from the midpoint to the left and lower edges. Record any projection or recess relative to the case back. The four central electrical contacts must remain clear.</desc>
+  <rect width="840" height="1220" fill="white"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#192e3e" font-size="18">
+    <text x="44" y="58" font-weight="bold" font-size="32">Sky Dot · Magnetic pogo connector</text>
+    <text x="44" y="94">Fit the case you plan to use. Record millimeters. The sketch is schematic.</text>
+    <path d="M44 120H796M44 675H796" stroke="#afc7d0"/>
+    <g text-anchor="middle" fill="#526878">
+      <text x="236" y="154">Expansion end</text>
+      <text x="236" y="648">USB-C end</text>
+    </g>
+    <g stroke="#355262" stroke-width="2.5">
+      <rect x="101" y="175" width="270" height="433" rx="39" fill="#eff5f8"/>
+      <rect x="111" y="185" width="250" height="413" rx="31" fill="none" stroke="#b1c9d4" stroke-width="1.5"/>
+      <rect x="210" y="598" width="52" height="10" rx="5" fill="#355262"/>
+      <rect x="139" y="404" width="194" height="52" rx="26" fill="#fff"/>
+      <circle cx="168" cy="430" r="16" fill="#c6dfeb"/>
+      <circle cx="304" cy="430" r="16" fill="#c6dfeb"/>
+      <g fill="#e1a34b" stroke="#874e0a" stroke-width="1">
+        <circle cx="200" cy="430" r="7"/><circle cx="224" cy="430" r="7"/>
+        <circle cx="248" cy="430" r="7"/><circle cx="272" cy="430" r="7"/>
+      </g>
+    </g>
+    <g stroke="#08758b" fill="none" stroke-width="1.5">
+      <path d="M168 339V439M304 339V439M158 430h20M294 430h20M236 244V452M314 430H444M371 608H444M152 430V526M184 430V526" stroke-dasharray="4 4"/>
+      <path d="M168 350H304m-136 -7v14m136 -14v14M152 514H184m-32 -7v14m32 -14v14M101 255H236m-135 -7v14m135 -14v14M430 430V608m-7 -178h14m-14 178h14" stroke-width="2.5"/>
+      <path d="M236 430H305" stroke-dasharray="3 4"/>
+    </g>
+    <g font-weight="bold" fill="#00677e" font-size="23" text-anchor="middle">
+      <text x="236" y="338">A</text><text x="168" y="551">B</text>
+      <text x="168" y="241">C</text><text x="408" y="527">D</text>
+    </g>
+    <g font-weight="bold" font-size="20" fill="#00677e">
+      <text x="475" y="190">A   Disc spacing</text>
+      <text x="475" y="293">B   Disc diameter</text>
+      <text x="475" y="396">C   From the left</text>
+      <text x="475" y="499">D   From the bottom</text>
+      <text x="475" y="742">E   Height above case</text>
+    </g>
+    <text x="475" y="221">Center to center</text>
+    <text x="475" y="324">Across each outer disc</text>
+    <text x="475" y="427">Left edge to dock midpoint</text>
+    <text x="475" y="530">USB-C edge to center line</text>
+    <text x="475" y="598" fill="#874e0a">Keep the four gold contacts</text>
+    <text x="475" y="622" fill="#874e0a">clear of metal and pressure.</text>
+    <g stroke="#9bb6c2" stroke-width="1.4" fill="none">
+      <path d="M475 255H765M475 358H765M475 461H765M475 564H765M475 836H765"/>
+    </g>
+    <text x="44" y="720" fill="#526878">Side view · height exaggerated</text>
+    <path d="M70 834V806Q70 793 84 793H153V762H303V793H362Q376 793 376 806V834Z" fill="#eff5f8" stroke="#355262" stroke-width="2.5"/>
+    <path d="M153 793H436M303 762H436" fill="none" stroke="#08758b" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="M425 762V793m-7 0h14m-14 -31h14" fill="none" stroke="#08758b" stroke-width="2.5"/>
+    <text x="397" y="786" font-weight="bold" font-size="23" fill="#00677e">E</text>
+    <text x="475" y="772">Use 0 for flush or a minus</text>
+    <text x="475" y="796">sign for a recessed dock.</text>
+    <path d="M44 868H796" stroke="#afc7d0"/>
+    <text x="44" y="906" font-weight="bold" font-size="21">F   Pad spacing</text>
+    <text x="44" y="942">Use a square-on photo with a ruler.</text>
+    <text x="44" y="972">Measure from the center of pad 1</text>
+    <text x="44" y="999">to the center of pad 4. Divide by 3</text>
+    <text x="44" y="1026">if the pads are evenly spaced.</text>
+    <path d="M470 974V922M755 974V922M470 934H755" fill="none" stroke="#08758b" stroke-width="2"/>
+    <g fill="#e1a34b" stroke="#874e0a" stroke-width="2">
+      <circle cx="470" cy="974" r="15"/><circle cx="565" cy="974" r="15"/>
+      <circle cx="660" cy="974" r="15"/><circle cx="755" cy="974" r="15"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold">
+      <text x="612" y="919" fill="#00677e">3 × F</text>
+      <text x="470" y="1022">5 V</text><text x="565" y="1022">D−</text>
+      <text x="660" y="1022">D+</text><text x="755" y="1022">GND</text>
+    </g>
+    <path d="M44 1060H796" stroke="#afc7d0"/>
+    <text x="44" y="1098">Rear view only. Check the mating plug orientation and magnet polarity with</text>
+    <text x="44" y="1125">the supplier. Spacing alone cannot establish electrical compatibility.</text>
+    <text x="44" y="1164">Include a side photo and the case cutout dimensions. Keep metal tools</text>
+    <text x="44" y="1191">away from the contacts. Use the dock or USB-C, never both at once.</text>
+  </g>
+</svg>

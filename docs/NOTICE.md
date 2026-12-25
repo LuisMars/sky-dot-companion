@@ -12,3 +12,17 @@ The offline catalog contains 9,761 entries in Sky Dot index order. Coordinates u
 ## Interactive map
 
 The optional site picker uses [Leaflet 1.9.4](https://leafletjs.com/), distributed under its [BSD 2-Clause license](leaflet/LICENSE). Online map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They are requested only when the map is open and are excluded from the offline application bundle.
+
+## 3D mount preview
+
+The local viewer uses [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) under the [MIT license](three/LICENSE). The assembly is drawn from example dimensions and user measurements. The device is a schematic model. The printed tray uses the same triangle mesh as the STL export.
+
+## Phone handoff
+
+The offline QR encoder is [qrcode-generator 2.0.4](https://github.com/kazuhikoarase/qrcode-generator), copyright © 2009 Kazuhiko Arase, distributed under the [MIT license](licenses/qrcode.txt).
+
+The local network client in `dot-host.js` comes from [Dot Host](https://github.com/LuisMars/dot_host) by LuisMars, GPL-3.0-or-later. Sky Dot uses it under GPL version 3.
+
+## Offline city search
+
+The city names, regions and approximate coordinates in `cities.json` come from [GeoNames](https://www.geonames.org/), [cities15000 and admin1CodesASCII](https://download.geonames.org/export/dump/), downloaded 25 December 2026 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sky Dot combines fields, sorts by population and rounds coordinates to 0.01°. City centers are approximate. The data comes without warranty.

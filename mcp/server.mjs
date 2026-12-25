@@ -63,13 +63,13 @@ function equipmentInput(spec){
     case 'string':rule=z.string().max(spec.maxLength).regex(new RegExp(spec.pattern));break;
     case 'boolean':rule=z.boolean();break;
     case 'integer':rule=spec.const!==undefined?z.literal(spec.const):z.int().min(spec.minimum).max(spec.maximum);break;
-    case 'number':rule=z.number().min(spec.minimum).max(spec.maximum).multipleOf(spec.multipleOf);break;
+    case 'number':rule=spec.enum?z.literal(spec.enum):z.number().min(spec.minimum).max(spec.maximum).multipleOf(spec.multipleOf);break;
     default:throw Error('Unsupported equipment type');
     }
     return spec.description?rule.describe(spec.description):rule;
 }
 server.registerTool('build_sky_equipment',{
-    description:'Prepare a Sky Dot equipment backup or selected slots and a phone review link. Ask for missing specifications and slot numbers. Use [] for an unchanged group. Link contains equipment and labels. No access to saved gear or Bluetooth.',
+    description:'Prepare a Sky Dot equipment backup or selected slots and a phone review link. Identify gear by name, suggest unused slots, and ask for missing specifications and barrel sizes. Suggest short names. Store each shared Barlow in the barlows array, preserving native focal lengths. Use [] for an unchanged group. Link contains equipment and labels. No access to saved gear or Bluetooth.',
     inputSchema:equipmentInput(Equipment.schema),annotations
 },async input=>{
     try{

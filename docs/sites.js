@@ -63,23 +63,38 @@ function openSiteMap(current,apply){
     const map=L.map('landMap',{attributionControl:false,minZoom:1,maxZoom:18,
         maxBounds:[[-85,-180],[85,180]],maxBoundsViscosity:1,zoomControl:false});
     L.control.zoom({position:'topright'}).addTo(map);
-    let point=null;
+    const loaded=new Set(), failed=new Set();
+    const key=({x,y,z})=>z+'/'+x+'/'+y;
+    let point=null, moving=false;
     function update(){
-        const center=map.getCenter();
+        if(moving || !panel.open)return;
+        const center=map.getCenter(), z=map.getZoom();
+        const tile=map.project(center,z).divideBy(256).floor();
+        const id=key({x:tile.x,y:tile.y,z});
         point=[center.lat,center.lng];
-        accept.disabled=map.getZoom()<8;
-        help.textContent=accept.disabled?'Zoom in, then tap a spot or drag it under the crosshair.':
+        accept.disabled=z<8 || !loaded.has(id);
+        help.textContent=failed.has(id)?'Map tile unavailable. Use a saved site or paste coordinates.':
+            z<8?'Zoom in, then tap a spot or drag it under the crosshair.':
+            accept.disabled?'Loading map at the crosshair…':
             'Crosshair · '+point.map(n=>n.toFixed(4)).join(', ');
     }
-    map.on('movestart',()=>{accept.disabled=true;});
-    map.on('moveend',update);
+    map.on('movestart',()=>{moving=true;accept.disabled=true;});
+    map.on('moveend',()=>{moving=false;update();});
     map.on('click',event=>map.panTo(event.latlng,{animate:false}));
     map.setView(start || [20,0],start?11:1);
     // Only the interactive viewport requests tiles. Let the browser use HTTP caching.
     const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
         referrerPolicy:'origin',noWrap:true,updateWhenIdle:true,keepBuffer:0
-    }).addTo(map);
-    tiles.on('tileerror',()=>{help.textContent='Map tile unavailable. Check your connection or paste coordinates.';});
+    });
+    tiles.on('tileload tileerror tileunload',event=>{
+        const id=key(event.coords);
+        loaded.delete(id);
+        failed.delete(id);
+        if(event.type==='tileload')loaded.add(id);
+        if(event.type==='tileerror')failed.add(id);
+        update();
+    });
+    tiles.addTo(map);
     const size=new ResizeObserver(()=>map.invalidateSize());
     size.observe($('landMap'));
     panel.onclose=()=>{
@@ -90,6 +105,7 @@ function openSiteMap(current,apply){
     };
     $('closeMap').onclick=()=>panel.close();
     accept.onclick=()=>{
+        update();
         if(!accept.disabled && point){
             apply(point,'Map pin');
             panel.close();
@@ -106,58 +122,166 @@ function setupPlaces(key,apply){
             item.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000)))) throw Error();
         return sites;
     }
+    function restore(){
+        let sites;
+        try{sites=read();}catch{return;}
+        const last=sites.find(s=>s.current===true) || sites.at(-1);
+        if(last)apply(last.point.map(n=>n/100),last.name,last.name);
+    }
     function modify(fn){
         try {
             const sites=read();
-            if(!fn(sites))return;
+            if(!fn(sites))return false;
             localStorage.setItem(key,JSON.stringify(sites));
+            window.dispatchEvent(new Event("sky-save"));
             render();
-        } catch {reply.textContent='Could not save changes. Check browser storage.';}
+            return true;
+        } catch {reply.textContent='Could not save changes. Check browser storage.';return false;}
     }
     function render(){
         let sites;
         try { sites=read(); }
         catch {reply.textContent='Saved sites unavailable. Check browser storage.';return;}
         list.replaceChildren();
-        $('placeCount').textContent=sites.length?'Saved sites ('+sites.length+')':'Save a site';
-        if(!sites.length) list.textContent=site?'':'Choose a site first to save it on this phone.';
+        $('places').hidden=!sites.length;
         for(const item of sites){
-            const row=document.createElement('div'), label=document.createElement('div'), coords=document.createElement('small');
+            const row=document.createElement('div'),coords=document.createElement('small');
             row.className='object';
-            label.textContent=item.name;
-            coords.textContent=item.point.map(n=>(n/100).toFixed(2)).join(', ');
-            label.append(coords);
-            const use=addButton('Use','Use '+item.name,()=>{
+            const use=addButton(item.name,'Use '+item.name,()=>{
                 if(busy)return;
-                apply(item.point.map(n=>n/100),item.name);
-                $('places').open=false;
-            });
-            const remove=addButton('Delete','Delete '+item.name,()=>{
-                confirmChange(list,'Delete '+item.name+' from this phone?','Delete site',()=>modify(sites=>{
-                    const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
-                    if(i>=0)sites.splice(i,1);
-                    reply.textContent='Site removed.';
+                name.value='';
+                apply(item.point.map(n=>n/100),item.name,item.name);
+                modify(rows=>{
+                    for(const row of rows)row.current=row.name===item.name;
                     return true;
-                }));
+                });
+                $('position').scrollIntoView({block:'center'});
             });
-            row.append(label,use,remove);
+            coords.textContent=item.point.map(n=>(n/100).toFixed(2)).join(', ');
+            use.append(coords);
+            const current=site && item.point.every((v,i)=>v===site[i]) && siteName===item.name;
+            use.setAttribute('aria-pressed',String(!!current));
+            if(current)coords.textContent='In use · '+coords.textContent;
+            const remove=addButton('Delete','Delete '+item.name,()=>{
+                confirmChange(list,'Delete '+item.name+' from this browser?','Delete site',()=>{
+                    if(modify(sites=>{
+                        const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
+                        if(i<0)return false;
+                        sites.splice(i,1);
+                        return true;
+                    })){
+                        if(current)apply(item.point.map(n=>n/100));
+                        reply.textContent='Removed '+item.name+' from saved sites.';
+                    }
+                });
+            });
+            row.append(use,remove);
             list.append(row);
         }
     }
-    $('storePlace').onclick=()=>modify(sites=>{
+    name.oninput=()=>{reply.textContent='';};
+    $('savePlace').onsubmit=e=>{
+        e.preventDefault();
+        if(busy)return;
         const title=name.value.trim();
-        if(!site || !title){reply.textContent='Choose a site and enter a name.';return false;}
-        if(sites.some(s=>s.name.toLowerCase()===title.toLowerCase())){
-            reply.textContent='That name is in use. Choose another name.';
-            return false;
+        if(!title){
+            reply.textContent='Enter a name for this site.';
+            name.focus();
+            return;
         }
-        sites.push({name:title,point:site});
+        // A pasted location can be saved directly, even before pressing Set.
+        const {point,error}=readSite($('pair').value);
+        if(error || !point.every((v,i)=>Number.isFinite(v) && Math.abs(v)<=(i?180:90))){
+            $('siteError').textContent=error || 'Enter latitude from −90 to 90 and longitude from −180 to 180.';
+            $('pair').focus();
+            return;
+        }
+        if(!modify(sites=>{
+            if(sites.some(s=>s.name.toLowerCase()===title.toLowerCase())){
+                reply.textContent='That name is in use. Choose another name.';
+                name.focus();
+                return false;
+            }
+            for(const row of sites)delete row.current;
+            sites.push({name:title,current:true,point:point.map(v=>Math.round(v*100))});
+            return true;
+        }))return;
         name.value='';
-        reply.textContent='Saved on this phone.';
-        return true;
-    });
-    $('places').ontoggle=()=>{if($('places').open)render();};
+        apply(point,title,title);
+        reply.textContent='Saved '+title+' in this browser.'+
+            (point.some((v,i)=>v!==site[i]/100)?' Rounded to 0.01° for Kode Dot.':'');
+    };
     window.addEventListener('storage',e=>{if(e.key===key || !e.key)render();});
     render();
-    return render;
+    return {render,restore};
+}
+
+// Search a bundled gazetteer. No typed location leaves the page.
+function setupCitySearch(){
+    const input=$('pair'), panel=$('cityResults'), choices=$('cityChoices'), status=$('cityStatus');
+    let index, revision=0, suggested='';
+    const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').trim();
+    const countries=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames(['en'],{type:'region'}):null;
+    const country=code=>/^[A-Z]{2}$/.test(code)?countries?.of(code) || code:code;
+    async function load(){
+        const response=await fetch('cities.json');
+        if(!response.ok)throw Error('Missing city data');
+        const rows=await response.json();
+        return rows.map(([name,code,region,lat,lon,ascii])=>({
+            name,code,region,lat,lon,key:normalize(name),alias:normalize(ascii)
+        }));
+    }
+    function clear(){
+        revision++;
+        choices.replaceChildren();
+        panel.hidden=true;
+        if(suggested && $('placeName').value===suggested)$('placeName').value='';
+        suggested='';
+    }
+    function select(city){
+        clear();
+        input.value=[city.lat,city.lon].map(n=>(n/100).toFixed(2)).join(', ');
+        if(!$('placeName').value.trim())$('placeName').value=suggested=city.name.slice(0,40);
+        updateSiteActions();
+        $('placeReply').textContent='Approximate city center. Save it here or choose Use once.';
+        $('placeName').focus();
+        $('placeName').select();
+    }
+    async function update(){
+        clear();
+        const value=input.value.trim();
+        if(!/^\p{L}/u.test(value) || /[:/?=]/.test(value) || value.length>100)return;
+        panel.hidden=false;
+        const [q,area='']=normalize(value).split(',').map(s=>s.trim());
+        if(!q){status.textContent='Enter a city name.';return;}
+        const current=revision;
+        status.textContent='Searching offline cities…';
+        try{
+            const cities=await (index??=load());
+            if(current!==revision)return;
+            const exact=[],prefix=[];
+            for(const city of cities){
+                if(!city.key.startsWith(q) && !city.alias.startsWith(q))continue;
+                if(area && ![city.code,city.region,country(city.code)].some(s=>normalize(s).startsWith(area)))continue;
+                const bucket=city.key===q || city.alias===q?exact:prefix;
+                if(bucket.length<5)bucket.push(city);
+            }
+            const hits=[...exact,...prefix].slice(0,5);
+            status.textContent=hits.length?'Choose a city center. Add a comma and country to narrow the results.':
+                'No match in the offline index. Try a nearby city, coordinates or the map.';
+            for(const city of hits){
+                const b=document.createElement('button'), detail=document.createElement('small');
+                b.type='button';
+                b.textContent=[city.name,city.region,country(city.code)].filter(Boolean).join(', ');
+                detail.textContent=[city.lat,city.lon].map(n=>(n/100).toFixed(2)+'°').join(', ');
+                b.append(detail);
+                b.onclick=()=>select(city);
+                choices.append(b);
+            }
+        }catch{
+            index=null;
+            if(current===revision)status.textContent='City index unavailable. Enter coordinates or use your location.';
+        }
+    }
+    return {clear,update};
 }

@@ -18,6 +18,91 @@
     "fieldRing": {
       "type": "boolean"
     },
+    "clearTelescopes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3
+      },
+      "maxItems": 3,
+      "uniqueItems": true,
+      "description": "Telescope slots to empty after review."
+    },
+    "clearEyepieces": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      },
+      "maxItems": 4,
+      "uniqueItems": true,
+      "description": "Eyepiece slots to empty after review."
+    },
+    "barlows": {
+      "type": "array",
+      "maxItems": 32,
+      "description": "Use each slot once. Omitted slots are unchanged.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Optional phone label. Use an empty string to clear it."
+          },
+          "factor": {
+            "type": "number",
+            "minimum": 1.1,
+            "maximum": 5,
+            "multipleOf": 0.1
+          },
+          "barrelMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Barlow barrel facing the telescope."
+          },
+          "holderMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Barlow holder facing the eyepiece."
+          }
+        },
+        "required": [
+          "slot",
+          "factor"
+        ]
+      }
+    },
+    "clearBarlows": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32
+      },
+      "maxItems": 32,
+      "uniqueItems": true,
+      "description": "Shared Barlow slots to remove after review."
+    },
     "telescopes": {
       "type": "array",
       "maxItems": 3,
@@ -53,12 +138,54 @@
             "maximum": 4,
             "description": "Omit to keep the eyepiece assigned to this telescope on the phone."
           },
+          "holderMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Telescope eyepiece holder with any fitted adapter. Zero means unknown."
+          },
+          "barlowSlot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32,
+            "description": "Shared Barlow used for this setup. Zero detaches it."
+          },
+          "barlowName": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Legacy Barlow label. An empty string clears it."
+          },
+          "barlowBarrelMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Barlow barrel facing the telescope. Zero means unknown."
+          },
+          "barlowHolderMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Barlow holder facing the eyepiece. Zero means unknown."
+          },
           "barlowFactor": {
             "type": "number",
             "minimum": 1,
             "maximum": 5,
             "multipleOf": 0.1,
-            "description": "Barlow magnification. Use 1 for none and specify the telescope focal length without it."
+            "description": "Legacy import and Dot transfer only. Use the barlows array for new equipment."
           },
           "barlowInUse": {
             "type": "boolean",
@@ -109,6 +236,16 @@
             "multipleOf": 0.1,
             "description": "Use 0 for an unknown field stop."
           },
+          "barrelMm": {
+            "type": "number",
+            "enum": [
+              0,
+              24.5,
+              31.75,
+              50.8
+            ],
+            "description": "Eyepiece barrel diameter. Zero means unknown."
+          },
           "includeInSuggestions": {
             "type": "boolean"
           }
@@ -129,6 +266,29 @@
   ],
   "anyOf": [
     {
+      "required": [
+        "barlows"
+      ],
+      "properties": {
+        "barlows": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "clearBarlows"
+      ],
+      "properties": {
+        "clearBarlows": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "telescopes"
+      ],
       "properties": {
         "telescopes": {
           "minItems": 1
@@ -136,8 +296,31 @@
       }
     },
     {
+      "required": [
+        "eyepieces"
+      ],
       "properties": {
         "eyepieces": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "clearTelescopes"
+      ],
+      "properties": {
+        "clearTelescopes": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "clearEyepieces"
+      ],
+      "properties": {
+        "clearEyepieces": {
           "minItems": 1
         }
       }

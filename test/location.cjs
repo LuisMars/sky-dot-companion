@@ -15,7 +15,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         }
         // Use the browser permission system, including restoring access after a denial.
         const p=await phone();
-        await p.goto(url);
+        await p.goto(new URL('?map=1',url).href);
         await p.click('#locate');
         await p.waitForFunction(()=>document.querySelector('#gps').textContent.includes('blocked'));
         assert.match(await p.textContent('#gps'),/Site controls.*Android Settings/);
@@ -43,7 +43,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             // browser-managed permission button and its location event intact.
             navigator.geolocation.getCurrentPosition=(_,fail)=>fail({code:1});
         });
-        await recovery.goto(url);
+        await recovery.goto(new URL('?map=1',url).href);
         await recovery.click('#locate');
         if(await recovery.evaluate(()=>'HTMLGeolocationElement' in window)){
             await recovery.waitForFunction(()=>document.querySelector('#recover')?.isValid);
@@ -61,9 +61,9 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             Object.defineProperty(navigator,'geolocation',{value:{
                 getCurrentPosition(ok,fail,opts){window.fixes.push({ok,fail,opts});}
             }});
-            Object.defineProperty(navigator,'bluetooth',{value:{}});
+            Object.defineProperty(navigator,'bluetooth',{value:{requestDevice(){throw Error('Unexpected Bluetooth request');}}});
         });
-        await q.goto(url);
+        await q.goto(new URL('?map=1',url).href);
         await q.clock.install();
         const tap=()=>q.click('#locate');
         const fail=code=>q.evaluate(c=>fixes.at(-1).fail({code:c}),code);
@@ -106,15 +106,17 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         assert.match(await q.textContent('#gps'),/No response/);
         await fix(25);
         assert.equal(await q.inputValue('#pair'),'40.42, -3.70');
+        assert(await q.isDisabled('#set'));
+        await q.fill('#pair','40.42,-3.70');
         await q.click('#set');
         await tap();
         await q.click('nav [data-go=plan]');
         await fix(25);
-        assert.match(await q.textContent('#coords'),/40.42° N/);
+        assert.match(await q.textContent('#position'),/40.42° N/);
         await q.close();
         const basic=await phone();
         await basic.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:undefined}));
-        await basic.goto(url);
+        await basic.goto(new URL('?map=1',url).href);
         assert(await basic.isDisabled('#locate'));
         await basic.fill('#pair','-33.87, 151.21');
         await basic.click('#set');

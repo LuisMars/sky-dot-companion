@@ -3,17 +3,17 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 ::selection{background:#780000;color:red}
 body{max-width:36rem;margin:0 auto;padding:env(safe-area-inset-top) clamp(16px,5vw,32px) calc(115px + env(safe-area-inset-bottom))}
-header,nav,.field,.pair,#filters,fieldset label,.object{display:flex;align-items:center;gap:10px}
+header,nav,.field,.pair,fieldset label,.object{display:flex;align-items:center;gap:10px}
 header{min-height:64px;border-bottom:1px solid var(--line);font-size:19px}
-time,#position,#coords,.angle{font-variant-numeric:tabular-nums}
-time,fieldset span{margin-left:auto;font-size:.88rem}
+time,#position,.angle{font-variant-numeric:tabular-nums}
+time,fieldset span:not(.mobileOnly,.desktopOnly){margin-left:auto;font-size:.88rem}
 svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 h1{font-size:clamp(1.7rem,7vw,2.1rem);line-height:1.1;letter-spacing:-.03em;margin:22px 0 14px}
 p{margin:12px 0 20px}
-.note,small,::placeholder,summary{font-size:.91rem;color:var(--muted);opacity:1}
-button,input,summary{font:inherit;min-height:50px;color:inherit}
+.note,small,::placeholder{font-size:.91rem;color:var(--muted);opacity:1}
+button,input{font:inherit;min-height:50px;color:inherit}
 button,input{background:var(--panel);border:1px solid #770000;border-radius:6px;padding:10px 12px}
-button,summary{cursor:pointer;touch-action:manipulation}
+button{cursor:pointer;touch-action:manipulation}
 button{font-weight:550}
 button:active,button[aria-pressed=true]{background:#510000;color:#ff0000}
 button:disabled{opacity:.64;cursor:default}
@@ -32,23 +32,18 @@ input[type=search]::-webkit-search-cancel-button{appearance:none}
 #permission:not(:empty){margin-top:8px}
 #permission:empty{display:none}
 .pair{margin:24px 0}
-.pair button,#filters button,nav button{flex:1}
-summary{padding:16px 0;border-top:1px solid var(--line)}
-details p{font-size:.94rem}
+.pair button,nav button{flex:1}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,36rem);background:#000;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);gap:0}
 nav button{display:grid;place-items:center;padding:9px 2px;gap:3px;white-space:nowrap;border:none;border-radius:0;background:none;color:var(--muted);font-size:.87rem}
 nav svg{width:22px;height:22px}
 nav button[aria-current=page]{background:var(--panel);color:red}
 canvas{display:block;width:min(100%,320px);margin:0 auto 20px;touch-action:pan-y}
 [hidden]{display:none!important}
-#filters{margin-top:12px;gap:5px}
-#filters button{font-size:.91rem;padding:8px 3px;white-space:nowrap;min-height:46px}
-#filters #deep{flex:1.45}
 .object{border-top:1px solid var(--line);padding:10px 0;gap:6px}
 .object>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .object small{display:block;font-size:.86rem}
 .object button{padding:6px;min-width:46px;min-height:46px;font-size:.94rem}
-#results .object button{font-size:1.55rem;line-height:1}
+#results .object button,#chartChoice .object button[aria-pressed]{min-width:66px;font-size:.92rem;line-height:1.2}
 .angle{font-size:.94rem}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 legend{font-weight:600;margin:10px 0}
@@ -63,7 +58,6 @@ h2{font-size:1.16rem;margin:26px 0 12px}
 .wide{width:100%}
 #brand{line-height:1.15}
 #offline{display:block;font-size:.75rem;margin-top:3px}
-#site details{margin-top:18px}
 #listState:empty,#listMessage:empty{display:none}
 #saveBox .field{margin-top:7px}
 .listRow{border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
@@ -91,9 +85,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #hours,#light{margin:5px 0 12px}
 
 #sessionForm label{display:block;min-height:0;border:0;margin-bottom:8px}
-#sessionForm input,#sessionForm select{margin:6px 0 8px;max-width:100%;min-width:0}
 #sessionForm input{display:block;-webkit-appearance:none}
-#sessionPanel{border-bottom:1px solid var(--line);margin:18px 0}
 #sessionProblem:empty,#orderStatus:empty,#aimFeedback:empty{display:none}
 #plan #saved{margin-top:12px}
 #plan .object{padding-bottom:8px}
@@ -101,8 +93,6 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #plan .window.low{color:var(--muted)}
 .moves{display:flex;gap:8px;margin:6px 0 14px}
 .moves button{flex:1;min-height:46px}
-#plan #options{border-top:1px solid var(--line);padding-top:10px;margin-top:22px;scroll-margin-top:16px}
-#plan #options legend{padding-right:10px}
 #plan .tools button{min-width:0;padding:9px 5px}
 #sequence{margin:12px 0 16px}
 #sessionSummary{white-space:pre-line}
@@ -113,7 +103,6 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 
 [data-theme=night] #sessionStart::-webkit-calendar-picker-indicator{filter:brightness(0) saturate(100%) invert(15%) sepia(100%) saturate(7400%) hue-rotate(2deg) brightness(105%) contrast(126%)}
 [data-theme=night] #sessionStart::-webkit-datetime-edit-field-wrapper{color:red}
-[data-theme=night] #sessionForm select{appearance:none;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,red 50%),linear-gradient(135deg,red 50%,transparent 50%);background-size:6px 6px;background-position:calc(100% - 14px) 50%,calc(100% - 8px) 50%;background-repeat:no-repeat}
 
 #theme{min-height:44px;padding:5px 12px;font-size:16px}
 #clock{white-space:nowrap;font-size:14px}
@@ -121,7 +110,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #siteTransfer{border-block-start:1px solid var(--line);padding-bottom:16px}
 #assist label{display:block;margin:18px 0 7px;font-weight:600}
 #assist textarea{margin:0 0 10px;display:block}
-#assist details,#replacePlan,#assist [data-go=plan]{margin:12px 0}
+#replacePlan,#assist [data-go=plan]{margin:12px 0}
 #reviewTargets{padding-left:26px}
 #reviewTargets li{padding:10px 0;border-top:1px solid var(--line)}
 #reviewTargets small{display:block}
@@ -137,20 +126,34 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 [data-theme=day] :focus-visible{outline-color:#13819e}
 [data-theme=day] ::selection{background:#c9e6ed;color:#093547}
 [data-theme=day] #chart{background:#102039;border-radius:50%}
-[data-theme=day] header img{filter:brightness(.7)}
+[data-theme=night] header img{filter:grayscale(1) brightness(.42)}
 [data-theme=day] :is(#gps,#feedback,#siteReply,#importStatus,#aimFeedback){font-weight:550}
 @media(max-width:365px){header{gap:7px}#theme{padding:5px 9px}#clock{font-size:13px}}
+.searchHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.searchHeading button{font-size:.92rem;padding:6px 10px;min-height:44px}
+#lists [data-go=assist]{margin-top:16px}
 #site a{color:inherit;text-underline-offset:3px}
 #siteActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #siteActions:has(#recover){grid-template-columns:1fr}
 #siteActions button{font-size:1rem;padding:8px 3px}
 #siteError,#position,#placeReply{overflow-wrap:anywhere}
 #siteError:not(:empty),#placeReply:not(:empty){margin:12px 0;font-weight:600}
-#mapNotice,#linkHelp{margin:6px 0 16px}
-#site #places{margin:10px 0 0}
-#places summary{font-weight:600;cursor:pointer}
-#places[open]{padding-bottom:12px}
-#savePlace .field{margin:6px 0 14px}
+#mapNotice{margin:6px 0 16px}
+#savePlace{margin:14px 0 16px}
+#savePlace label{font-weight:600}
+#savePlace .field{margin-top:7px}
+#storePlace{white-space:nowrap}
+#places{margin:22px 0 14px;min-width:0}
+#places h2{margin-bottom:10px;font-size:1.12rem}
+#placeList .object{gap:10px}
+#placeList .object button:first-child{text-align:left;flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 12px}
+#placeList .object button:last-child{padding-inline:10px}
+@media(min-width:1050px){
+  #site:has(#places:not([hidden])){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:5%;max-width:980px;align-items:start;grid-template-rows:auto 1fr}
+  #site>*{grid-column:1;min-width:0}
+  #site #places{grid-column:2;grid-row:1 / span 2;margin:0;align-self:start}
+  #site #places h2{line-height:2.4rem;margin-bottom:26px}
+}
 #mapPanel{width:min(96vw,36rem);max-width:100%;max-height:96dvh;padding:14px;background:var(--panel);color:var(--main);border:1px solid var(--line);border-radius:12px}
 #mapPanel::backdrop{background:#0009}
 #mapPanel .field{align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -164,8 +167,6 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #mapPanel>svg{position:absolute}
 [data-theme=night] #landMap{filter:url(#nightMap)}
 [data-theme=night] #mapFrame:after{border-color:red;box-shadow:0 0 0 2px black,inset 0 0 0 2px black}
-#gearTools summary{font-weight:600}
-#gearTools details{margin:14px 0}
 #gearTools a{color:inherit;text-underline-offset:3px}
 #gearTransfer :is(p,small,strong),#kitSummary,#gearChanges>div{overflow-wrap:anywhere}
 #gearTransfer p:empty{display:none}
@@ -195,8 +196,6 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #syncSlots>div{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 #syncSlots small{display:block}
 #syncStatus,#confirmSync{scroll-margin-block:12px 100px}
-#advisor summary{font-weight:600;overflow-wrap:anywhere}
-#advisor select{margin-top:7px}
 #adviceResult,#otherLenses>div{padding:10px 0 16px;overflow-wrap:anywhere}
 #otherLenses>div+div{border-top:1px solid var(--line)}
 #advisor small{display:block;margin:6px 0 10px}
@@ -209,16 +208,6 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 nav{z-index:5}
 #planLabel{font-variant-numeric:tabular-nums}
 #siteActions button,#gearModes button,#plan .tools button{min-height:48px}
-.shortcuts{border-bottom:1px solid var(--line)}
-.shortcuts button{
-  display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;
-  min-height:54px;width:100%;padding:12px 2px;background:transparent;
-  border:0;border-top:1px solid var(--line);border-radius:0
-}
-.shortcuts button::after{content:'';grid-column:2;grid-row:1 / span 2;width:8px;height:8px;
-  margin:0 6px 0 10px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
-.shortcuts small{font-weight:400;margin-top:3px;overflow-wrap:anywhere}
-#linkHelp{font-size:.86rem}
 #skySite{margin:0 0 20px}
 #chart{margin-bottom:10px;cursor:crosshair}
 #chartChoice .object{border:0;background:var(--panel);padding:8px}
@@ -226,23 +215,16 @@ nav{z-index:5}
 #sky label[for=query],#site label[for=pair]{font-weight:600}
 #results .object>div,#saved .object>div{font-weight:600}
 .object small{font-weight:400}
-#filters{gap:0}
-#filters button{border-radius:0;border:0;background:transparent;color:var(--muted);border-bottom:2px solid var(--line)}
-#filters button[aria-pressed=true]{color:var(--main);border-color:currentColor}
-#plan .shortcuts{margin-top:18px}
 #plan #add{font-size:1rem}
 #gearModes{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);gap:4px}
 #gearModes button{min-width:44px;background:transparent;color:var(--muted);font-size:.92rem;padding:8px 3px;border:0;
-  border-bottom:3px solid transparent;border-radius:0}
-#gearModes button[aria-pressed=true]{color:var(--main);border-color:currentColor}
-[data-theme=day] :is(#gearModes,#filters) button[aria-pressed=true]{color:#075773}
+  border-bottom:0;border-radius:5px}
+#gearModes button[aria-pressed=true]{color:var(--main);background:var(--control-hover)}
+[data-theme=day] #gearModes button[aria-pressed=true]{color:#075773}
 #gear :is(h2,.formHeading){margin:18px 0 8px}
 #kitSummary{margin:12px 0 6px;font-variant-numeric:tabular-nums}
 #gearForm .formHeading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 0}
 #gearForm .formHeading label{font-size:1.16rem;font-weight:650;margin:0}
-#gearForm .formHeading button{background:none;color:var(--muted);border:0;padding:4px 0 4px 8px;min-height:44px;font-size:.91rem}
-#gearForm .formHeading:has(#jumpScope){border-top:1px solid var(--line);margin-top:18px;padding-top:8px}
-#gearForm .formHeading+p{margin:0 0 6px}
 #gearForm input,#gearForm select{scroll-margin-top:16px}
 #gearForm .twocol label{margin-bottom:0}
 #gearForm .twocol input{margin-top:0}
@@ -253,11 +235,862 @@ nav{z-index:5}
 #gearStatus:empty{display:none}
 #gearStatus{font-weight:600}
 #gearPlan,#setup>[data-go=lists]{margin-top:10px}
-#gear select{min-width:0;max-width:100%;text-overflow:ellipsis}
-#gear :is(#syncPanel,#gearTools) h2{margin-bottom:12px}
+:is(#syncPanel,#gearTools) h2{margin-bottom:12px}
 #advisor .note,#syncPanel .note{line-height:1.45}
 @media(max-width:365px){
   #gearModes button{font-size:.89rem;padding-inline:0}
   #siteActions button{font-size:.95rem}
   #gearForm .twocol{gap:8px}
 }
+
+/* The strap diagram follows the app's day and night palettes. */
+#mountPanel{
+  --strap:#ed3724;--weave:#9e1d10;--band:#ff8370;--tube:#210605;--tray:#722018;
+  --shell:#350907;--edge:#bf4432;--display:#090101;--star:#ff4936
+}
+[data-theme=day] #mountPanel{
+  --strap:#086887;--weave:#318aa2;--band:#d78227;--tube:#e2ebf0;--tray:#a8bed0;
+  --shell:#cadce7;--edge:#516f83;--display:#122e43;--star:#bdeafa
+}
+#mountPanel .tools button{padding-inline:4px;min-height:48px}
+#mountPanel :is(input,select){font-variant-numeric:tabular-nums}
+#mountPanel .twocol{margin:6px 0 12px;gap:8px;align-items:end}
+#mountPanel .twocol label{font-size:.92rem;gap:4px}
+#mount-tubeBlock .twocol{grid-template-columns:1.35fr 1fr}
+#mountPanel small,#mountPanel figcaption{display:block;color:var(--muted);font-size:.88rem;line-height:1.4}
+#mountPanel p{margin:10px 0 16px}
+#mountPanel .check{display:flex;align-items:center;gap:10px;min-height:46px}
+#mountPanel a{color:inherit}
+#mountPanel input:user-invalid{border-color:var(--edge);outline:1px solid currentColor}
+.mountStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 10px;padding-block:12px;border-block:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+.mountStats strong{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums;color:var(--main)}
+#mountPanel figure{margin:0}
+#mountPanel svg{display:block;width:100%;height:auto;stroke:none}
+#mountPanel figcaption{margin-top:8px}
+#mountPanel ol{padding-left:22px}
+#mountPanel li{padding-left:3px;margin-bottom:12px}
+#mountPanel :empty:is(li,p){display:none}
+#mount-download{margin-bottom:8px}
+#mount-status{font-weight:600}
+@media(max-width:390px){
+  #gearModes button{font-size:.86rem;padding-inline:0}
+  #mountPanel .tools button{font-size:.94rem}
+}
+#mountPanel .note{font-size:.88rem}
+#mount-guide{margin-top:12px}
+#mount-section{margin-top:14px}
+#mountPanel :is(input,select,button){scroll-margin-bottom:100px}
+.desktopOnly{display:none}
+#mount-model{width:100%;aspect-ratio:1.55;touch-action:none;cursor:grab;background:var(--tube)}
+#mount-model:active{cursor:grabbing}
+.modelTools,.modelFooter{display:flex;align-items:center;gap:4px}
+#mount-viewer button{font-size:.87rem;min-height:44px;padding:5px 8px;background:transparent;border:none}
+#mount-viewer button[aria-pressed=true]{color:var(--accent);background:var(--control-hover);border-radius:5px;font-weight:700}
+#mount-reset,.modelFooter span{margin-left:auto}
+.modelFooter span{margin:0 auto 0 0;font-size:.86rem;color:var(--muted)}
+.modelFooter button{font-size:1.4rem!important;min-width:44px}
+#mount-key{margin-top:0!important}
+#mountPanel{--accent:var(--strap)}
+#mountPanel .tools button{min-width:0}
+#mountPanel li+li{margin-top:12px}
+#mountPanel .mountStats strong{color:var(--accent)}
+@media(max-width:899px){
+  #mount-model{aspect-ratio:1.18}
+  #mountPanel .tools button{font-size:.9rem}
+  #mount-viewer .modelTools button{font-size:.82rem;padding-inline:5px}
+  #mountPanel #mount-intro{margin-top:0}
+}
+
+/* Desktop layout. Keep the observing chart in view while browsing the catalog. */
+@media(min-width:900px){
+  :root{font-size:16px;--accent:var(--main);--hover:var(--panel);--content:1140px;
+    --rail:clamp(204px,18vw,250px);--gutter:clamp(24px,4vw,70px);scroll-padding:22px 0 32px}
+  :root[data-theme=day]{--paper:#fafbfc;--main:#192e3e;--muted:#526878;--line:#cfdbe1;
+    --accent:#06687b;--hover:#edf5f7}
+  body{max-width:none;padding:0 0 60px var(--rail)}
+  main{width:min(calc(100% - 2*var(--gutter)),var(--content));margin:0 auto;padding-top:clamp(28px,4vw,54px)}
+  h1{font-size:2rem;font-weight:680;letter-spacing:-.9px;line-height:1.2;margin:0 0 26px}
+  h2,#gear h2{font-size:1.23rem;letter-spacing:-.25px;margin:0 0 16px}
+  .desktopOnly{display:inline}
+  h2.desktopOnly{display:block}
+  .mobileOnly{display:none}
+  .columns,#mountPanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,6vw,92px);align-items:start}
+  .columns>div,#mount-guide,#mount-config{min-width:0}
+  main :is(button,input,select){min-height:42px}
+  main :is(button,input,select,textarea){padding:9px 12px;border-radius:5px}
+  main button{font-weight:590;font-size:.95rem}
+  main .primary{font-size:1rem;min-height:44px}
+  main button:hover:not(:disabled){filter:brightness(.93)}
+  .note,small{line-height:1.5}
+  #site #position{font-size:1.15rem;line-height:1.4;margin:0 0 18px;font-weight:550}
+  #site #mapNotice{margin:10px 0 24px}
+  #site #siteTransfer{border-block-start:1px solid var(--line);margin-top:20px}
+  #site #siteActions button{min-height:44px}
+  #mapPanel{width:min(80vw,900px);padding:24px}
+  #landMap{height:min(55vh,520px)}
+  #sky .columns{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+  #sky .columns>div:first-child{position:sticky;top:24px}
+  #sky #chart{width:min(100%,54vh,536px);margin:16px auto}
+  #sky label[for=query]{font-size:1.25rem}
+  #sky #skyNote{text-align:center}
+  #sky #summary{margin-bottom:8px}
+  #plan .tools:first-child{margin-top:0}
+  #plan .send{margin-top:18px}
+  #lists h2,#gearTransfer h2{margin-top:0}
+  #lists #saveBox,#lists #newBox{margin-block:20px}
+  #gear{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:32px}
+  #gear>h1{margin:0;align-self:start;padding-top:4px}
+  #gearModes{justify-self:end;justify-content:end;gap:clamp(4px,1vw,16px);border:0}
+  #gearModes button{font-size:.96rem;padding:8px 10px;letter-spacing:0;min-height:42px;border-radius:5px}
+  #gearModes button:hover{background:var(--control-hover)}
+  #gear>:not(h1,#gearModes){grid-column:1/-1}
+  #gear::before{content:'';grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);margin:-1px 0 26px}
+  #gear #kitSummary{margin:0 0 22px}
+  #gearForm .formHeading{margin:0 0 12px;border:0!important;padding:0!important}
+  #gearForm .formHeading label{font-size:1.25rem}
+  #gearForm>p#power{margin-top:24px;font-size:1.05rem}
+  #gear #gearActions{position:static;width:min(100%,480px)}
+  #gear :is(#sendGear,#gearPlan,#setup>[data-go=lists]){max-width:480px}
+  #gear #setup>[data-go=lists]{display:block}
+  #syncPanel,#gear #advisor,#custom,#journal{max-width:740px;width:100%;margin-inline:auto}
+  #mount #mountPanel{grid-template-columns:minmax(0,40fr) minmax(0,60fr);align-items:start}
+  #mountPanel .tools{gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  #mountPanel .tools button{border:0;border-radius:0;min-height:44px;font-size:1rem}
+  #mountPanel .tools [aria-pressed=true]{background:var(--accent);color:var(--paper)}
+  #mountPanel #mount-intro{margin:18px 0 24px}
+  #mount-tubeBlock>label,#mount-printBlock h2{font-weight:650}
+  #mountPanel .mountStats{margin-top:20px;padding:18px 0}
+  #mountPanel .mountStats strong{font-size:1.8rem;font-weight:600}
+  #mountPanel .twocol{gap:16px}
+  #mountPanel .note,#mountPanel small{font-size:.91rem}
+  #mount-guide{margin:0}
+  #mount-viewer .modelTools{margin-bottom:6px}
+  #mount-viewer button{font-size:.95rem}
+  #mount-model{aspect-ratio:1.65}
+  #mount-instructions h2{margin-top:24px}
+  #mountPanel #mount-key{font-size:.95rem}
+
+  #mount-guide #mount-diagram{margin-top:18px}
+}
+.modelFooter .strapLabel,.modelFooter .patchLabel{margin:0 12px 0 0;display:inline-flex;align-items:center;gap:6px}
+.modelFooter :is(.strapLabel,.patchLabel):before{content:'';width:12px;height:12px;border-radius:2px;background:var(--strap)}
+.modelFooter .patchLabel:before{background:var(--band)}
+@media(max-width:520px){
+  .modelFooter{flex-wrap:wrap}
+  .modelFooter .strapLabel,.modelFooter .patchLabel{order:1;margin-bottom:8px}
+  .modelFooter .patchLabel{margin-right:15px}
+  .modelFooter span:first-child{width:calc(100% - 104px)}
+  #mount-viewer{order:0}
+  #mount-tubeBlock{order:1}
+  #mount-diagram{order:2}
+}
+@media(min-width:900px){
+  #mountPanel #mount-side{max-width:500px;margin:0 auto 20px}
+}
+#mount-parts{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+#mount-parts ul{padding-left:22px}
+#mount-viewer.trayOnly .strapLabel{display:none}
+#mountPanel #mount-parts h2{margin:0 0 12px}
+#mountPanel #mount-examples{margin:22px 0}
+#mountPanel #mount-diagram[open] #mount-side{margin-bottom:20px}
+@media(max-width:899px){
+  #mount-parts{order:2}
+  #mount-examples{order:3}
+  #mount-viewer .modelTools{gap:1px}
+  #mount-viewer .modelTools button{line-height:1.25}
+  #mount-viewer .modelTools button:last-child{padding-inline:3px}
+  #mount-parts li{font-size:.96rem}
+}
+#mount-inspect{margin-bottom:10px}
+#mountPanel .mountOutput{display:flex;align-items:center;gap:8px}
+#mountPanel .mountOutput button{flex:1;min-height:54px;font-size:.95rem;margin-bottom:8px}
+#mount-viewer{scroll-margin-block:100px}
+#mount-download{scroll-margin-bottom:120px}
+#mountPanel #mount-model{margin-bottom:0}
+#mount-diagram svg{margin:0 auto 12px}
+#mountPanel #mount-parts{border-top:1px solid var(--line);margin-top:16px}
+#mountPanel :is(#mount-parts,#mount-instructions){overflow-wrap:anywhere}
+@media(min-width:900px){
+  #mountPanel #mount-config{align-self:start}
+  #mountPanel #mount-guide{align-self:start}
+}
+
+:root{--control-accent:var(--main);--control-hover:var(--panel);--control-ring:var(--muted)}
+[data-theme=day]{--control-accent:#075773;--control-hover:#e3eff4;--control-ring:#18758b}
+#mountPanel .retainers{display:flex;border-block:1px solid var(--line);margin:10px 0 16px}
+#mountPanel .retainers label{display:flex;justify-content:center;align-items:center;text-align:center;flex:1;min-height:48px;cursor:pointer;margin:0;font-size:.96rem;position:relative}
+#mountPanel .retainers input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#mountPanel .retainers label:has(:checked){color:var(--accent);border-radius:4px;background:var(--control-hover);font-weight:650}
+#mountPanel .retainers label:focus-within{outline:2px solid var(--accent)}
+#mountPanel .mountOutput{flex-wrap:wrap}
+#mountPanel .mountOutput button{flex:1 1 98px}
+#mountPanel #mount-clearance{color:var(--main)}
+#mount-viewer.flexGrip{--band:#087bb4}
+#mount-motion{display:flex;align-items:center;gap:14px;background:var(--tube);padding:0 12px 4px}
+#mountPanel #mount-play{min-width:72px;color:var(--main);font-weight:650;text-align:left}
+#mount-progress{flex:1;min-width:20px;min-height:44px;padding:0;cursor:pointer;margin:0;background:transparent;border:0;accent-color:var(--accent)}
+#mount-step{min-width:6em;text-align:right;font-size:.88rem}
+#mountPanel #mount-access{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#mountPanel #mount-access h2{margin:0 0 8px}
+#mount-views{display:flex;gap:clamp(8px,2vw,24px)}
+#mount-views button{background:transparent;min-height:44px;border:0;border-radius:0;color:var(--accent);padding:4px;font-size:.95rem}
+#mount-views button[aria-pressed=true]{background:var(--control-hover);border-radius:5px}
+@media(max-width:899px){#mount-access{order:2}}
+[data-theme=night] #mount-viewer.flexGrip{--band:#cf4545}
+#mount-viewer.dotOnly .modelFooter :is(.strapLabel,.patchLabel){display:none}
+#mount-viewer.dotOnly .modelFooter #mount-out{margin-left:auto}
+@media(max-width:540px){
+  #mount-viewer .modelTools{flex-wrap:wrap;justify-content:space-between}
+  #mount-viewer #mount-reset{margin-left:0}
+}
+
+/* Live measurement drawings use the same material colours as the cradle. */
+#mountPanel .twocol[data-guide]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:8px 14px}
+#mountPanel .measure{grid-column:1/-1;width:100%;padding:0;background:transparent;border:0;cursor:zoom-in}
+#mountPanel .measure svg{display:block;width:100%;height:130px}
+#mountPanel .measure:hover{background:var(--tube)}
+#mountPanel [data-guide=tube] .measure svg{height:auto;max-height:160px}
+#mountPanel .secondary{opacity:.55}
+#mountPanel .dim0{color:var(--strap)}
+#mountPanel .dim1{color:var(--main)}
+#mountPanel svg text{stroke:none;font-variant-numeric:tabular-nums}
+#mount-detailImage svg{width:100%;max-height:40vh}
+#mount-detail dt{font-weight:650}
+#mount-detail dd{margin:4px 0 14px}
+#mountPanel .detailHeading h2{margin:0}
+#mount-access a{color:var(--accent)}
+#home,#homeDot,#installGuide{--action:var(--main);--scope-fill:var(--panel);--guide-line:var(--muted)}
+[data-theme=day] :is(#home,#homeDot,#installGuide){--action:#056981;--scope-fill:#cee4ee;--guide-line:#83aaba}
+.homeTop{display:flex;align-items:center;justify-content:space-between;gap:32px;max-width:1000px;margin:auto;padding-block:clamp(48px,17vh,200px)}
+.homeTop>div{min-width:0;max-width:480px}
+#homeTitle{margin:0 0 12px;font-size:clamp(2rem,4vw,3rem);letter-spacing:-.035em;text-wrap:balance}
+#homeHint{margin:0 0 24px;font-size:1.08rem;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.homeActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 24px}
+.homeActions .primary{order:-1;width:auto;padding-inline:20px;min-height:48px}
+.homeActions button:not(.primary){padding-inline:18px;color:var(--action);background:var(--panel);border:1px solid var(--line);min-height:48px;font-size:1rem}
+.homeActions button:not(.primary):hover{background:var(--control-hover)}
+#downloadDot,#openStore{display:block;text-align:center;padding:11px 6px;border-radius:6px;margin:12px 0 20px;text-decoration:none}
+#installGuide .note a{color:inherit;text-underline-offset:3px}
+#homeManual,#manualSite{margin-bottom:18px}
+#site{max-width:586px;margin-inline:auto}
+#site #position:empty,#gearStatus:empty,#siteReply:empty,#plan p:empty{display:none}
+#gearForm #scopeChoices,#gearForm #lensChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#planTransfer{scroll-margin-block:16px}
+#gearForm #power{border-top:1px solid var(--line);padding-top:18px;margin:18px 0 8px}
+#exampleKit{margin-top:12px}
+#gear #setup>[data-go=lists]{width:auto;padding-inline:18px}
+#homeConnect{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;font-size:1rem}
+#homeConnect svg{width:21px;height:21px}
+#homeMount{display:flex;flex-direction:column;align-items:center;gap:16px;flex-shrink:0;
+  width:40%;background:transparent;color:var(--action);padding:12px 0;border:0}
+#homeScope{width:100%;max-height:34svh}
+[data-theme=night] #homeScope{filter:url(#scopeRed)}
+#homeMountTitle{display:flex;align-items:center;justify-content:center;gap:9px;font-size:1.16rem}
+#homeMountTitle svg{width:1.1em;height:1.1em;stroke-width:2}
+#homeMountHint{display:block;color:var(--muted);font-size:.94rem;font-weight:400;margin-top:3px;text-wrap:balance}
+#homeMount:is(:hover,:focus-visible){background:var(--control-hover)}
+#installGuide{width:min(100%,620px);margin-inline:auto;line-height:1.55}
+#installGuide ol{display:grid;gap:12px;padding:12px 0 12px 24px}
+#installGuide li{padding-left:6px}
+#installGuide #installedDot{margin-top:16px}
+:is(#homeDot,#mount-detail,.taskDialog){margin:auto;max-height:90dvh;width:min(94vw,520px);max-width:94vw;background:var(--paper);color:var(--main);border:1px solid var(--line);border-radius:8px;padding:clamp(16px,4vw,28px)}
+dialog::backdrop{background:#020a11ad}
+.dotHeading,.detailHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+#dotTitle,.taskDialog h2{font-size:1.3rem;line-height:1.2;margin:0}
+:is(#homeDot,#installGuide) p{margin:0 0 12px}
+:is(#homeDot,#installGuide) ol{padding-left:22px;margin:0 0 14px;font-size:.94rem}
+:is(#homeDot,#installGuide) li+li{margin-top:7px}
+:is(#homeDot,#installGuide) li::marker{font-weight:650;color:var(--action)}
+.pairHelp{color:var(--control-accent);font-weight:630;min-height:44px;padding:10px 0}
+button.pairHelp{color:var(--control-accent);background:transparent;border:1px solid var(--line);padding:9px 14px;margin:6px 0}
+button.pairHelp:hover{background:var(--control-hover)}
+#homeTransferHint{line-height:1.4}
+#homeManual{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:.95rem;margin:0}
+#homeManual dt{color:var(--muted)}
+#homeManual dd{text-align:right;margin:0;font-variant-numeric:tabular-nums}
+#homeLast{border-block-start:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+#site .field button{flex:none;width:auto;min-height:50px;white-space:nowrap;font-size:1rem}
+#site .field input{flex:1}
+#siteActions .primary{min-height:48px}
+#activeSite{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}
+#activeSite>span{display:block;color:var(--muted);font-size:.9rem}
+#site #activeSite #position{margin:4px 0;font-weight:600}
+#site #siteIntent{margin-block:4px 14px}
+#siteIntent{margin-top:0}
+#firstHop{scroll-margin-block:16px}
+#firstHop p{margin-block:14px}
+#homeDot #homeManual,#manualDone{margin-bottom:16px}
+.skyResults{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#reviewPlan{background:none;color:var(--control-accent);padding-inline:0;border:0;white-space:nowrap}
+#homeDot .wide{margin-bottom:12px}
+
+#manualSetup{scroll-margin-bottom:82px;border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#manualSetup h2{margin:0 0 10px}
+#manualSetup p{margin:6px 0;font-variant-numeric:tabular-nums}
+#manualSetup button{margin-top:14px}
+#saveHours{flex:none;white-space:nowrap}
+@media(max-width:899px){
+  .homeTop{flex-direction:column;gap:clamp(20px,4svh,42px);padding-block:clamp(24px,6svh,72px) 0}
+  .homeTop>div{width:min(100%,390px)}
+  #homeMount{width:min(100%,390px);gap:10px}
+  #homeScope{max-height:23svh}
+  #homeHint{margin-bottom:20px}
+  .homeActions{column-gap:24px;justify-content:space-between}
+  .homeActions button,.homeActions .primary{width:100%}
+  #gearForm .columns>div+div{margin-top:14px}
+  nav button{min-width:0}
+}
+@media(max-width:369px){nav button{font-size:.8rem}}
+#homeDot #linkMessage:empty,#copyURLStatus:empty{display:none}
+#sessionLink button{width:100%;margin-bottom:10px}
+#sharePhone img{display:block;max-width:100%;height:auto;margin:8px auto 16px;image-rendering:pixelated}
+.companionAddress,#publicURL{display:block;overflow-wrap:anywhere;color:var(--action);font-size:.93rem;user-select:all;margin:8px 0 12px}
+#publicURL{text-decoration:none;text-align:center}
+#homeDot #homeTransfers button{min-height:44px}
+#toolsDialog{position:fixed;inset:0 auto 0 0;margin:0;height:100dvh;max-height:none;width:min(340px,91vw);
+  background:var(--paper);color:var(--main);padding:0 20px env(safe-area-inset-bottom);border:0;overscroll-behavior:contain}
+html:has(#toolsDialog[open]){overflow:hidden}
+#toolsDialog .dotHeading{position:sticky;top:0;background:var(--paper);padding:calc(8px + env(safe-area-inset-top)) 0 8px;margin:0;border-bottom:1px solid var(--line)}
+#toolsTitle{margin:0;font-size:1.2rem}
+#toolsClose{display:grid;place-items:center;min-height:44px;width:44px;padding:0;background:none;border:0}
+#toolsClose svg{width:21px;height:21px}
+#toolLinks>div{padding-block:16px 10px}
+#toolLinks>div+div{border-top:1px solid var(--line)}
+#toolLinks button svg{width:19px;height:19px;flex:none}
+#toolLinks h2{margin:0 0 6px 10px;letter-spacing:0;font-size:.88rem;color:var(--muted);font-weight:650}
+#toolLinks button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;padding:7px 10px;font-size:1rem;font-weight:500;min-height:46px;color:var(--main)}
+#toolLinks button:is(:hover,:focus-visible,[aria-current=page]){color:var(--control-accent);background:var(--control-hover)}
+#toolLinks button[aria-current=page]{font-weight:700}
+main h1[tabindex="-1"]:focus{outline:none}
+#toolsToggle{display:flex;align-items:center;gap:6px;min-height:44px;background:transparent;color:inherit;
+  font-size:15px;padding:4px 8px;border:0}
+#toolsToggle svg{width:20px;height:20px}
+#toolsToggle:hover{color:var(--active,var(--control-accent))}
+@media(max-width:899px){
+  header>img{display:none}
+  #toolsToggle{padding-inline:0;margin-right:4px}
+}
+@media(max-width:380px){
+  header{gap:6px}
+  #toolsToggle{font-size:13px;gap:3px;margin:0}
+  #theme{font-size:14px}
+  #clock{font-size:12px}
+  #brand{font-size:16px}
+  #brand #offline{font-size:11px}
+}
+/* Device access stays in the header throughout a session. */
+#linkStatus{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
+  padding:7px 12px;color:var(--paper);background:var(--main);border:1px solid var(--main);font-size:15px;white-space:nowrap}
+#linkStatus svg{width:19px;height:19px}
+#linkStatus.connected{color:var(--main);background:transparent}
+[data-theme=day] #linkStatus{background:#075773;border-color:#075773;color:#fff}
+[data-theme=day] #linkStatus.connected{background:transparent;color:#075773}
+@media(max-width:899px){
+  :root{scroll-padding-top:76px}
+  header{display:grid;grid-template-columns:auto 1fr auto auto;grid-template-rows:1fr 1fr;
+    column-gap:10px;row-gap:0;top:0;position:sticky;z-index:6;background:var(--paper)}
+  header #brand{grid-column:2;grid-row:1;align-self:end}
+  header #offline{display:none}
+  header #clock{grid-column:2;grid-row:2;align-self:start;margin:1px 0 0;color:var(--muted);font-size:12px}
+  #destinations{display:contents}
+  header>button{grid-row:1/3}
+  #theme{font-size:15px;min-height:44px;padding:5px 8px}
+  #linkStatus{padding-inline:10px}
+}
+@media(max-width:899px) and (max-height:720px){
+  .homeTop{gap:20px;padding-top:24px}
+  #homeMount{flex-direction:row;text-align:left;gap:14px;padding-top:20px;border-top:1px solid var(--line);border-radius:0}
+  #homeScope{width:33%;flex-shrink:0}
+  #homeMountTitle{font-size:1.04rem;justify-content:flex-start;gap:5px}
+  #homeMountHint{font-size:.9rem}
+}
+@media(max-width:380px){
+  header{column-gap:6px}
+  #linkStatus,#theme{font-size:14px;padding-inline:7px}
+  #linkStatus svg{display:none}
+}
+@media(min-width:900px){
+  header{position:fixed;inset:0 auto 0 0;width:var(--rail);background:var(--paper);border:0;border-right:1px solid var(--line);
+    display:grid;grid-template-columns:40px 1fr auto;grid-template-rows:auto auto 1fr auto;
+    padding:18px 14px 12px;gap:12px 6px;z-index:6}
+  [data-theme=day] header{background:#f0f4f6}
+  #toolsToggle{display:none}
+  header>img{justify-self:end}
+  header #brand{grid-column:2/4;font-size:19px;letter-spacing:-.4px;padding-left:4px}
+  header #offline{font-size:12px;font-weight:450;color:var(--muted);letter-spacing:0}
+  header #linkStatus{grid-area:2/1/3/4}
+  #destinations{grid-area:3/1/4/4;align-self:stretch;min-height:0;overflow-y:auto;scrollbar-width:thin;
+    margin-inline:-10px;padding-inline:10px;overscroll-behavior:contain}
+  header nav{position:static;transform:none;width:auto;display:block;background:transparent!important;
+    padding:0 0 6px;border:0;border-bottom:1px solid var(--line)}
+  header nav button{width:100%;display:flex;gap:12px;min-height:clamp(36px,4.7vh,46px);
+    padding:6px 10px;font-size:16px;color:var(--main);border-radius:5px;text-align:left;background:transparent}
+  header nav svg{width:19px;height:19px}
+  [data-theme=day] header nav button:not([aria-current=page]){color:var(--main)}
+  header nav button:hover{background:var(--control-hover)}
+  header nav button[aria-current=page]{font-weight:680}
+  header #toolLinks>div{padding-block:8px}
+  header #toolLinks h2{margin-bottom:4px;font-size:13px}
+  header #toolLinks button{min-height:clamp(30px,calc(7vh - 31px),40px);padding-block:4px;font-size:15px}
+  header #clock{grid-column:1/3;margin:0 0 0 9px;font-size:14px;color:var(--muted)}
+  header #theme{font-size:14px;min-height:36px;padding:5px 12px;background:none}
+  #gear>h1{padding-bottom:18px}
+  #gearModes{align-self:start}
+  .homeActions{column-gap:12px}
+  .homeTop{padding-block:clamp(48px,17vh,220px)}
+}
+@media(min-width:900px) and (max-height:820px){
+  header{padding-block:12px 9px;row-gap:8px}
+  header #toolLinks>div{padding-block:12px}
+  header #toolLinks button{min-height:38px;font-size:15px;padding-block:6px}
+  header nav button{min-height:41px;padding-block:6px}
+}
+@media(min-width:900px) and (max-width:1120px){
+  :root{--gutter:24px}
+  .columns,#mountPanel{gap:26px}
+  #mount #mountPanel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .homeTop{gap:18px}
+}
+
+/* Short tasks, with all choices visible at the point of use. */
+.choices,#previewControls,#mount-stages,.guideLinks{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.choices button,#previewControls button,#mount-stages button{flex:1;min-width:0;min-height:44px;
+  padding:7px 6px;font-size:.94rem;line-height:1.26;overflow-wrap:anywhere}
+.choices button[aria-pressed=true],#mount-stages button[aria-current=step],#previewControls button[aria-pressed=true]{
+  color:var(--control-accent);background:var(--control-hover);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+#interestChoices{display:grid}
+#interestChoices button{text-align:left;padding-inline:12px}
+#sessionHoursChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+#sessionForm{margin:8px 0 0}
+#sessionForm :is(label,.scheduleChoices){margin-top:12px}
+#previewControls{grid-column:1/-1;align-items:center}
+#previewControls #scheduled{flex-basis:100%}
+#hourLabel{width:5em;text-align:center;font-variant-numeric:tabular-nums}
+#earlier,#later{font-size:1.25rem}
+#sky #when{margin:0 0 8px}
+#gearForm.editing .columns{display:block}
+#gearForm.editing :is(.editEquipment,.formHeading,#scopeChoices,#lensChoices),#gear #setup #gearForm.editing~button{display:none}
+#gearStart{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0 18px}
+#gearStart button,#gearRemoval>button,#gearForm .formHeading button{font-size:.92rem;padding:8px 12px;min-height:44px}
+#gearRemoval{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+#gearRemoval>button{color:var(--main);background:transparent}
+[data-theme=day] #gearRemoval>button{color:#982f2f}
+#gearForm .formHeading button{color:var(--action,var(--control-accent))}
+#gearForm.editing{margin-inline:auto}
+#gearForm.editing #power:empty,#gearStatus:empty,#gearCopyStatus:empty{display:none}
+#gearAI textarea{margin:6px 0}
+#gearContext{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.92rem}
+#gearContext input{flex-shrink:0}
+#gearAI #reviewGear{margin-top:8px}
+#gearAI #gearPaste{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#gearAI #gearChanges{overflow-wrap:anywhere}
+#gearForm :is(#scopeChoices,#lensChoices) button{white-space:pre-line;text-align:left;padding:9px 12px;font-weight:450}
+#gearForm :is(#scopeChoices,#lensChoices) button::first-line{font-weight:680}
+#gearForm :is(#scopeChoices,#lensChoices):not(:has(button:not([hidden]))){display:none}
+#gearForm.editing,#gearForm.editing~button{max-width:620px}
+#gearForm :is(#scopeStep,#lensStep):focus,#gearForm:focus,#planTransfer:focus{outline:none}
+#planTransfer{margin-top:16px}
+#planTransfer>h2{font-size:1.22rem}
+#planTransfer #activeTarget{font-weight:620}
+#plan #jumpSend,#plan #sessionLabel{margin:4px 0 10px}
+#planCode{display:block;max-width:100%;width:min(310px,46vh);height:auto;margin:12px auto;image-rendering:pixelated}
+.guideLinks{justify-content:space-between;margin:0}
+.taskDialog .dotHeading,#homeDot .dotHeading,.detailHeading{position:sticky;top:calc(-1 * clamp(16px,4vw,28px));background:var(--paper);z-index:1;padding-block:10px}
+#mountPanel #mount-stages{gap:0;flex-wrap:nowrap;border-bottom:1px solid var(--line);margin:12px 0}
+#mountPanel #mount-stages button{padding-inline:1px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;
+  font-size:.9rem;box-shadow:none}
+#mountPanel #mount-stages button[aria-current=step]{background:var(--control-hover);border-radius:5px;color:var(--control-accent);font-weight:700}
+#mountPanel #mount-modeChoices{grid-column:1/-1;margin:0}
+#mountPanel #mount-tube{grid-column:1/-1}
+#mountPanel #mount-stepActions{margin:15px 0 20px}
+#mountPanel #mount-summary{display:grid;grid-template-columns:auto 1fr;gap:8px}
+#mount-summary dd{margin:0;text-align:right}
+#mountPanel .taskDialog{margin:auto;padding:16px}
+#mountPanel #mount-diagram[open]:not(:modal){display:block;position:static;width:100%;max-height:none;padding:0;border:0;background:none}
+#mountPanel #mount-diagram svg{max-width:100%}
+@media(min-width:900px){
+  header nav button:not([aria-current=page]){background:none}
+  #planTransfer{margin-top:0}
+}
+@media(max-width:899px){
+  #mountPanel #mount-model{aspect-ratio:1.5}
+  #mountPanel #mount-stages button{font-size:.84rem}
+}
+
+/* The plan is an observing list. Review device changes in a separate dialog. */
+#plan{max-width:740px;margin-inline:auto}
+#planSite{overflow-wrap:anywhere}
+#emptyPlan{margin:0 0 20px;color:var(--muted)}
+.planHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.planHeading h1{margin-bottom:0}
+#planActions{display:flex;gap:10px;flex-wrap:wrap}
+#plan #planActions button{min-height:44px;width:auto;margin:0;font-size:.95rem}
+@media(max-width:899px){
+  #planActions{width:100%}
+  #planActions button{flex:1 1 auto;padding-inline:8px}
+}
+#planTransfer #transferObjects{max-height:7em;overflow:auto;font-weight:640;overflow-wrap:anywhere}
+#planTransfer .pairHelp{width:100%}
+#planTransfer label{gap:10px}
+#planTransfer #instructions{margin-bottom:6px}
+#sessionForm input{margin:6px 0 8px;max-width:100%;min-width:0}
+#toolsDialog #offline{margin:8px 10px 24px;color:var(--muted)}
+#mountPanel .tools{margin-top:0}
+#mountPanel #mount-stages{border:none;gap:4px;margin:12px 0}
+#mountPanel #mount-stages button{border:1px solid var(--line);border-radius:5px;min-height:44px}
+#mountPanel #mount-stages button[aria-current=step]{background:var(--control-accent);color:var(--paper);border-color:var(--control-accent)}
+#mountPanel .stageHeading{display:flex;align-items:baseline;gap:12px;margin:12px 0 8px;flex-wrap:wrap}
+#mountPanel #mount-count{font-size:.9rem;color:var(--muted);white-space:nowrap}
+#mountPanel #mount-stageTitle{font-size:1.13rem;margin:0}
+#mountPanel #mount-tubeBlock .measure svg{max-height:120px}
+#mountPanel #mount-printBlock .twocol[data-guide]{grid-template-columns:26% minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:12px}
+#mountPanel #mount-printBlock .measure{grid-column:1}
+#mountPanel #mount-printBlock .measure svg{height:auto;max-height:100px}
+#mountPanel #mount-printBlock .twocol label{align-self:stretch}
+#mountPanel #mount-printBlock input{min-width:0}
+#mountPanel #mount-example{margin:0 0 14px}
+#mountPanel #mount-allowance{margin:8px 0 0}
+#mountPanel .mountStats{margin:10px 0 0;padding:10px 0}
+#mountPanel .mountStats strong{font-size:1.35rem}
+#mountPanel #mount-access{padding:0;margin:6px 0;border:none}
+#mountPanel #mount-edge:empty,#mount-status:empty,#mount-clearance:empty{display:none}
+#mountPanel #mount-views{gap:4px;justify-content:space-between}
+#mountPanel #mount-views button{flex:1;padding-inline:0;border-radius:4px}
+#mountPanel .mountHelp{display:flex;flex-wrap:wrap;gap:6px;padding-block:10px}
+#mountPanel .mountHelp button{flex:1 1 92px;font-size:.92rem;padding:6px 3px;min-height:44px}
+#mountPanel .taskDialog .dotHeading h2{margin:0}
+#mountPanel .taskDialog .dotHeading{top:-16px}
+#mountPanel #mount-parts{border:0;margin:0;padding:0}
+#mountPanel #mount-parts h2{display:none}
+#mount>h1{margin-bottom:16px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+#gearModes button{flex:1;white-space:nowrap}
+@media(min-width:900px){#gearModes button{flex:auto}}
+@media(min-width:900px){
+  #mountPanel #mount-model{max-height:39vh}
+  #mount #mountPanel{gap:clamp(24px,3vw,54px);grid-template-columns:minmax(320px,44fr) minmax(0,56fr)}
+  #mount{margin-top:-10px}
+}
+@media(max-width:899px){
+  #mount-config{margin-top:14px}
+  #mountPanel #mount-stages{scroll-margin-block-start:4px}
+  #mountPanel #mount-guide{margin-top:18px}
+  #mountPanel #mount-model{aspect-ratio:1.55}
+}
+#mount-noParts:has(+#mount-parts:not([hidden])){display:none}
+#mountPanel .modelTools,#mountPanel .modelFooter{flex-wrap:wrap}
+#mountPanel .modelTools button{padding-inline:6px;min-height:44px}
+#mountPanel #mount-stepActions{margin:12px 0}
+#mountPanel #mount-views button{min-width:0;font-size:.88rem}
+#mountPanel #mount-example{font-size:.9rem}
+#mountPanel #mount-gripStep .note{margin-block:8px}
+#mountPanel #mount-stages button:focus-visible{outline-offset:1px}
+@media(min-width:900px){
+  body:has(#mount:not([hidden])){padding-bottom:18px}
+  body:has(#mount:not([hidden])) main{padding-top:32px}
+  #mountPanel .mountHelp{padding-block:6px}
+  #mountPanel #mount-key{margin-bottom:6px}
+  #mountPanel .retainers{margin:6px 0 10px}
+  #mountPanel #mount-printBlock .measure svg{max-height:84px}
+}
+@media(max-width:899px){
+  #mount-swap{float:right;min-height:44px;font-size:.92rem;padding:6px 10px}
+  #mount>h1{font-size:1.55rem;line-height:44px;margin-block:16px 0;padding:0}
+  #mountPanel:not(.previewing) #mount-guide>:is(#mount-viewer,#mount-access,#mount-diagram:not(:modal)),
+  #mountPanel.previewing #mount-config{display:none}
+  #mountPanel .mountHelp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mountPanel #mount-guide{margin-top:8px}
+  #mountPanel #mount-stages{gap:3px}
+  #mountPanel #mount-printBlock .twocol[data-guide]{grid-template-columns:23% minmax(0,1fr) minmax(0,1fr);gap:7px}
+  #mountPanel #mount-printBlock .twocol label{font-size:.86rem}
+  #mountPanel .stageHeading{gap:8px}
+  #mountPanel #mount-stageTitle{font-size:1.04rem}
+  #mountPanel #mount-tubeBlock .measure svg{max-height:96px}
+  #mountPanel #mount-gripStep .note{font-size:.85rem}
+}
+#mount-dock #dockSection{display:block;width:min(100%,390px);margin:14px auto}
+#mount-dock #dockSheet{display:block;padding:11px 8px;text-align:center;color:var(--control-accent);border:1px solid var(--line);border-radius:5px;text-decoration:none}
+#mount-dock .choices{display:grid;grid-template-columns:1fr 1fr}
+#mount-dock .choices button{padding-inline:4px}
+#mount-power svg{display:block;width:min(100%,360px);margin:14px auto}
+#mount-power .powerRoutes{display:flex;flex-wrap:wrap;gap:12px}
+#mount-power .powerRoutes label{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:600}
+#mount-power input[type=radio]{width:20px;min-height:20px;margin:0}
+#mount-power .twocol label{display:grid;align-content:end;grid-template-rows:1fr auto;min-width:0;padding:0;border:0}
+#mount-power p{margin:12px 0}
+#mount-power a{color:inherit}
+#mount-backOptions h3{margin:16px 0 8px;font-size:1rem}
+#mount-backs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#mount-backs button{font-size:.92rem;padding:8px 1px}
+#mount-backs svg{width:76px;margin:auto;stroke:currentColor;fill:none;stroke-width:1.6}
+#mount-backs :is(path,circle){fill:var(--tray)}
+#mount-backs [aria-pressed=true]{border-color:currentColor;font-weight:650}
+.backHeading{display:flex;align-items:center;justify-content:space-between;margin:10px 0 8px;min-height:44px}
+#mount-backOptions .backHeading h3{margin:0}
+#mount-backEdit{font-size:.92rem;padding:6px 12px;min-height:44px}
+#mount-reset{display:grid;place-items:center;min-width:42px}
+#mountPanel #mount-reset svg{width:20px;stroke:currentColor}
+#mount-power .powerRoutes{align-items:center;justify-content:space-between;gap:4px 10px}
+#mount-power label{font-size:.95rem;min-height:42px}
+#mount-power #mount-discs>label{display:block;border:0}
+#mount-cableExit h3{margin:16px 0 6px;font-size:1rem}
+#mount-cableExit .cableMap{display:grid;grid-template-columns:1fr minmax(84px,112px) 1fr;
+  max-width:342px;margin:auto;align-items:center;gap:4px}
+#mount-cableExit .cableMap label{display:flex;position:relative;cursor:pointer;align-items:center;justify-content:center;
+  padding:6px;min-height:44px;margin:0;font-size:.94rem;font-weight:580;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#mount-cableExit label:is(:first-child,:last-child){grid-column:1/-1;justify-self:center;min-width:166px}
+#mount-cableExit label:has(:checked){color:var(--control-accent);background:var(--control-hover);border-color:currentColor;box-shadow:inset 0 0 0 1px}
+#mount-cableExit label:focus-within{outline:2px solid currentColor;outline-offset:2px}
+#mount-cableExit input{position:absolute;inset:0;cursor:pointer;width:100%;height:100%;min-height:0;margin:0;opacity:0}
+#mount-cableExit .cableMap svg{width:100%;margin:0}
+#mount-cableExit #mount-orientation{margin:8px 0;text-align:center}
+#mount-power legend{margin:12px 0 4px}
+#mount-power .note{font-size:.9rem}
+#mount-powerStatus:empty{display:none}
+#mountPanel .mountHelp #mount-powerButton{flex-basis:144px}
+@media(max-width:420px){
+  #mount-backs button{font-size:.84rem}
+  #mount-power .powerRoutes:first-of-type{display:grid;grid-template-columns:repeat(3,1fr);align-items:stretch}
+  #mount-power .powerRoutes:first-of-type label{font-size:.87rem;line-height:1.18;gap:4px}
+}
+
+/* Without a site the catalog is useful immediately. The sky chart needs a location. */
+#sky.catalogOnly .columns{max-width:740px;margin-inline:auto;display:block}
+#sky.catalogOnly .columns>div:first-child{position:static;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+#sky.catalogOnly h1{margin-bottom:0}
+#sky.catalogOnly #skySite{width:auto;margin:0;min-height:44px}
+#syncFallback{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+#syncFallback button{width:auto;margin:0}
+#mount-power>.powerRoutes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+#mount-power>.powerRoutes label{display:grid;grid-template-rows:20px auto;justify-items:center;text-align:center;gap:6px;font-size:.92rem}
+#mount-power input[type=radio]{padding:0}
+#mount-power.editingPocket>.powerRoutes{display:none}
+#mount-power .centerGuide{display:flex;gap:12px;align-items:center;font-size:.9rem;color:var(--muted)}
+#mount-power .centerGuide svg{flex:0 0 78px;width:78px;margin:4px 0}
+#mount-power .centerGuide p{margin:0}
+@media(max-width:899px){
+  #mountPanel #mount-backOptions .backHeading{margin-top:6px}
+  #mountPanel #mount-cutNotice{margin:6px 0}
+  #mountPanel #mount-backs button{padding-block:5px}
+}
+
+#gearForm .diameter + .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#gearForm .diameter + .choices button{padding-inline:1px;font-size:.91rem;min-height:44px}
+#gearForm #barlowStep h2{margin-top:0;overflow-wrap:anywhere}
+#gearForm #fitNote{margin-top:-6px}
+#gearForm .editEquipment button{padding-inline:4px}
+@media(max-width:420px){
+  #gearForm .diameter + .choices{grid-template-columns:1.45fr 1fr 1fr .8fr}
+  #gearForm .diameter + .choices button{font-size:.84rem}
+}
+#pairingFilter{display:grid;grid-template-columns:.6fr 1fr 1.4fr}
+#pairingFilter button{padding-inline:3px}
+#barlowTitle,#adviceResult strong,#otherLenses strong{overflow-wrap:anywhere}
+
+#astroCredit{margin:clamp(16px,5vh,60px) auto 0;text-align:center;color:var(--muted);font-size:.875rem;line-height:1.75}
+#astroCredit a{color:var(--action);text-underline-offset:3px}
+#continuePlan{margin-top:12px}
+
+.skyTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+#sky .skyTitle h1{margin:0}
+#skyHours{min-height:44px;font-size:.95rem;padding:8px 14px}
+#when{font-variant-numeric:tabular-nums}
+
+#gearForm #accessoryStep{grid-column:1/-1}
+#gearForm #accessoryStep h2{margin:0;font-size:1.16rem}
+#gearForm #barlowChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+#gearForm #barlowChoices:empty{display:none}
+#gearForm .editEquipment .pair,#gearForm .pair.editEquipment{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-width:480px}
+#gearForm .editEquipment :is(#removeScope,#removeLens,#removeBarlow),#gearForm #addBarlow{min-height:44px;background:transparent}
+#gearForm #addBarlow{font-size:.92rem;padding:8px 12px}
+#gearForm .pair.editEquipment button,#barlowTools button{height:100%;font-size:.93rem;min-height:44px;padding:8px 4px}
+#gearForm .editEquipment button[id^=remove]:hover{border-color:currentColor}
+#gearForm .confirm{grid-column:1/-1;overflow-wrap:anywhere}
+#gearStart{justify-content:flex-start;gap:6px 12px}
+#gearStart #exampleKit{margin:0}
+#barlowChoices button{white-space:pre-line}
+#gearForm #fitBarlow{margin-top:12px}
+@media(min-width:900px){
+  #gearForm #accessoryStep{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+  #gearForm #barlowChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* The chart time stays in one row, even on a narrow phone. */
+#previewControls{display:grid;grid-template-columns:1fr 1fr minmax(76px,1.3fr) 1fr;gap:6px;margin:10px 0 6px}
+#previewControls button{white-space:nowrap;overflow-wrap:normal;padding:6px 2px}
+#previewControls #scheduled{grid-column:1/-1}
+#hourLabel{width:auto;font-size:1.28rem;font-weight:650}
+#sky #when,#lists #when{font-size:.84rem;margin:6px 0 12px;color:var(--muted)}
+.lightLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#skyPlace{color:var(--muted);overflow-wrap:anywhere}
+#skyPlace:empty{display:none}
+#skyHours{white-space:nowrap}
+#planTiming{display:flex;align-items:center;justify-content:space-between;gap:10px;border-block:1px solid var(--line);padding:14px 0;margin:0 0 14px}
+#planTiming>div{min-width:0}
+#planTiming p,#plan #sessionLabel{margin:0}
+#planTiming #planSite{font-weight:620;font-variant-numeric:tabular-nums}
+#planTiming #planLight{margin-top:4px}
+#plan #sessionLabel{flex:none;padding-inline:12px;min-height:44px}
+#plan .planHeading{margin-bottom:14px}
+#plan #planActions{margin:18px 0}
+#plan #planActions button{flex:none}
+#plan #listState:empty{display:none}
+#planTools button{min-width:0}
+#gearForm .columns{row-gap:14px}
+#gearForm #accessoryStep{margin-top:0}
+#hoursHint{margin-bottom:8px}
+#zoneNote{font-size:.88rem}
+@media(max-width:600px){
+  #astroCredit{margin-top:10px}
+  #sky .skyTitle{margin-top:0}
+  #sky .skyTitle h1{font-size:1.55rem}
+  #planTools button{font-size:.93rem;padding-inline:5px}
+}
+#planPlace{overflow-wrap:anywhere}
+#plan #jumpSend{width:auto;min-height:44px;font-size:.95rem;margin:0}
+#plan #sessionSummary{margin:16px 0 0}
+#plan .window{font-size:.87rem}
+#plan .timeBar{display:block;position:relative;height:6px;border-radius:4px;background:var(--line);margin:7px 5px 10px}
+.timeBar span,.timeBar i{position:absolute;background:var(--control-accent)}
+.timeBar span{inset-block:0;min-width:2px;border-radius:4px}
+.timeBar i{height:13px;width:13px;top:50%;border:2px solid var(--paper);border-radius:50%;transform:translate(-50%,-50%)}
+#sky .skyTitle{padding-top:8px}
+@media(max-width:480px){
+  #plan .planHeading h1,#sky .skyTitle h1{font-size:clamp(1.3rem,6.1vw,1.56rem)}
+  #planTiming{flex-wrap:wrap}
+  #planTiming #planSite{font-size:.96rem}
+  #plan #sessionLabel{font-size:.91rem;padding-inline:8px}
+  #plan .planHeading{gap:6px}
+}
+@media(max-width:640px){
+  #plan #planActions{display:none}
+}
+
+.skySearch{display:flex;align-items:center;gap:6px;margin-top:12px}
+#sky .skySearch #query{margin-top:0}
+#clearQuery{min-width:44px;font-size:1.3rem;line-height:1}
+#sky #reviewPlan{border:1px solid var(--control-accent);padding:6px 12px;min-height:44px}
+@media(max-width:899px){
+  #sky .columns{display:flex;flex-direction:column;gap:0}
+  #sky .columns>div{display:contents}
+  #sky .skyTitle{order:-4}
+  #sky #preview,#sky #skySite{order:-3}
+  #sky .skySearch{order:-2;margin:0 0 12px}
+  #sky .skySearch input{min-height:44px}
+  #sky .searchHeading{order:2;margin-top:14px}
+  #sky label[for=query]{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #sky:is(.searching,.listFirst) :is(#chart,#chartChoice,#skyNote){display:none}
+  #sky #chart{align-self:center;width:min(100%,50vh,420px)}
+  #sky #skyNote{margin:0 0 12px}
+  #sky .skyResults{margin-block:8px;min-height:44px}
+  #sky .skyResults #summary{margin:0}
+  #sky.catalogOnly .columns{display:flex}
+}
+
+/* Search and filters share a row so both stay within reach above the chart. */
+.searchBox{flex:1;min-width:0;position:relative}
+.searchBox:has(#clearQuery:not([hidden])) #query{padding-right:44px}
+#clearQuery{position:absolute;inset:0 0 0 auto;min-height:44px;border:0;background:transparent;padding:0}
+#openFilters{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:.95rem}
+#sky #activeFilters{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:.9rem;margin:6px 0}
+#sky #activeFilters button,#sky #toggleChart{min-height:44px;padding:6px 10px}
+#toggleChart{display:none}
+#sky #summary{flex:1}
+#sky #results .angle{white-space:nowrap;font-size:.9rem}
+#skyFilters{padding:0;max-height:92dvh;width:min(94vw,480px)}
+#skyFilters .dotHeading,#filterActions{position:sticky;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;gap:12px;background:var(--paper)}
+#skyFilters .dotHeading{top:0;border-bottom:1px solid var(--line)}
+#skyFilters button{font-size:.92rem;min-height:44px;padding:6px 8px}
+#skyFilters fieldset{margin:14px 18px 0}
+#skyFilters legend{padding:0;font-size:.96rem;font-weight:650;margin-bottom:7px}
+#skyFilters .filterGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#skyFilters #direction{grid-template-columns:repeat(5,minmax(0,1fr))}
+#skyFilters #brightness{grid-template-columns:repeat(4,minmax(0,1fr))}
+#skyFilters #altitude{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}
+#skyFilters #altitude:has(button:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}
+#activeFilters span{flex:1}
+#sky #results small{line-height:1.35}
+#skyFilters .filterGrid button{padding-inline:3px;line-height:1.16;font-size:.9rem}
+#skyFilters .filterGrid button[aria-pressed=true]{color:var(--control-accent);background:var(--control-hover);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+#skyFilters .note{font-size:.86rem;margin:6px 0}
+#skyFilters #filterHint{margin:12px 18px}
+#filterHint:empty{display:none}
+#filterActions{bottom:0;border-top:1px solid var(--line);margin-top:14px}
+#filterActions #applyFilters{width:auto;flex:1;font-size:1rem}
+@media(max-width:899px){
+  #toggleChart{display:block}
+  #sky #activeFilters{order:-1;margin-top:-5px}
+  #openFilters{padding:6px 9px}
+}
+@media(max-width:390px){
+  #skyFilters fieldset{margin:10px 12px 0}
+  #skyFilters .dotHeading,#filterActions{padding:9px 12px}
+  #skyFilters #direction button,#skyFilters #brightness button{font-size:.82rem;padding-inline:1px}
+  #skyFilters #filterHint{margin:9px 12px}
+  #skyFilters legend{margin-bottom:5px}
+}
+
+@media(max-height:680px) and (max-width:480px){
+  #skyFilters{max-height:97dvh}
+  #skyFilters .dotHeading,#filterActions{padding:6px 12px}
+  #skyFilters #filterHint{font-size:.82rem;margin-block:5px}
+  #skyFilters fieldset{margin-top:7px}
+}
+#journal .planHeading{gap:8px;margin-bottom:8px}
+#journal .planHeading button{font-size:.92rem;min-height:44px}
+#journal #observedList label{display:flex;align-items:center;gap:14px;min-height:58px;margin:0;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+#observedList small{display:block}
+#observedList input{flex:none}
+#saveObserved{position:sticky;bottom:0}
+#observedStatus:empty{display:none}
+.wifiEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+#homeDot .wifiEntry,#wifiPanel{border-top:1px solid var(--line);margin:14px 0;padding-top:14px}
+#homeWifi{font-size:.9rem}
+#wifiPanel h3{margin:0}
+#wifiPanel input{min-width:0;margin:0}
+#backupDialog .backupChoice{display:flex;align-items:center;gap:10px;cursor:pointer;margin:12px 0}
+#backupDialog h3{margin:18px 0 6px;padding-top:16px;border-top:1px solid var(--line)}
+#backupDialog p{margin:6px 0 14px;overflow-wrap:anywhere}
+#backupDialog p:empty{display:none}
+#backupDialog .pair,#journal>.pair{flex-wrap:wrap}
+
+/* Keep the transfer choices in the same order on desktop and handhelds. */
+#homeDot #homeTransfers{display:grid;grid-template-columns:1fr;gap:0;margin:6px 0 16px}
+#homeDot #homeTransfers button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:transparent;color:var(--main);padding:11px 6px;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:1rem}
+#homeDot #homeTransfers button:hover,#homeDot #homeTransfers button:focus-visible{background:var(--control-hover)}
+#homeTransfers button::after{content:"";grid-area:1/2/3/3;width:9px;height:9px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);margin-right:7px;color:var(--action)}
+#homeTransfers small{grid-column:1;font-weight:400;font-size:.88rem}
+#homeDot p:empty,#wifiOutcome:empty{display:none}
+#homeDot .syncIntro{margin-bottom:4px;color:var(--muted)}
+#syncTransport{margin-bottom:16px}
+#syncTransport button{flex:1}
+#gearRoute{font-size:inherit;margin:0}
+#sendPlanWifi{margin-top:8px}
+#wifiSlot #wifiPanel{padding:0;border:none}
+#wifiPanel .wifiEntry{grid-template-columns:minmax(0,1fr) auto}
+#wifiPanel .wifiEntry button{width:auto;font-size:.95rem;min-height:48px}
+#wifiOutcome{font-weight:600}
+@media(max-width:390px){#wifiPanel .wifiEntry{grid-template-columns:1fr}}
+
+
+/* Keep the save controls stationary as the optical preview changes. */
+#gearForm.editing{display:flex;flex-direction:column}
+#gearForm.editing #power{order:1}
+#setupTransfer{display:flex;flex-wrap:wrap;gap:8px;max-width:480px}
+#setupTransfer button{flex:1 1 190px}
+#findTargets{max-width:480px;margin-top:8px}
+
+#clockCheck{border-block:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
+#clockCheck p{margin:5px 0 0;font-variant-numeric:tabular-nums}
+#planScope{margin:0 0 16px}
+#cityChoices{display:grid;gap:6px}
+#cityChoices button{text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:9px 12px}
+#cityChoices small{display:block;color:var(--muted);font-size:.86rem}
+#cityResults{margin-bottom:16px}
+#lists.naming{max-width:560px;margin-inline:auto}
+#lists.naming .columns{display:block}
+#lists.naming #saveBox h2{display:none}
+#lists.naming #listTargets{font-size:1.2rem;overflow-wrap:anywhere}
+#lists.naming #saveBox{margin-block:20px}
+
+#planTitle{overflow-wrap:anywhere;min-width:0}
+#lists #browseLists{margin-top:10px}

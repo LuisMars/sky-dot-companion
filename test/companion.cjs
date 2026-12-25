@@ -12,7 +12,7 @@ const fs=require('node:fs');
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             await page.addInitScript(()=>{
-                const now=Date.parse('2026-12-23T23:00:00Z');
+                let now=Date.parse('2026-12-23T23:00:00Z')-90000;
                 Date.now=()=>now;
                 const service={
                     async getCharacteristic(uuid) {
@@ -26,6 +26,7 @@ const fs=require('node:fs');
                 };
                 Object.defineProperty(navigator,'bluetooth',{value:{
                     async requestDevice({filters}) {
+                        now+=90000;
                         if (!filters[0].services[0].startsWith('814d2290')) throw Error('Wrong service');
                         return {gatt:{async connect(){return {async getPrimaryService(){return service;}};}}};
                     }
@@ -41,6 +42,8 @@ const fs=require('node:fs');
                 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name);
                 await page.screenshot({path:'build-sim/'+name+'-'+width+'.png'});
             }
+            await capture('web-home');
+            await click('#homeNext');
             await capture('web-site');
             await page.fill('#pair','91, -3.70');await click('#set');
             assert.match(await page.textContent('#siteError'),/latitude/);
@@ -55,25 +58,49 @@ const fs=require('node:fs');
                 await first.locator('button').click();
             }
             await click('nav [data-go=plan]');
-            assert.equal(await page.textContent('#send'),'Send to Kode Dot');
-            assert.match(await page.textContent('label:has(#useList)'),/Save on Kode Dot/);
+            assert.equal(await page.textContent('#send'),'Send over Bluetooth');
+            assert(await page.isHidden('#planTransfer'));
             await page.locator('#saved .object').first().locator('button').first().click();
             await capture('web-plan');
+            await click('#jumpSend');
+            assert.equal(await page.textContent('#transferObjects'),'M41, M42, Sirius');
+            assert.match(await page.textContent('#activeTarget'),/M41/);
             await click('#send');
             await page.waitForFunction(()=>document.querySelector('#feedback').textContent.startsWith('Applied'));
             assert.equal(await page.textContent('#feedback'),'Applied on the Kode Dot.');
+            await click('#closeTransfer');
+            await click('nav [data-go=home]');
+            await click('#linkStatus');
+            assert.match(await page.textContent('#homeLast'),/Applied on the Kode Dot/);
             const bytes=await page.evaluate(()=>window.bytes);
             assert.equal(bytes.length,22);
-            fs.writeFileSync('build-sim/from-web.bin',Buffer.from(bytes));
+            assert.equal(bytes[1],0);
+            assert(bytes.slice(6,14).every(v=>v===0));
+            fs.writeFileSync('build-sim/from-plan.bin',Buffer.from(bytes));
+            // The firmware simulator also exercises legacy combined requests.
+            const combined=await page.evaluate(()=>[...new Uint8Array(packet(1,{site,time:true,target,ids:[...saved]}).buffer)]);
+            assert.equal(Buffer.from(combined).readUInt32LE(10),1798066800);
+            fs.writeFileSync('build-sim/from-web.bin',Buffer.from(combined));
             assert.deepEqual(errors,[]);
             await page.close();
         }
         const basic=await browser.newPage();
         await basic.addInitScript(()=>Object.defineProperty(navigator,'bluetooth',{value:undefined}));
         await basic.goto(process.env.COMPANION_URL||'http://127.0.0.1:8765/');
+        await basic.click('#linkStatus');
+        assert(await basic.isVisible('#homeTransfers'));
+        await basic.click('#closeDot');
+        await basic.click('#homeNext');
         await basic.fill('#pair','-33.87, 151.21');
         await basic.click('#set');
         assert.match(await basic.textContent('#position'),/33.87° S/);
+        await basic.click('nav [data-go=home]');
+        await basic.click('#linkStatus');
+        assert(await basic.isVisible('#homeManual'));
+        assert.equal(await basic.textContent('#homeLat'),'-33.87°');
+        assert.equal(await basic.textContent('#homeLon'),'151.21°');
+        assert.match(await basic.textContent('#homeUTC'),/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+        await basic.click('#closeDot');
         await basic.click('nav [data-go=plan]');
         assert(await basic.isDisabled('#send'));
         await basic.evaluate(()=>navigator.serviceWorker.ready);

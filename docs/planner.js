@@ -53,27 +53,61 @@ function makePlanner(rows){
                 az:Math.atan2(-cd*Math.sin(h),cl*sd-sl*cd*Math.cos(h))};
         };
     }
-    function candidates({site,start,duration,floor,aperture,light}){
+    // Approximate solar coordinates and twilight limits from the US Naval Observatory.
+    // https://aa.usno.navy.mil/faq/sun_approx and https://aa.usno.navy.mil/faq/RST_defs
+    function solarAltitude(time,site){
+        if(!site)return null;
+        const days=time/86400000-10957.5;
+        const anomaly=(357.529+0.98560028*days)*rad;
+        const lon=(280.459+0.98564736*days+1.915*Math.sin(anomaly)+0.020*Math.sin(2*anomaly))*rad;
+        const tilt=(23.439-0.00000036*days)*rad;
+        const ra=Math.atan2(Math.cos(tilt)*Math.sin(lon),Math.cos(lon))/rad;
+        const dec=Math.asin(Math.sin(tilt)*Math.sin(lon))/rad;
+        return horizontal(time,site)(null,[null,null,0,null,ra,dec]).alt;
+    }
+    function sunlight(time,site){
+        if(!site)return null;
+        const alt=solarAltitude(time,site);
+        const night=alt<=-18;
+        const phase=night?'Night':alt>=-0.8333?'Daylight':'Twilight';
+        // Stop at a day. At high latitudes there may be no transition.
+        const step=300000;
+        for(let t=(Math.floor(time/step)+1)*step;t<=time+86400000;t+=step){
+            if((solarAltitude(t,site)<=-18)!==night)return {phase,transition:t};
+        }
+        return {phase,transition:null};
+    }
+    function candidates({site,start,duration,floor,aperture,light,exclude,includeWindows=false}){
         const cutoff=Math.min(9,Math.max(4,(light==='city'?5:light==='dark'?9:8)+2*Math.log10(aperture/150)));
         const positions=[];
-        for(let i=0;i<=duration*12;i++)positions.push(horizontal(start+i*300000,site));
+        for(let i=0;site && i<=duration*12;i++)positions.push(horizontal(start+i*300000,site));
         const stars=[],dso=[];
         rows.forEach(([name,,kind,mag],id)=>{
+            if(exclude?.has(id))return;
             if(kind===0 ? mag>=2.5 || /^(HIP|Star )/.test(name) :
                kind<2 || kind>7 || !/^M\d/.test(name) || mag>cutoff || (light==='city' && kind===4))return;
+            const list=kind===0?stars:dso;
+            const candidate={name,type:types[kind],mag};
+            if(!site){list.push(candidate);return;}
             let peak=-90,first=-1,last=-1;
+            const windows=[];
             positions.forEach((at,i)=>{
                 const alt=at(id).alt;
                 if(alt<floor)return;
+                if(includeWindows){
+                    if(last<0 || i!==last+1)windows.push([i*5,i*5]);
+                    else windows[windows.length-1][1]=i*5;
+                }
                 if(first<0)first=i;
                 last=i;peak=Math.max(peak,alt);
             });
             if(first<0)return;
-            (kind===0?stars:dso).push({name,type:types[kind],mag,peak:Math.round(peak),firstMinute:first*5,lastMinute:last*5});
+            if(includeWindows)candidate.windows=windows;
+            list.push({...candidate,peak:Math.round(peak),firstMinute:first*5,lastMinute:last*5});
         });
-        const top=(a,n)=>a.sort((x,y)=>(x.mag-x.peak/12)-(y.mag-y.peak/12)).slice(0,n);
+        const top=(a,n)=>a.sort((x,y)=>(x.mag-(x.peak??0)/12)-(y.mag-(y.peak??0)/12)).slice(0,n);
         return [...top(stars,10),...top(dso,22)];
     }
-    return {resolve,search,horizontal,candidates,types};
+    return {resolve,search,horizontal,sunlight,candidates,types};
 }
 if(typeof module!=='undefined')module.exports=makePlanner;

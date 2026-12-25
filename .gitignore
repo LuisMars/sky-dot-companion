@@ -3,3 +3,6 @@ build-sim/
 *.log
 .env*
 .DS_Store
+
+# Private device build for loopback previews only
+/docs/local-build/
