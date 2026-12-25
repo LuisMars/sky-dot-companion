@@ -23,10 +23,20 @@ function settings(){
         const fields=[...$(id).querySelectorAll('input[type=number]'),$('left'),$('bottom')];
         return Object.fromEntries(fields.map(field=>[field.name,field.valueAsNumber]));
     }
+    const fit=dock || magnets?Number($('fit').value):0;
     if(dock)dock.side=Number($('cableExit').querySelector('[name=cableSide]:checked').value);
-    return {d,w,l,sw,st,g,pad,from,band,controls,glass,locked,height,rim,foam,radius,land,drop,dock,magnets};
+    return {d,w,l,sw,st,g,pad,from,band,controls,glass,locked,height,rim,foam,radius,land,drop,dock,magnets,fit,material:material()};
 }
-function geometry({d,w,l,sw,st,g,pad,from,band,locked,height,rim,foam,radius,land,drop,dock,magnets}){
+// Rigid prints can locate the case but must not be bent over it.
+const materials={
+    tpu:{fit:.3,flexible:true,note:'Print in TPU, standing on end as exported. Add supports under the two upper grips and keep them out of the strap tunnels.'},
+    petg:{fit:.3,note:'Print in PETG or ASA, standing on end as exported. Avoid PLA. It softens in a hot car.'},
+    flexresin:{fit:.15,flexible:true,note:'Use a flexible resin. Tilt the part if it pulls off the plate and keep supports off the grip lips. Wash and cure it fully before fitting.'},
+    toughresin:{fit:.15,note:'Use a tough resin, not a standard brittle one. Keep supports off the bed that holds the Dot. Wash and cure it fully before fitting.'}
+};
+function material(){return $('material').querySelector(':checked').value;}
+function geometry({d,w,l,sw,st,g,pad,from,band,locked,height,rim,foam,radius,land,drop,dock,magnets,fit=0}){
+    if((dock || magnets) && !(fit>=0 && fit<=1))throw Error('Use 0 to 1 mm of extra room in the pockets.');
     if(locked && (drop<0 || drop>Math.min(radius*.5,height*.2)))throw Error('Check corner drop. It must fit within half the radius and one fifth of the shell height.');
     const wall=locked?2.8:2.5;
     const rise=locked?height+foam:6,lip=2,margin=g+.5;
@@ -48,7 +58,7 @@ function geometry({d,w,l,sw,st,g,pad,from,band,locked,height,rim,foam,radius,lan
     const clearY=locked?Math.min(off-5.5,l/2-grip-2):.4*y0;
     let pocket=null;
     if(dock){
-        const {width,length,depth,cable,left,bottom,side}=dock;
+        const {depth,cable,left,bottom,side}=dock,width=dock.width+fit,length=dock.length+fit;
         if(![width,length,depth,cable,left,bottom].every(v=>Number.isFinite(v) && v>0) ||
             ![-2,-1,1,2].includes(side))throw Error('Enter all six measurements for the rear connector.');
         const x=w/2-left,y=bottom-l/2;
@@ -68,9 +78,9 @@ function geometry({d,w,l,sw,st,g,pad,from,band,locked,height,rim,foam,radius,lan
     }
     let wells=null;
     if(magnets){
-        const {diameter,depth,spacing,left,bottom}=magnets;
+        const {spacing,left,bottom}=magnets,diameter=magnets.diameter+fit,depth=magnets.depth+fit;
         if(dock || ![diameter,depth,spacing,left,bottom].every(Number.isFinite) ||
-            diameter<2 || diameter>8 || depth<1 || depth>6 || spacing-diameter<2)
+            magnets.diameter<2 || magnets.diameter>8 || magnets.depth<1 || magnets.depth>6 || spacing-diameter<2)
             throw Error('Check the magnet dimensions. Leave at least 2 mm between the two pockets.');
         const x=w/2-left,y=bottom-l/2,radius=diameter/2;
         if(Math.abs(x)+(spacing+diameter)/2>w/2-3 || Math.abs(y)+radius>clearY)
@@ -155,7 +165,7 @@ function pocketPoint(wells,x,y,z){
 // A single flexible saddle. At each end the inner surface follows the
 // measured corner arc. Its return resists lengthwise motion without a bar.
 // All rows stop 0.8 mm short of the end planes, even below the device.
-function bumperFaces(p,c){
+function bumperFaces(p,c,part){
     const {edge,off,half,end,wall,top,rise,lip,grip,r}=c;
     const {radius,g,w,l}=p;
     const tangent=l/2-radius,start=l/2-grip;
@@ -166,6 +176,7 @@ function bumperFaces(p,c){
     const xs=Array.from({length:2*outer+1},(_,i)=>i-outer);
     const ys=stations.flatMap(v=>[-v,v]);
     pocketRows(c,xs,ys,x=>x*core/(w/2-lip));
+    ys.push(...tileRows(c,part));
     xs.sort((a,b)=>a-b);
     const y=[...new Set(ys.map(v=>+v.toFixed(5)))].sort((a,b)=>a-b);
     const z=[0,0,p.st+1,top,top+rise*.28,top+rise*.65,top+rise,top+rise+2.4];
@@ -180,6 +191,7 @@ function bumperFaces(p,c){
             if(k===1 && Math.abs(b-off)<half)continue;
             if(k===3 && cut && insidePocket(c,mx*(w/2-lip)/core,my))continue;
             if(k>=deck && (b<start || a<(k===deck+3?core:inside)))continue;
+            if(outsidePart(p,c,part,mx*(w/2-lip)/core,my,z[k]))continue;
             cells.add([i,j,k].join());
         }
     }
@@ -224,9 +236,24 @@ function bumperFaces(p,c){
         return pocketPoint(k>=3?wells:null,x,y[j],h);
     });
 }
-function faces(p){
+// A quick test print keeps one real corner, or a tile around the pocket.
+function tileRows({pocket:slot,wells},part){
+    if(part!=='pocket')return [];
+    const half=(slot?slot.length/2:wells.radius)+2,y=(slot || wells).y;
+    return [y-half,y+half];
+}
+function outsidePart(p,{off,half,pocket:slot,wells,top},part,x,y,z){
+    if(!part)return false;
+    if(part==='corner')return x<p.w/2-14 || y>-(p.locked?Math.min(off+half,p.l/2-p.radius-4):off+half);
+    const floor=top-(slot || wells).depth,[tileLow,tileHigh]=tileRows({pocket:slot,wells},part);
+    const reach=slot?slot.width/2:wells.centers[1]+wells.radius-(wells.centers[0]+wells.centers[1])/2;
+    const center=slot?slot.x:(wells.centers[0]+wells.centers[1])/2;
+    // Include the solid layer below the pocket and nothing above the bed.
+    return z===null || z<p.st+.99 || z>floor+.01 || y<tileLow || y>tileHigh || Math.abs(x-center)>reach+3;
+}
+function faces(p,part){
     const c=geometry(p);
-    if(p.locked)return bumperFaces(p,c);
+    if(p.locked)return bumperFaces(p,c,part);
     const {x0,y0,end,r,off,half,mid,opening,top,wall}=c;
     const sorted=a=>Array.from(new Set(a.map(t=>+t.toFixed(5)))).sort((a,b)=>a-b);
     const corners=[-1,1].flatMap(sign=>
@@ -236,6 +263,7 @@ function faces(p){
     const ys=[-end,end,-y0,y0,...ramp,off-half,off+half,-off-half,-off+half,...(p.band?[mid-3,mid+3]:[])];
     const cut=c.pocket || c.wells;
     pocketRows(c,xs,ys,x=>x);
+    ys.push(...tileRows(c,part));
     const x=sorted(xs),y=sorted(ys);
     const z=[null,0,p.st+1,...(p.band?[p.st+4,p.st+7]:[])];
     const floor=z.length;
@@ -248,6 +276,7 @@ function faces(p){
             if(k===1 && Math.abs(v-off)<half) continue;
             if(p.band && k===3 && Math.abs(t-mid)<3) continue;
             if(cut && k===floor && insidePocket(c,(x[i]+x[i+1])/2,t))continue;
+            if(outsidePart(p,c,part,(x[i]+x[i+1])/2,t,z[k]))continue;
             if(k===z.length-2 && !((u>x0 && v>.4*y0+1e-5)||(v>y0 && u>opening)))continue;
             cells.add([i,j,k].join());
         }
@@ -270,8 +299,23 @@ function faces(p){
     }
     return surface(cells,point);
 }
-function binary(p){
-    const tris=faces(p),buf=new ArrayBuffer(84+50*tris.length),v=new DataView(buf);
+// Stand the part on its USB-C end. Tunnel roofs become short and the
+// grips bend along the layers.
+function upright(triangles,offset=0){
+    let low=Infinity,left=Infinity;
+    for(const t of triangles)for(const [x,y] of t){low=Math.min(low,y);left=Math.min(left,x);}
+    return triangles.map(t=>t.map(([x,y,z])=>[x-left+offset,-z,y-low].map(Math.fround)));
+}
+function binary(p,layout){
+    let tris;
+    if(layout==='test'){
+        tris=upright(faces(p,'corner'));
+        if(p.dock || p.magnets){
+            const width=Math.max(...tris.flat().map(v=>v[0]));
+            tris=tris.concat(upright(faces(p,'pocket'),width+8));
+        }
+    }else tris=layout==='print'?upright(faces(p)):faces(p);
+    const buf=new ArrayBuffer(84+50*tris.length),v=new DataView(buf);
     new Uint8Array(buf).set(new TextEncoder().encode('Sky Dot cradle, prototype in mm'));
     v.setUint32(80,tris.length,true);
     let at=84;
@@ -438,7 +482,11 @@ function update(){
         'Four flexible corners curl over the rim. Both ends stay open for the expansion header and USB-C. Two straps hold the saddle on the tube.':
         p.band?'Two straps hold the tray on the tube. A narrow elastic loop holds the Dot in its pocket.':
         'This tray is open. Add a separate fastener before tilting the telescope.';
-    $('download').disabled=true;
+    $('download').disabled=$('testPiece').disabled=true;
+    $('fitRow').hidden=!p.dock && !p.magnets;
+    const stock=materials[p.material],brittle=p.locked && !stock.flexible;
+    $('materialNote').textContent=brittle?'This material can snap at the flex grips. Go back to Grip and choose Elastic, or pick a flexible material.':stock.note;
+    $('materialNote').classList.toggle('warning',brittle);
     $('section').setAttribute('hidden','');
     $('status').textContent='';
     $('secure').textContent='';
@@ -466,11 +514,11 @@ function update(){
         if(c.pocket){
             const q=c.pocket;
             $('backSummary').textContent='Pogo + cable · '+q.exit+' exit';
-            $('powerStatus').textContent='Pocket '+q.width+' × '+q.length+' × '+q.depth+' mm. '+q.cable+' mm exit to the '+q.exit+'. Bed raised '+q.depth+' mm.';
+            $('powerStatus').textContent='Pocket '+p.dock.width+' × '+p.dock.length+' × '+q.depth+' mm'+(p.fit?', plus '+p.fit+' mm of room':'')+'. '+q.cable+' mm exit to the '+q.exit+'. Bed raised '+q.depth+' mm.';
         }
         if(p.magnets){
             const m=p.magnets;
-            $('powerStatus').textContent='Two Ø'+m.diameter+' × '+m.depth+' mm pockets, '+m.spacing+' mm apart.';
+            $('powerStatus').textContent='Two Ø'+m.diameter+' × '+m.depth+' mm pockets'+(p.fit?', plus '+p.fit+' mm of room':'')+', '+m.spacing+' mm apart.';
         }
         $('parts').hidden=false;
         $('roll').textContent='Two '+$('cut').textContent+' lengths of '+fmt(p.sw)+' mm double-sided hook-and-loop tape.';
@@ -501,7 +549,7 @@ function update(){
         draw(p,c);
         preview(p,c);
         $('section').removeAttribute('hidden');
-        $('download').disabled=false;
+        $('download').disabled=$('testPiece').disabled=false;
         $('download').textContent=p.locked?(sample(p)?'Sample tray STL':'Tray STL'):sample(p)?'Download sample STL':'Download cradle STL';
     } catch(e){
         preview(null);
@@ -549,18 +597,25 @@ $('form').addEventListener('input',e=>{
     if(e.target===$('l') && !$('bottom').dataset.edited)$('bottom').value=fmt(Number($('l').value)*.41);
 },true);
 for(const key of ['left','bottom'])$(key).oninput=()=>{$(key).dataset.edited='yes';};
-$('download').onclick=()=>{
+function save(test){
     const p=settings();
     update();
     if($('download').disabled)return;
     try{
-        const data=binary(p);
+        const data=binary(p,test?'test':'print');
         const link=document.createElement('a');
         link.href=URL.createObjectURL(new Blob([data],{type:'model/stl'}));
-        link.download='sky-dot-'+(sample(p)?'sample-':'')+p.w+'x'+p.l+'-tube-'+fmt(p.d)+(p.locked?'-flex':p.band?'-keeper':'')+(p.dock?'-dock-'+geometry(p).pocket.exit.split(' ')[0]:p.magnets?'-magnets':'')+'.stl';
+        link.download='sky-dot-'+(test?'fit-test-':'')+(sample(p)?'sample-':'')+p.w+'x'+p.l+'-tube-'+fmt(p.d)+(p.locked?'-flex':p.band?'-keeper':'')+(p.dock?'-dock-'+geometry(p).pocket.exit.split(' ')[0]:p.magnets?'-magnets':'')+'.stl';
         link.click();
         setTimeout(()=>URL.revokeObjectURL(link.href),3000);
     }catch(e){$('status').textContent=e.message;}
+}
+$('download').onclick=()=>save(false);
+$('testPiece').onclick=()=>save(true);
+$('material').onchange=()=>{
+    if(!$('fit').dataset.edited)$('fit').value=materials[material()].fit;
+    update();
 };
+$('fit').oninput=()=>{$('fit').dataset.edited='yes';};
 select(true);
 })();

@@ -16,22 +16,22 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=029-4">
+<link rel="stylesheet" href="style.css?v=029-5">
 <script defer src="qrcode.js"></script>
 <script defer src="catalog.js"></script>
-<script defer src="planner.js?v=029-4"></script>
+<script defer src="planner.js?v=029-5"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="sites.js?v=029-4"></script>
-<script defer src="equipment.js?v=029-4"></script>
-<script defer src="gear-sync.js?v=029-4"></script>
-<script defer src="mount.js?v=029-4"></script>
-<script defer src="measure.js?v=029-4"></script>
-<script defer src="dot-link.js?v=029-4"></script>
-<script defer src="dot-host.js?v=029-4"></script>
-<script defer src="app.js?v=029-4"></script>
-<script defer src="nearby.js?v=029-4"></script>
-<script defer src="backup.js?v=029-4"></script>
-<script defer src="controls.js?v=029-4"></script>
+<script defer src="sites.js?v=029-5"></script>
+<script defer src="equipment.js?v=029-5"></script>
+<script defer src="gear-sync.js?v=029-5"></script>
+<script defer src="mount.js?v=029-5"></script>
+<script defer src="measure.js?v=029-5"></script>
+<script defer src="dot-link.js?v=029-5"></script>
+<script defer src="dot-host.js?v=029-5"></script>
+<script defer src="app.js?v=029-5"></script>
+<script defer src="nearby.js?v=029-5"></script>
+<script defer src="backup.js?v=029-5"></script>
+<script defer src="controls.js?v=029-5"></script>
 </head>
 <body>
 <header>
@@ -740,11 +740,23 @@
           <p id="mount-clearance" class="note"></p>
           <p id="mount-size"></p>
 
+          <h3 id="mount-materialHeading">Print with</h3>
+          <div id="mount-material" class="retainers" role="radiogroup" aria-labelledby="mount-materialHeading">
+            <label><input type="radio" name="material" value="tpu" checked>FDM<br>TPU</label>
+            <label><input type="radio" name="material" value="petg">FDM<br>PETG / ASA</label>
+            <label><input type="radio" name="material" value="flexresin">Resin<br>Flexible</label>
+            <label><input type="radio" name="material" value="toughresin">Resin<br>Tough</label>
+          </div>
+          <p id="mount-materialNote" class="note" role="status"></p>
+          <div id="mount-fitRow" hidden>
+            <label>Extra room in pockets (mm)<input id="mount-fit" type="number" min="0" max="1" step="0.05" value="0.3" required></label>
+          </div>
           <div class="mountOutput">
             <button id="mount-inspect" hidden>Inspect tray</button>
+            <button id="mount-testPiece" disabled>Fit test STL</button>
             <button id="mount-download" class="primary" disabled>Download cradle STL</button>
           </div>
-          <small>Prototype in millimeters. Check the dimensions in your slicer and test the fit before mounting.</small>
+          <small>Prototype in millimeters. No one has printed it yet. Print the fit test first, then try the cradle with a dummy weight.</small>
           </div>
         </div>
         <p id="mount-status" role="alert"></p>
@@ -968,7 +980,7 @@
           <h2>Assemble the cradle</h2>
           <p id="mount-method"></p>
           <ol>
-            <li>Check the print orientation and supports in your slicer. Clear both tunnels and smooth the strap exits.</li>
+            <li>Print the fit test and try it on one corner of the Dot. Adjust the gap or pocket room, then print the cradle standing on end. Clear both tunnels and smooth the strap exits.</li>
             <li id="mount-hardware">Use flexible material for the grips. Check the overhangs in your slicer and test the flex and recovery on a dummy. Stop if a grip splits, stays open or pushes on a control.</li>
             <li>Place the nonslip liner under the curved base. Feed a separate strap through each lower tunnel and around the tube. Put both closures underneath.</li>
             <li id="mount-secure"></li>

@@ -78,6 +78,18 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
         };
         assert(await page.isChecked('#mount-locked'));
         assert.equal(await page.textContent('#mount-apart'),'Lifted');
+        await stage('review');
+        assert.match(await page.textContent('#mount-materialNote'),/TPU/);
+        assert(await page.isHidden('#mount-fitRow'));
+        for(const [name,text] of [['petg',/can snap/],['toughresin',/can snap/],['flexresin',/flexible resin/]]){
+            await page.check('#mount-material [value='+name+']');
+            assert.match(await page.textContent('#mount-materialNote'),text);
+            assert.equal(await page.inputValue('#mount-fit'),name==='petg'?'0.3':'0.15');
+        }
+        await page.check('#mount-material [value=tpu]');
+        const piece=page.waitForEvent('download');
+        await click('testPiece');
+        assert.match((await piece).suggestedFilename(),/^sky-dot-fit-test-/);
         assert.match(await page.textContent('#mount-retention'),/flexible printed/);
         assert.doesNotMatch(await page.innerText('#mountPanel'),/screw|M3|heat-set|crossbar/i);
         await click('together');

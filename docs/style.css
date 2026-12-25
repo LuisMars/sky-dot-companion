@@ -1094,3 +1094,6 @@ main h1[tabindex="-1"]:focus{outline:none}
 
 #planTitle{overflow-wrap:anywhere;min-width:0}
 #lists #browseLists{margin-top:10px}
+#mount-materialNote.warning{color:var(--main);font-weight:650;border:1px solid currentColor;border-radius:6px;padding:9px 11px}
+#mount-fitRow{margin-bottom:14px}
+#mountPanel .mountOutput #mount-download{flex-basis:100%}

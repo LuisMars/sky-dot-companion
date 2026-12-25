@@ -5,6 +5,8 @@ const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const source=fs.readFileSync('docs/mount.js','utf8');
 const make=vm.runInNewContext(source.slice(source.indexOf('function geometry('),source.indexOf('function draw('))+'\nbinary',{TextEncoder});
+// Downloads stand on end and use the default FDM allowance.
+const exported=p=>Buffer.from(make({fit:.3,...p},'print'));
 function verify(data,tunnels){
     const count=data.readUInt32LE(80),points=new Set(),edges=new Set();
     assert.equal(84+50*count,data.length);
@@ -35,7 +37,7 @@ const sample={d:150,w:43,l:73,sw:16,st:2,pad:1,g:.6,from:22};
 for(const band of [false,true]){
     const data=Buffer.from(make({...sample,band}));
     const path='build-sim/mount-'+(band?'keeper':'strap')+'.stl';
-    if(fs.existsSync(path))assert(data.equals(fs.readFileSync(path)),path);
+    if(fs.existsSync(path))assert(exported({...sample,band}).equals(fs.readFileSync(path)),path);
     console.log(verify(data,band?3:2),'triangles',band?3:2,'tunnels');
 }
 for(const [w,l,d,sw,st,from] of [[43,73,80,10,1.5,23],[50,84,250,20,2,28],[47,81,120,16,2,20],[60,105,400,24,3,33],[33,51,60,8,.5,10],[85,130,1000,30,4,60]]){
@@ -48,7 +50,7 @@ const locked={...sample,locked:true,height:16,rim:4,foam:0,radius:4.8,land:12,dr
 for(const [w,l,d,sw,st,radius] of [[43,73,150,16,2,4.8],[50,84,250,20,2,7],[47,81,120,16,2,5.5],[60,105,400,24,3,8],[30,50,80,6,.5,4],[85,130,1000,30,4,10]]){
     const p={...locked,w,l,d,sw,st,radius,land:radius+6};
     const bytes=Buffer.from(make(p)),corners=new Set();
-    if(w===43 && fs.existsSync('build-sim/mount-flex.stl'))assert(bytes.equals(fs.readFileSync('build-sim/mount-flex.stl')));
+    if(w===43 && fs.existsSync('build-sim/mount-flex.stl'))assert(exported(p).equals(fs.readFileSync('build-sim/mount-flex.stl')));
     verify(bytes,2);
     const bed=st+4;
     for(let i=84;i<bytes.length;i+=50){
@@ -76,7 +78,7 @@ console.log('Six flexible trays passed mesh, four-corner retention geometry and 
 for(const [radius,drop] of [[4,2],[4.8,1.2],[4.8,2.4],[6,3],[10,3]]){
     const p={...locked,radius,drop,land:16};
     const flat=Buffer.from(make({...p,drop:0})),curved=Buffer.from(make(p));
-    if(drop===1.2 && fs.existsSync('build-sim/mount-flat.stl'))assert(flat.equals(fs.readFileSync('build-sim/mount-flat.stl')));
+    if(drop===1.2 && fs.existsSync('build-sim/mount-flat.stl'))assert(exported({...p,drop:0}).equals(fs.readFileSync('build-sim/mount-flat.stl')));
     verify(curved,2);
     const bed=p.st+4,lip=bed+p.height+p.foam;
     const contacts=new Map(),tops=[];
@@ -109,14 +111,14 @@ const estimate={width:19.7,length:7,depth:8.3,cable:5,left:21.5,bottom:29.9,side
 const estimatedTray=Buffer.from(make({...locked,dock:estimate}));
 verify(estimatedTray,2);
 if(fs.existsSync('build-sim/mount-estimate.stl'))
-    assert(estimatedTray.equals(fs.readFileSync('build-sim/mount-estimate.stl')));
+    assert(exported({...locked,dock:estimate}).equals(fs.readFileSync('build-sim/mount-estimate.stl')));
 const dock={width:26,length:10,depth:4,cable:5,left:21.5,bottom:35,side:1};
 for(const side of [-1,1]){
     for(const left of [20.4,21.5]){
         const bytes=Buffer.from(make({...locked,dock:{...dock,side,left}}));
         verify(bytes,2);
         if(side===1 && left===21.5 && fs.existsSync('build-sim/mount-dock.stl'))
-            assert(bytes.equals(fs.readFileSync('build-sim/mount-dock.stl')));
+            assert(exported({...locked,dock:{...dock,side,left}}).equals(fs.readFileSync('build-sim/mount-dock.stl')));
         const exits=new Set();
         for(let i=84;i<bytes.length;i+=50){
             const x=bytes.readFloatLE(i+12),y=bytes.readFloatLE(i+16),z=bytes.readFloatLE(i+20);
@@ -134,7 +136,7 @@ const magnets={diameter:4,depth:3.6,spacing:14.2,left:21.5,bottom:29.9};
 for(const m of [magnets,{...magnets,diameter:5.2,spacing:15.5,left:20.8,bottom:34.2},{...magnets,diameter:3.2,spacing:14,bottom:36.5}]){
     const data=Buffer.from(make({...locked,magnets:m}));
     verify(data,2);
-    if(m===magnets && fs.existsSync('build-sim/mount-magnets.stl'))assert(data.equals(fs.readFileSync('build-sim/mount-magnets.stl')));
+    if(m===magnets && fs.existsSync('build-sim/mount-magnets.stl'))assert(exported({...locked,magnets:m}).equals(fs.readFileSync('build-sim/mount-magnets.stl')));
     const centers=[-1,1].map(s=>locked.w/2-m.left+s*m.spacing/2);
     const counts=[0,0];
     for(let i=84;i<data.length;i+=50){
@@ -161,7 +163,7 @@ for(const band of [false,true]){
         const bytes=Buffer.from(make({...p,...back}));
         verify(bytes,band?3:2);
         const file='build-sim/mount-'+(band?'elastic':'open')+'-'+variant+'.stl';
-        if(fs.existsSync(file))assert(bytes.equals(fs.readFileSync(file)),file);
+        if(fs.existsSync(file))assert(exported({...p,...back}).equals(fs.readFileSync(file)),file);
         const sides=new Set(),bores=[0,0];
         for(let i=84;i<bytes.length;i+=50){
             const x=bytes.readFloatLE(i+12),y=bytes.readFloatLE(i+16),z=bytes.readFloatLE(i+20);
@@ -184,7 +186,7 @@ for(const [profile,p,end] of [['flex',locked,35.7],['open',sample,39.6],['elasti
         const bytes=Buffer.from(make({...p,dock:{...estimate,side,left,cable}}));
         verify(bytes,p.band?3:2);
         const file='build-sim/mount-'+profile+(side>0?'-front':'-back')+'.stl';
-        if(left===21.5 && fs.existsSync(file))assert(bytes.equals(fs.readFileSync(file)),file);
+        if(left===21.5 && fs.existsSync(file))assert(exported({...p,dock:{...estimate,side,left,cable}}).equals(fs.readFileSync(file)),file);
         const xs=[];
         for(let i=84;i<bytes.length;i+=50){
             if(bytes.readFloatLE(i+8)<.99)continue;
@@ -205,3 +207,27 @@ for(const [profile,p,end] of [['flex',locked,35.7],['open',sample,39.6],['elasti
 console.log('Front and back slot widths and positions passed on all trays');
 assert.throws(()=>make({...sample,band:true,dock:{...estimate,bottom:25.5}}),/elastic keeper/);
 verify(Buffer.from(make({...sample,band:true,dock:{...estimate,bottom:25.5,side:2}})),3);
+
+// Print files stand on the bed. The allowance widens pockets, never the tray.
+const vertices=data=>Array.from({length:data.readUInt32LE(80)*3},(_,n)=>
+    [0,4,8].map(j=>data.readFloatLE(84+Math.floor(n/3)*50+12+n%3*12+j)));
+const span=(points,axis)=>Math.max(...points.map(v=>v[axis]))-Math.min(...points.map(v=>v[axis]));
+for(const p of [locked,sample,{...sample,band:true}])for(const back of [{},{magnets},{dock:estimate}]){
+    const q={...p,...back},flat=vertices(Buffer.from(make(q))),print=exported(q),up=vertices(print);
+    verify(print,p.band?3:2);
+    assert.equal(Math.min(...up.map(v=>v[2])),0);
+    for(const [a,b] of [[0,0],[2,1]])assert(Math.abs(span(up,a)-span(flat,b))<.001,'same tray size');
+    const test=vertices(Buffer.from(make({fit:.3,...q},'test')));
+    assert.equal(Math.min(...test.map(v=>v[2])),0);
+    assert(span(test,2)<15 && span(test,1)<=span(up,1)+.001,'small test piece');
+    // Each separate piece reaches the bed.
+    if(back.magnets || back.dock)assert(test.some(v=>v[0]>18.5 && v[2]===0),'pocket tile on the bed');
+    else assert(span(test,0)<18.5);
+}
+const bore=fit=>{
+    const c=[7.1,-6.6],rim=vertices(Buffer.from(make({...locked,magnets,fit}))).filter(v=>Math.abs(v[2]-6)<.0001 && Math.hypot(v[0]-c[0],v[1]-c[1])<2.6);
+    return 2*Math.max(...rim.map(v=>v[0]-c[0]));
+};
+assert(Math.abs(bore(0)-4)<.001 && Math.abs(bore(.3)-4.3)<.001,'bore allowance');
+assert.throws(()=>make({...locked,magnets,fit:2}),/extra room/);
+console.log('Print orientation, pocket allowance and fit test pieces passed');

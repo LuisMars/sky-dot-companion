@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Cache only published files. User data stays out of the service worker cache.
 const prefix='astrohopper:'+self.registration.scope+':';
-const release='029-4';
+const release='029-5';
 const version=prefix+release;
 const root=self.registration.scope;
 const entry=root+'?v='+release;
