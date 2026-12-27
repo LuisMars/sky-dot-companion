@@ -1099,7 +1099,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #mountPanel .mountOutput #mount-download{flex-basis:100%}
 
 /* Observing hours: nights to compare, and actions that stay in reach below them. */
-:root{--night-moon:#5c0000;--night-track:#260000;--night-pick:#300000}
+:root{--night-moon:#800000;--night-track:#260000;--night-pick:#300000}
 [data-theme=day]{--night-moon:#8fb9c8;--night-track:#dfe6ec;--night-pick:#d9ecf2}
 #sessionPanel{scroll-padding-block:70px 130px}
 #sessionForm #nights{margin-top:12px}
