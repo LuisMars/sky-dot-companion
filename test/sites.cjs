@@ -166,6 +166,49 @@ async function skyBrightness(browser){
     const none=await open([[lightKey,'"city"']]);
     assert.equal(await none.evaluate(key=>localStorage.getItem(key),lightKey),'"city"');
     await none.close();
+    // Deleting a site that is not in use leaves an unsaved site at the same coordinates alone.
+    const twin={name:'B',point:[1000,1000],sky:{value:21,from:'user'},bortle:3};
+    const remove=async page=>{
+        await page.click('[aria-label="Delete B"]');
+        await page.click('[aria-label="Delete site"]');
+    };
+    for(const typed of [false,true]){
+        const q=await open([[sitesKey,JSON.stringify([twin,old])]]);
+        const enter=async()=>{await q.fill('#pair','10, 10');await q.click('#set');};
+        if(typed){
+            await enter();
+            await q.evaluate(()=>setSky(19,'user'));
+        }
+        await remove(q);
+        if(!typed)await enter();
+        assert.deepEqual(await q.evaluate(()=>currentSky()),typed?{value:19,from:'user'}:{value:20,from:'assumed'});
+        assert.equal(await q.textContent('#skyValue'),
+            typed?'Sky brightness 19.0, suburban sky':'Sky brightness 20.0, suburban sky, assumed');
+        await q.click('#changeSky');
+        assert.equal(await q.inputValue('#bortle'),'');
+        await q.close();
+    }
+    // A failed write keeps the dialog open and says so.
+    const full=await open([[sitesKey,JSON.stringify([old])]]);
+    await full.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});
+    const failed='Could not save changes. Check browser storage.';
+    await full.click('#changeSky');
+    const unchanged=async problem=>{
+        assert(await full.isVisible('#skyDialog'));
+        assert.equal(await full.textContent(problem),failed);
+        assert.deepEqual(await full.evaluate(()=>currentSky()),{value:20,from:'assumed'});
+    };
+    await full.click('#skyChoices [data-sky="18.5"]');
+    await unchanged('#skyProblem');
+    await full.click('#skyDialog [data-close]');
+    await full.click('#changeSky');
+    await full.fill('#skyReading','21.4');
+    await full.press('#skyReading','Enter');
+    await unchanged('#skyProblem');
+    await full.fill('#bortle','4');
+    await full.press('#bortle','Enter');
+    await unchanged('#bortleProblem');
+    await full.close();
     assert.deepEqual(errors,[]);
     console.log('Sky brightness per site, session values, Bortle note, migration and layout passed');
 }

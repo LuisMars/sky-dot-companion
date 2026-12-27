@@ -250,10 +250,11 @@ function currentSky(){
 // A map estimate never replaces a value the observer chose.
 function setSky(value,from){
     if(!site || !isSky({value,from}) || (from==='map' && currentSky().from==='user'))return;
-    places.setDetails({sky:{value:Math.round(value*10)/10,from}});
+    if(!places.setDetails({sky:{value:Math.round(value*10)/10,from}}))return;
     showSky();
     if(view==='lists')renderPicks();
     if(view==='assist')renderAssist();
+    return true;
 }
 function skyText(){
     const {value,from}=currentSky();
@@ -278,10 +279,12 @@ $('changeSky').onclick=()=>{
     $('skyProblem').textContent=$('bortleProblem').textContent='';
     $('skyDialog').showModal();
 };
-for(const button of $('skyChoices').children)button.onclick=()=>{
-    setSky(Number(button.dataset.sky),'user');
-    $('skyDialog').close();
-};
+// The dialog stays open when the browser cannot store the choice.
+function chooseSky(value){
+    if(setSky(value,'user'))$('skyDialog').close();
+    else $('skyProblem').textContent=saveFailed;
+}
+for(const button of $('skyChoices').children)button.onclick=()=>chooseSky(Number(button.dataset.sky));
 $('skyForm').onsubmit=e=>{
     e.preventDefault();
     const value=Number($('skyReading').value);
@@ -289,15 +292,13 @@ $('skyForm').onsubmit=e=>{
         $('skyProblem').textContent='Enter a reading from 15 to 22.1.';
         return;
     }
-    setSky(value,'user');
-    $('skyDialog').close();
+    chooseSky(value);
 };
 $('bortle').onchange=()=>{
     const field=$('bortle'), empty=!field.value && !field.validity.badInput;
     const bortle=empty?undefined:Number(field.value);
     const ok=empty || isBortle(bortle);
-    $('bortleProblem').textContent=ok?'':'Enter a whole number from 1 to 9.';
-    if(ok)places.setDetails({bortle});
+    $('bortleProblem').textContent=!ok?'Enter a whole number from 1 to 9.':places.setDetails({bortle})?'':saveFailed;
 };
 function siteReady(){
     $('firstHop').hidden=false;

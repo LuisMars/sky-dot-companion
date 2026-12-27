@@ -117,6 +117,8 @@ function openSiteMap(current,apply){
 const isSky=sky=>Number.isFinite(sky?.value) && sky.value>=15 && sky.value<=22.1 && ['map','user'].includes(sky.from);
 const isBortle=n=>Number.isInteger(n) && n>=1 && n<=9;
 
+const saveFailed='Could not save changes. Check browser storage.';
+
 function setupPlaces(key,apply){
     const list=$('placeList'),reply=$('placeReply'),name=$('placeName');
     function read(){
@@ -144,8 +146,9 @@ function setupPlaces(key,apply){
             if(row.bortle===undefined)delete row.bortle;
             return row;
         };
-        if(savedInUse())modify(sites=>change(sites.find(inUse)));
-        else unsaved.set(site.join(),change({...unsaved.get(site.join())}));
+        if(savedInUse())return modify(sites=>change(sites.find(inUse)));
+        unsaved.set(site.join(),change({...unsaved.get(site.join())}));
+        return true;
     }
     function restore(){
         let sites;
@@ -161,7 +164,7 @@ function setupPlaces(key,apply){
             window.dispatchEvent(new Event("sky-save"));
             render();
             return true;
-        } catch {reply.textContent='Could not save changes. Check browser storage.';return false;}
+        } catch {reply.textContent=saveFailed;return false;}
     }
     function render(){
         let sites;
@@ -192,7 +195,7 @@ function setupPlaces(key,apply){
                     if(modify(sites=>{
                         const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
                         if(i<0)return false;
-                        unsaved.set(item.point.join(),skyDetails(sites[i]));
+                        if(site && inUse(item))unsaved.set(item.point.join(),skyDetails(sites[i]));
                         sites.splice(i,1);
                         return true;
                     })){
