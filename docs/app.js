@@ -250,7 +250,9 @@ function currentSky(){
 // A map estimate never replaces a value the observer chose.
 function setSky(value,from){
     if(!site || !isSky({value,from}) || (from==='map' && currentSky().from==='user'))return;
-    if(!places.setDetails({sky:{value:Math.round(value*10)/10,from}}))return;
+    // A typed meter reading keeps two decimals. The map is not that precise.
+    const step=from==='user'?100:10;
+    if(!places.setDetails({sky:{value:Math.round(value*step)/step,from}}))return;
     showSky();
     if(view==='assist')renderAssist();
     return true;
@@ -788,6 +790,11 @@ const localClock=t=>localInput(t).slice(11);
 const dayFormat=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const dayLabel=t=>dayFormat.format(t).replace(',','');
 const localStamp=t=>localInput(t).replace('T',' ');
+// A start which belongs to the evening before, such as 00:30, is named after that evening.
+function sessionDay(start){
+    const evening=night.evening(start,siteShift());
+    return evening===localInput(start).slice(0,10)?dayLabel(start):'Night of '+dayLabel(Date.parse(evening+'T12:00'));
+}
 function validSession(s){
     return !!s && Number.isSafeInteger(s.start) && s.start>=946598400000 && s.start<4102531200000 &&
         [1,2,3,4,6,8,12].includes(s.duration) && [10,20,30,45].includes(s.floor);
@@ -817,6 +824,10 @@ function lightAt(start){
 const night=makeNight(catalog,sizes,planner);
 const siteShift=()=>night.shift(site,Date.now());
 const finder=makeSuggest(catalog,sizes,night,Equipment);
+// The active saved telescope, or null. Example gear is not the observer's.
+const observingScope=()=>stored(gearKey,null) && Equipment.deviceScope(kit,kit.active) || null;
+// The aperture which every rating, suggestion and prompt assumes, mm.
+const observingAperture=()=>observingScope()?.[0] || 150;
 function updateHourHint(){
     const t=new Date($('sessionStart').value).getTime();
     const light=Number.isFinite(t) && planner.sunlight(t,site);
@@ -875,7 +886,7 @@ function renderNights(){
     const list=$('nightRows');
     const results=night.nights({ids:[...saved],site,shift,first:nightFirst,count:nightCount,
         clock,duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10),
-        aperture:(Equipment.deviceScope(kit,kit.active) || [150])[0],sky:currentSky().value});
+        aperture:observingAperture(),sky:currentSky().value});
     while(list.children.length>results.length)list.lastChild.remove();
     $('nightTargets').hidden=!results[0].total;
     results.forEach(({date,bar,good,total,fullDark,newMoon,darkHours,moonHours},i)=>{
@@ -942,10 +953,11 @@ function resetSequence(){
 // hours or a site. Moving bodies get null: the Kode Dot computes their positions.
 function assessPlan(){
     if(!session || !site)return null;
-    const aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0],sky=currentSky().value;
+    const aperture=observingAperture(),sky=currentSky().value;
     return new Map([...saved].map(id=>[id,night.assess(id,{...session,site,aperture,sky})]));
 }
-// Season lines count from today's date at the site. drawnDate is the one Plan last drew.
+// Season lines count from the planned evening, or from today's date at the site when the
+// hours are not in the future. drawnDate is the date Plan last drew.
 const siteDate=()=>localInput(Date.now()+siteShift()*3600000).slice(0,10);
 let drawnDate='';
 // The season line of each target, worked out again only when its inputs change.
@@ -954,19 +966,21 @@ const seasons=new Map();
 function seasonOf(id){
     if(!session || !site)return null;
     const shift=siteShift();
-    // From today at the site: after midnight, last night's date has passed.
-    const inputs={site,from:siteDate(),clock:localClock(session.start).split(':').map(Number),
+    // Never from a date which has passed: after midnight, that includes last night's.
+    const today=siteDate(),planned=night.evening(session.start,shift),ahead=planned>today;
+    const inputs={site,from:ahead?planned:today,clock:localClock(session.start).split(':').map(Number),
         duration:session.duration,floor:session.floor,shift};
     const key=JSON.stringify(inputs);
     if(key!==seasonKey){seasonKey=key;seasons.clear();}
     if(!seasons.has(id))seasons.set(id,night.season(id,inputs));
-    return seasons.get(id);
+    const season=seasons.get(id);
+    return season && {...season,ahead};
 }
 const seasonDay=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long'});
 // Empty when there is nothing worth saying.
 function seasonText(season){
     const day=season?.date && seasonDay.format(new Date(season.date+'T12:00'));
-    return {now:`Best from now to ${day}`,ending:`Last good evenings, until ${day}`,
+    return {now:season?.ahead?`Best until ${day}`:`Best from now to ${day}`,ending:`Last good evenings, until ${day}`,
         later:`Not yet, from ${day} in your hours`,never:'Never high enough in your hours'}[season?.state]||'';
 }
 // A line with a date opens Set hours on that evening. Nothing applies until Set hours.
@@ -1013,7 +1027,6 @@ function targetBar({spans}){
 function moonText(){
     const end=session.start+session.duration*60*minute;
     const lit=Math.round(night.moon(session.start,site).lit);
-    if(lit<=5)return 'New Moon';
     const up=time=>night.moon(time,site).alt>=night.moonUp;
     let above=up(session.start);
     const changes=[];
@@ -1094,13 +1107,9 @@ function showPlanDetail(id){
     detail.showModal();
     detail.scrollTop=0;
 }
-// Tonight: nightfall, or now when it is already dark or does not get fully dark
-// within a day.
 const quarterHour=time=>Math.ceil(time/(15*minute))*15*minute;
-function tonightStart(){
-    const light=planner.sunlight(Date.now(),site);
-    return light && light.phase!=='Night' && light.transition || quarterHour(Date.now());
-}
+// The start of suggestions, of the hours dialog and of Plan with AI without saved hours.
+const tonightStart=()=>night.tonight(Date.now(),site);
 // The hours dialog keeps a time previewed in Explore.
 const defaultStart=()=>hours.value==='0'?tonightStart():quarterHour(previewTime());
 function openHours(start=localInput(session?.start??defaultStart())){
@@ -1132,11 +1141,11 @@ function renderSequence(){
     $('sessionSummary').hidden=!session;
     if(session){
         const end=session.start+session.duration*60*minute;
-        const usable=assessed?[...assessed.values()].filter(v=>v?.spans.length).length:0;
+        const {good,total}=night.tally(assessed?[...assessed.values()]:[]);
         $('sessionSummary').textContent=!site?'Set a site to check target heights.':
-            !saved.size?'Minimum altitude '+session.floor+'°':
-            usable+' of '+saved.size+' usable during the session';
-        $('planSite').textContent=dayLabel(start)+' · '+localClock(start)+'–'+localClock(end);
+            !total?'Minimum altitude '+session.floor+'°':
+            good+' of '+total+(total===1?' target ':' targets ')+(good===1?'suits':'suit')+' these hours';
+        $('planSite').textContent=sessionDay(start)+' · '+localClock(start)+'–'+localClock(end);
         $('planSite').title=localStamp(start)+' to '+localStamp(end)+' local';
         $('planSite').dataset.end=localInput(end);
     }else{
@@ -2580,53 +2589,47 @@ function assistCandidates(start,duration,floor,aperture,full){
 function plannedHours(){
     return {start:session?.start??tonightStart(),duration:session?.duration??(site?3:0)};
 }
-// Highest altitude in those hours, or null for a moving object or without a site.
-function plannedPeak(id){
-    const {start,duration}=plannedHours();
-    let peak=null;
-    for(let time=start;time<=start+duration*60*minute;time+=5*minute){
-        const at=horizontal(time)(id);
-        if(!at)return null;
-        peak=Math.max(peak??at.alt,at.alt);
-    }
-    return peak;
-}
-// The highest usable altitude, as the suggestions count it. Without usable time, the highest of all.
+// The highest usable altitude, as the suggestions count it. Without usable time, the
+// highest of all. Null for a moving object or without a site.
 function reviewPeak(id){
     if(!site)return null;
-    const {start,duration}=plannedHours(),aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0];
-    const found=night.assess(id,{site,start,duration,floor:session?.floor??20,aperture,sky:currentSky().value});
-    return found?.peak??plannedPeak(id);
+    const {start,duration}=plannedHours();
+    const found=night.assess(id,{site,start,duration,floor:session?.floor??20,aperture:observingAperture(),sky:currentSky().value});
+    // No assessment means a moving object.
+    if(!found || found.peak!==null)return found?.peak??null;
+    let peak=-90;
+    for(let time=start;time<=start+duration*60*minute;time+=5*minute)peak=Math.max(peak,horizontal(time)(id).alt);
+    return peak;
 }
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
-    const scope=Equipment.deviceScope(kit,kit.active) || [150];
+    const scope=observingScope(),aperture=observingAperture();
     // Without hours, a site gets tonight: the same three hours as the suggestions.
     const {start,duration}=plannedHours(),floor=session?.floor??20;
     const full=saved.size===32;
-    const picks=assistCandidates(start,duration,floor,scope[0],full);
+    const picks=assistCandidates(start,duration,floor,aperture,full);
     const limit=Math.min(8,picks.length,full?8:32-saved.size);
     const setup=Equipment.backup(kit,false).telescopes.find(s=>s.slot===kit.active+1);
-    const lens=kit.lenses[scope[2]];
+    const lens=scope && kit.lenses[scope[2]];
     const optics=lens && Equipment.view(scope[0],scope[1],lens,scope[4]?scope[3]:1);
-    const example=!stored(gearKey,null);
     const slots=[...saved].map(i=>catalog[i][0]);
     const timing=duration?localStamp(start)+' to '+localStamp(start+duration*60*minute)+' local':'No observing time selected';
-    const eligible=Equipment.compare(kit,'find').map(p=>'EP '+(p.index+1)+' at '+kit.lenses[p.index][0]+' mm'+
+    const eligible=(scope?Equipment.compare(kit,'find'):[]).map(p=>'EP '+(p.index+1)+' at '+kit.lenses[p.index][0]+' mm'+
         (p.multiplier>1?' + '+p.multiplier+'× Barlow':' alone')+' ('+p.mag.toFixed(1)+'×, '+
         (p.estimated?'~':'')+p.angle.toFixed(2)+'° field, '+(p.fit==='match'?'sizes match':'check fit')+')');
     $('aiSite').hidden=!!site;
     $('copyStatus').textContent='';
     $('aiSummary').textContent=picks.length+' candidates · '+timing+'. '+
         (full?'Plan full. Request a replacement for review. ':saved.size?'Up to '+limit+' additions. ':'')+
-        'Shares '+(example?'example':'saved')+' optics, sky estimates'+(slots.length?' and draft targets':'')+
+        'Shares '+(scope?'saved optics':'an assumed '+aperture+' mm aperture')+', sky estimates'+(slots.length?' and draft targets':'')+
         '. Site names, coordinates and logs stay private.';
     $('prompt').value=[
         'Plan a visual observing session in Sky Dot. My goal is '+$('interest').value.toLowerCase()+'.',
         timing+'. '+skyText()+'.',
-        !lens?'Incomplete setup. Avoid assuming a usable field of view.':(example?'Example optics, unconfirmed':'Saved optics')+' — '+scope[0]+' mm aperture, '+scope[1]+
+        !scope?'No saved telescope. A '+aperture+' mm aperture is assumed. Avoid assuming a focal length or field of view.':
+            !lens?'Incomplete setup. Avoid assuming a usable field of view.':'Saved optics — '+aperture+' mm aperture, '+scope[1]+
             ' mm native focal length, '+lens[0]+' mm eyepiece. '+barlowLabel(setup)+'. Current view '+optics.mag.toFixed(1)+'×.',
-        eligible.length?'Favor objects suited to these combinations. '+eligible.join(' / ')+'.':'No eyepiece pairing passed the comparison filters. Avoid assuming a usable field of view.',
+        !scope?'':eligible.length?'Favor objects suited to these combinations. '+eligible.join(' / ')+'.':'No eyepiece pairing passed the comparison filters. Avoid assuming a usable field of view.',
         full?'My 32-target draft is full. Propose a separate replacement for review.':
             slots.length?'Suggest additions only. Keep the existing order and avoid repeating any draft object.':'Build a short observing sequence.',
         slots.length?'Current draft in order — '+slots.join(', ')+'.':'',

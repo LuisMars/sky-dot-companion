@@ -51,7 +51,7 @@ async function skyBrightness(browser){
     assert.equal((await current()).value,18.5);
     await p.reload();
     assert.deepEqual(await current(),{value:18.5,from:'user'});
-    assert.deepEqual((await rows()).map(s=>s.sky),[{value:18.5,from:'user'},{value:21.4,from:'user'}]);
+    assert.deepEqual((await rows()).map(s=>s.sky),[{value:18.5,from:'user'},{value:21.37,from:'user'}]);
     for(const [value,word] of [[18.9,'city'],[19,'suburban'],[20.4,'suburban'],[20.5,'rural'],[21.4,'rural'],[21.5,'dark'],[15,'city'],[22.1,'dark']]){
         await set(value);
         assert.equal(await line(),'Sky brightness '+value.toFixed(1)+', '+word+' sky');

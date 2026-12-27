@@ -139,7 +139,15 @@ const trial=(row,iso,more)=>{
 const galaxy=['Galaxy','',4,4,0,80];
 // A deep kind needs 60 minutes without a bright Moon.
 assert.equal(trial(galaxy,'2027-01-07T20:00Z').reason,null);
-assert.equal(trial(galaxy,'2027-01-07T20:00Z',{duration:55/60}).reason,'moonlight');
+assert.equal(trial(galaxy,'2027-01-07T20:00Z',{duration:55/60}).reason,null,'no Moon, so nothing to blame it for');
+// Usable for 40 minutes: a verdict only when the bright Moon takes some of them.
+assert.equal(trial(galaxy,'2027-01-07T20:00Z',{duration:40/60}).reason,null);
+assert.equal(trial(galaxy,'2027-01-13T19:00Z',{duration:40/60}).reason,'moonlight');
+// M74 sets during that session, 50 usable minutes under a 0% Moon.
+const setting=night.assess(id('M74'),session('2027-01-07T23:00Z'));
+assert(setting.spans.length && setting.spans.every(span=>!span.moon));
+assert(setting.spans.at(-1).end-setting.spans[0].start<60*minute,'M74 is usable for under an hour');
+assert.equal(setting.reason,null,'M74 on 8 January');
 // The Moon is up both evenings: 21% lit on 12 January, 29% on 13 January.
 const thin=trial(galaxy,'2027-01-12T19:00Z');
 assert.equal(thin.reason,null);
@@ -341,4 +349,29 @@ for(const [table,target,more,current] of [[circle,1,oslo,'always'],[rows,id('M51
 assert.equal(night.season(id('Jupiter'),hours),null);
 assert.equal(night.season(id('M42'),{...hours,site:null}),null);
 assert.equal(night.season(id('M42'),{...hours,clock:[12,0]}),null);
+// Tonight: when the Sun reaches -18 in the coming night, else -12, else now.
+const london=[5151,-13],quarter15=15*minute,ceil=time=>Math.ceil(time/quarter15)*quarter15;
+const nightfall=(time,site,level)=>{
+    const sun=t=>makePlanner(rows).solarAltitude(t,site);
+    const t=night.tonight(at(time),site);
+    assert(sun(t)<=level && sun(t-5*minute)>level,time+' starts '+new Date(t).toISOString()+' at '+sun(t).toFixed(1));
+    return t;
+};
+const june=nightfall('2027-06-10T13:00Z',london,-12);
+assert(june>at('2027-06-10T21:00Z') && june<at('2027-06-11T00:00Z'),'London, 10 June');
+assert.equal(night.tonight(at('2027-06-10T23:30Z'),london),at('2027-06-10T23:30Z'),'already below -12');
+// 07:00 and 06:30 in Madrid in winter: the Sun reaches -18 again in the evening.
+for(const time of ['2027-01-05T06:00Z','2027-01-05T05:30Z']){
+    const next=nightfall(time,madrid,-18);
+    assert(next>at('2027-01-05T18:00Z') && next<at('2027-01-05T19:00Z'),time);
+}
+assert.equal(night.tonight(at('2027-01-05T04:07Z'),madrid),ceil(at('2027-01-05T04:07Z')),'over an hour of darkness left');
+assert.equal(night.tonight(at('2027-01-04T23:00Z'),madrid),at('2027-01-04T23:00Z'));
+assert(night.tonight(at('2027-01-04T17:30Z'),madrid)>at('2027-01-04T18:00Z'),'evening twilight waits for -18');
+// 65 N in June: not even -12.
+for(const time of ['2027-06-10T12:02Z','2027-06-10T23:02Z'])
+    assert.equal(night.tonight(at(time),[6500,2500]),ceil(at(time)),time);
+assert.equal(night.tonight(at('2027-06-10T12:02Z'),null),ceil(at('2027-06-10T12:02Z')));
+// Good targets and their total, solar system objects left out.
+assert.deepEqual(night.tally([{reason:null},{reason:'faint'},null]),{good:1,total:2});
 console.log('night ok');

@@ -19,6 +19,7 @@ function makeNight(rows,sizes,planner){
         pointMargin:0.5, extendedMargin:1.5,
         // A deep kind needs sky >= surface - surfaceOffset - surfaceBonus*max(0, bonusMag - mag).
         surfaceOffset:2.3, surfaceBonus:1.2, bonusMag:6,
+        nightDark:3600000, // Darkness left before dawn for tonight to start now, ms.
         seasonStep:900000, // Altitude sampling interval within an evening, ms.
         seasonDarkStep:300000, // Darkness is finer: a few minutes decide whether an evening counts.
         seasonMinutes:60, // Usable time which makes an evening good, or all the dark time if shorter.
@@ -56,6 +57,29 @@ function makeNight(rows,sizes,planner){
     function darkness(time,site){
         const alt=planner.solarAltitude(time,site);
         return alt<=-18?'full':alt<=-12?'late':'none';
+    }
+    // When tonight starts, rounded up to a quarter hour once it has. The night, from one
+    // local noon to the next, counts from the Sun at -18 degrees, or at -12 if it never
+    // gets to -18. With under an hour of that darkness left, the next night is meant.
+    // Without either darkness, or without a site, tonight starts now.
+    function tonight(time,site){
+        const now=Math.ceil(time/900000)*900000;
+        if(!site)return now;
+        const day=86400000,east=site[1]/36000*day;
+        const noon=Math.floor((time+east-day/2)/day)*day+day/2-east;
+        for(const from of [noon,noon+day])for(const level of [-18,-12]){
+            let first=null,end=null;
+            for(let t=Math.ceil(from/limits.step)*limits.step;t<from+day;t+=limits.step){
+                if(planner.solarAltitude(t,site)>level)continue;
+                first??=t;
+                end=t+limits.step;
+            }
+            if(first===null)continue;
+            if(time<first)return first;
+            if(end-time>=limits.nightDark)return now;
+            break; // This night is over: look at the next one.
+        }
+        return now;
     }
     // sky is the sky brightness in magnitudes per square arcsecond, aperture is in mm.
     // Magnitudes to spare under this sky and aperture. Negative is too faint.
@@ -97,7 +121,7 @@ function makeNight(rows,sizes,planner){
         if(kind===1 || !site)return null;
         const deep=limits.deepKinds.includes(kind);
         const spans=[];
-        let above=false,best=null,peak=null,clear=0,previous=null;
+        let above=false,best=null,peak=null,usable=0,clear=0,previous=null;
         for(const sample of samples(site,start,duration)){
             const alt=sample.at(id).alt;
             above=above || alt>=floor;
@@ -108,7 +132,9 @@ function makeNight(rows,sizes,planner){
             if(previous && previous.up===sample.up && previous.glare===sample.glare){
                 spans[spans.length-1].end=sample.until;
             }else spans.push({start:sample.time,end:sample.until,moon:sample.glare});
-            if(!sample.glare)clear+=(sample.until-sample.time)/60000;
+            const minutes=(sample.until-sample.time)/60000;
+            usable+=minutes;
+            if(!sample.glare)clear+=minutes;
             previous=sample;
             if(!best || alt>peak){best=sample;peak=alt;}
         }
@@ -119,8 +145,14 @@ function makeNight(rows,sizes,planner){
             const apart=separation(ra,dec,best.moon.ra,best.moon.dec);
             if(apart<limits.moonNear)return verdict('near-moon',`Moon ${Math.round(apart)}° away`);
         }
-        if(deep && clear<limits.deepMinutes)return verdict('moonlight','Moonlight will hide faint detail');
+        // Only when the Moon takes time away: a short window alone is not its fault.
+        if(deep && clear<Math.min(limits.deepMinutes,usable))return verdict('moonlight','Moonlight will hide faint detail');
         return verdict(null,'');
+    }
+    // Verdicts which are good, out of all of them. Moving bodies have none.
+    function tally(verdicts){
+        const judged=verdicts.filter(Boolean);
+        return {good:judged.filter(v=>!v.reason).length,total:judged.length};
     }
     const localDate=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
     // Hours the site's solar time is ahead of the local clock. 3 hours or less count as none.
@@ -168,10 +200,10 @@ function makeNight(rows,sizes,planner){
             let fullDark=bar.length>0;
             for(let time=local(i,12);!fullDark && time<local(i+1,12);time+=limits.step)
                 fullDark=darkness(time,site)==='full';
-            const verdicts=ids.map(id=>assess(id,{site,start:begins,duration,floor,aperture,sky})).filter(Boolean);
+            const verdicts=ids.map(id=>assess(id,{site,start:begins,duration,floor,aperture,sky}));
             const lit=litAtMidnight(i);
             return {date,start:begins,bar,darkHours:Math.round(dark/3600000),moonHours:Math.round(moonlit/3600000),
-                good:verdicts.filter(v=>!v.reason).length,total:verdicts.length,fullDark,
+                ...tally(verdicts),fullDark,
                 newMoon:lit<litAtMidnight(i-1) && lit<litAtMidnight(i+1)};
         });
     }
@@ -232,6 +264,6 @@ function makeNight(rows,sizes,planner){
         }
         return good===null?null:{state:good?'always':'never',date:null};
     }
-    return {moonUp:limits.moonUp,moon,separation,darkness,headroom,tooFaint,assess,shift,evening,start,nights,season};
+    return {moonUp:limits.moonUp,moon,separation,darkness,tonight,headroom,tooFaint,assess,tally,shift,evening,start,nights,season};
 }
 if(typeof module!=='undefined')module.exports=makeNight;

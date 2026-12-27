@@ -63,7 +63,7 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     const offered=await candidates();
     assert.deepEqual(offered,await p.evaluate(()=>{
         const {value:sky}=currentSky();
-        const list=finder.suggest({site,start:defaultStart(),duration:3,floor:20,aperture:200,sky,exclude:seen.ids()});
+        const list=finder.suggest({site,start:defaultStart(),duration:3,floor:20,aperture:150,sky,exclude:seen.ids()});
         let stars=0,others=0;
         return list.filter(o=>catalog[o.id][2]===0?stars++<10:others++<22).map(o=>catalog[o.id][0]);
     }));
@@ -104,7 +104,7 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
                 for(let m=0;m<=180;m+=5)peak=Math.max(peak,planner.horizontal(session.start+m*60000,site)(id).alt);
                 return Math.round(peak);
             };
-            const usable=night.assess(planner.resolve(['Vega'])[0],{...session,site,aperture:200,sky:currentSky().value}).peak;
+            const usable=night.assess(planner.resolve(['Vega'])[0],{...session,site,aperture:150,sky:currentSky().value}).peak;
             const notes=[...document.querySelectorAll('#reviewTargets small')].map(e=>e.textContent);
             const result={notes,usable:Math.round(usable),vega:hourly('Vega'),m13:hourly('M13')};
             applyHours(null);

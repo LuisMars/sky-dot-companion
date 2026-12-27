@@ -8,9 +8,9 @@
     let key='',still='',base='',place='',pages=1,hidden=0,pending=false,focus=-1,addedAll=false;
     function inputs(){
         // Without saved gear, assume a telescope and say nothing about eyepieces.
-        const scope=stored(gearKey,null) && Equipment.deviceScope(kit,kit.active);
+        const scope=observingScope();
         return {site,start:session?.start??tonightStart(),duration:session?.duration??3,floor:session?.floor??20,
-            aperture:scope?scope[0]:150,sky:currentSky().value,gear:!!scope};
+            aperture:observingAperture(),sky:currentSky().value,gear:!!scope};
     }
     // Without saved hours the start follows the clock, so it is not part of base.
     const keys=(context,ids)=>{
@@ -123,7 +123,7 @@
         const list=hidesSeen() && ids.size?finder.suggest({...context,exclude:new Set([...saved,...ids])}):every;
         const logged=seen.logged();
         const shown=list.slice(0,list.first+8*(pages-1));
-        const day=session?dayLabel(context.start):'Tonight';
+        const day=session?sessionDay(context.start):'Tonight';
         $('tonightTitle').textContent=day+(context.gear?' with your '+context.aperture+' mm':'');
         $('tonightGear').hidden=context.gear;
         $('hideSeen').checked=hidesSeen();

@@ -288,7 +288,7 @@ async function planScreen(browser){
 
     // The Moon over the session.
     for(const [time,line] of [['2027-01-12T21:00',/^Moon 2\d% lit, sets 2[123]:\d\d$/],['2027-01-02T21:00',/^Moon 2\d% lit, down throughout$/],
-        ['2027-01-22T21:00',/^Moon (99|100)% lit, up throughout$/],['2027-01-07T21:00',/^New Moon$/]]){
+        ['2027-01-22T21:00',/^Moon (99|100)% lit, up throughout$/],['2027-01-07T21:00',/^Moon 0% lit, down throughout$/]]){
         await set(time);
         assert.match(await moonLine(),line,time);
     }
@@ -373,11 +373,11 @@ async function planScreen(browser){
     // Sorting and the summary count dark, usable time, not altitude alone.
     await plan(['M31','M45']);
     await set('2026-12-27T17:00','20°','2');
-    assert.equal(await page.textContent('#sessionSummary'),'0 of 2 usable during the session');
+    assert.equal(await page.textContent('#sessionSummary'),'0 of 2 targets suit these hours');
     // M13 sets before dark: above 20° earlier than Altair, but never usable.
     await plan(['M13','Altair']);
     await set('2026-12-27T17:00');
-    assert.equal(await page.textContent('#sessionSummary'),'1 of 2 usable during the session');
+    assert.equal(await page.textContent('#sessionSummary'),'1 of 2 targets suits these hours');
     await option('settingFirst');
     assert.deepEqual((await rows()).map(r=>r.name),['Altair','M13']);
 
@@ -517,10 +517,10 @@ async function seasons(browser){
             if(next.matches('.season'))return next.textContent;
         return null;
     }));
-    assert.match(under[0],/^Best from now to \d+ (March|April)$/);
+    assert.match(under[0],/^Best until \d+ (March|April)$/);
     assert.match(under[1],/^Not yet, from \d+ April in your hours$/);
-    assert.match(under[2],/^Best from now to \d+ (February|March)$/);
-    assert.match(under[3],/^Best from now to \d+ (March|April)$/);
+    assert.match(under[2],/^Best until \d+ (February|March)$/);
+    assert.match(under[3],/^Best until \d+ (March|April)$/);
     assert.deepEqual(under.slice(4),[null,null]);
     assert.equal(await lines.count(),4);
     assert.equal(await buttons.count(),4);
@@ -545,6 +545,7 @@ async function seasons(browser){
     // Quiet text, still a full tap target, close to its window line.
     await plan(['M42','M13','M31']);
     await set('2027-01-05T21:00');
+    await page.mouse.move(0,0);
     const look=await buttons.first().evaluate(button=>{
         const style=getComputedStyle(button),box=button.getBoundingClientRect();
         const above=button.previousElementSibling.getBoundingClientRect(),below=button.nextElementSibling.getBoundingClientRect();
