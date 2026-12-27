@@ -75,7 +75,7 @@ The daylight, twilight and night estimates use the [US Naval Observatory solar c
 
 ### Choose a night
 
-Open **Set hours**. With no hours saved, it starts at tonight's nightfall for three hours, or now if it is already dark. Tonight starts when the Sun reaches 18° below the horizon. In summer, where it never gets that low, tonight starts at 12° below, and where it never gets there either, now. With under an hour of darkness left before dawn, tonight means the next nightfall. Under the hours are 14 nights, and **Show more** adds 14.
+Open **Set hours**. With no hours saved, it starts at tonight's nightfall for three hours, or now if it is already dark. Tonight starts when the Sun reaches 18° below the horizon. In summer, where it never gets that low, tonight starts at 12° below, and where it never gets there either, now. Past the middle of the night's darkness, with under an hour of it left, tonight means the next nightfall. Under the hours are 14 nights, and **Show more** adds 14.
 
 Each night has a bar from 18:00 to 07:00 at the site. It marks full darkness and shows which part of it has the Moon up and more than a quarter lit. With targets in your plan, "3 of 5" means three of five have no note under [Ratings](#ratings) in your hours. Solar system objects are not counted. A row can also say **New Moon** or **No full darkness**. Picking a night changes the date and keeps your start time, duration and altitude. Nothing changes in the plan until you tap **Set hours**.
 
@@ -91,7 +91,7 @@ A target gets a note when something is in the way: below your minimum altitude, 
 
 ### Seasons
 
-With hours set, a target can show a line such as "Best from now to 20 February", "Last good evenings, until 20 January" or "Not yet, from 15 April in your hours". It looks at your start time, duration and minimum altitude over a year and ignores the Moon. For hours on a later date, the year starts at that evening and the first line reads "Best until 20 February". Otherwise it starts today. Tap a line with a date to open **Set hours** on that evening.
+With hours set, a target can show a line such as "Best from now to 20 February", "Last good evenings, until 20 January" or "Not yet, from 15 April in your hours". It looks at your start time, duration and minimum altitude over a year and ignores the Moon. For hours on a later date, the year starts at that evening and the first line reads "Best until 20 February". Otherwise it starts today. A target without a note under [Ratings](#ratings) shows no "Not yet" line, since it is up in your hours. Tap a line with a date to open **Set hours** on that evening.
 
 ## Suggestions for your site
 

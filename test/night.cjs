@@ -368,6 +368,11 @@ for(const time of ['2027-01-05T06:00Z','2027-01-05T05:30Z']){
 assert.equal(night.tonight(at('2027-01-05T04:07Z'),madrid),ceil(at('2027-01-05T04:07Z')),'over an hour of darkness left');
 assert.equal(night.tonight(at('2027-01-04T23:00Z'),madrid),at('2027-01-04T23:00Z'));
 assert(night.tonight(at('2027-01-04T17:30Z'),madrid)>at('2027-01-04T18:00Z'),'evening twilight waits for -18');
+// London, 21 May: 50 minutes of full darkness, 23:35 to 00:25 UTC. Its first half is tonight,
+// past the middle it is the next night.
+assert.equal(night.tonight(at('2027-05-21T23:40Z'),london),at('2027-05-21T23:45Z'),'first half');
+const nextNight=nightfall('2027-05-22T00:05Z',london,-12);
+assert(nextNight>at('2027-05-22T20:00Z') && nextNight<at('2027-05-23T00:00Z'),'second half');
 // 65 N in June: not even -12.
 for(const time of ['2027-06-10T12:02Z','2027-06-10T23:02Z'])
     assert.equal(night.tonight(at(time),[6500,2500]),ceil(at(time)),time);

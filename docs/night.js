@@ -60,7 +60,8 @@ function makeNight(rows,sizes,planner){
     }
     // When tonight starts, rounded up to a quarter hour once it has. The night, from one
     // local noon to the next, counts from the Sun at -18 degrees, or at -12 if it never
-    // gets to -18. With under an hour of that darkness left, the next night is meant.
+    // gets to -18. Past the middle of that darkness with under an hour of it left, the next
+    // night is meant.
     // Without either darkness, or without a site, tonight starts now.
     function tonight(time,site){
         const now=Math.ceil(time/900000)*900000;
@@ -76,7 +77,7 @@ function makeNight(rows,sizes,planner){
             }
             if(first===null)continue;
             if(time<first)return first;
-            if(end-time>=limits.nightDark)return now;
+            if(end-time>=limits.nightDark || time<(first+end)/2)return now;
             break; // This night is over: look at the next one.
         }
         return now;
