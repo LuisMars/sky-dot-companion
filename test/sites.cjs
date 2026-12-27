@@ -310,6 +310,10 @@ async function skyBrightness(browser){
             assert(tiles.length && tiles.every(t=>t===new URL(url).origin+'/'));
             assert(await fits());
             await p.waitForFunction(()=>!document.querySelector('#usePin').disabled);
+            // The light layer is off until asked for, and the notice says where its data comes from.
+            assert(!await p.isChecked('#lightLayer'));
+            assert.equal(await p.locator('#landMap canvas.leaflet-tile').count(),0);
+            assert.match(await p.textContent('#mapNotice'),/own host, only by 5 degree area/);
             await click('closeMap');
             assert.equal(await pair(),'40.42, -3.70');
             await click('openMap');

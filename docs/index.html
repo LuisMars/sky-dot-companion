@@ -23,6 +23,7 @@
 <script defer src="sizes.js"></script>
 <script defer src="night.js?v=029-5"></script>
 <script defer src="leaflet/leaflet.js"></script>
+<script defer src="brightness.js?v=029-5"></script>
 <script defer src="sites.js?v=029-5"></script>
 <script defer src="equipment.js?v=029-5"></script>
 <script defer src="gear-sync.js?v=029-5"></script>
@@ -246,7 +247,7 @@
     <button id="openMap">Pick on map</button>
   </div>
   <div class="note" id="permission" role="status"></div>
-  <p class="note" id="mapNotice">The map shares the area you view with OpenStreetMap.</p>
+  <p class="note" id="mapNotice">The map shares the area you view with OpenStreetMap. Light pollution data comes from this site’s own host, only by 5 degree area.</p>
   <dialog id="mapPanel" aria-labelledby="mapTitle">
     <div class="field"><h2 id="mapTitle">Observing site</h2><button id="closeMap">Cancel</button></div>
     <div id="mapFrame"><div id="landMap" aria-label="Observing site map"></div></div>
@@ -254,7 +255,13 @@
       <feColorMatrix type="matrix" values="-.27 -.51 -.12 0 .92  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
     </filter></svg>
     <div id="mapCredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+    <div id="skyCredit" hidden><a target="_blank" rel="noopener noreferrer"></a></div>
     <p id="mapHelp" role="status"></p>
+    <p id="mapSky" role="status"></p>
+    <div id="mapLight">
+      <label class="check"><input type="checkbox" id="lightLayer">Light pollution</label>
+      <span class="note" id="lightLegend" hidden>Darker areas have darker skies.</span>
+    </div>
     <button class="primary" id="usePin" disabled>Use this site</button>
   </dialog>
   <label for="pair">City, coordinates or map link</label>
@@ -275,6 +282,7 @@
   <p id="gps" role="status"></p>
   <div id="activeSite" hidden><span id="sitePersistence">Current site</span><div id="position" tabindex="-1" aria-live="polite"></div>
     <div id="skyRow"><span id="skyValue"></span><button id="changeSky" aria-haspopup="dialog">Change</button></div>
+    <p class="note" id="skyEstimate" role="status"></p>
   </div>
   <dialog class="taskDialog" id="skyDialog" aria-labelledby="skyDialogTitle">
     <div class="dotHeading"><h2 id="skyDialogTitle">Sky brightness</h2><button data-close autofocus>Close</button></div>

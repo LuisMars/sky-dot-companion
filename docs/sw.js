@@ -8,7 +8,7 @@ const entry=root+'?v='+release;
 const urls=[entry,'NOTICE.md','licenses/AstroHopper.md','LICENSE','controls.js?v='+release,'phone-qr.png','rear-dock.svg','dot-link.js?v='+release,'nearby.js?v='+release,'backup.js?v='+release,'dot-host.js?v='+release,'assembly.js?v='+release,'three/three.module.min.js','three/three.core.min.js','mount.js?v='+release,'measure.js?v='+release,'app.js?v='+release,'sites.js?v='+release,'style.css?v='+release,
     'equipment.js?v='+release,'gear-sync.js?v='+release,'equipment.schema.json','leaflet/leaflet.js','leaflet/leaflet.css',
     'catalog.js','sizes.js','cities.json','qrcode.js','sky-dot.svg','manifest.webmanifest',
-    ...[16,32,180,192,512].map(n=>'sky-dot-'+n+'.png'),'theme.js','planner.js?v='+release,'night.js?v='+release].map(x=>new URL(x,root).href);
+    ...[16,32,180,192,512].map(n=>'sky-dot-'+n+'.png'),'theme.js','planner.js?v='+release,'night.js?v='+release,'brightness.js?v='+release].map(x=>new URL(x,root).href);
 self.addEventListener('install',event=>{
     event.waitUntil((async()=>{
         const cache=await caches.open(version);

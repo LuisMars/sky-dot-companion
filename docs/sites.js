@@ -95,9 +95,11 @@ function openSiteMap(current,apply){
         update();
     });
     tiles.addTo(map);
+    const stopShading=showLightPollution(map);
     const size=new ResizeObserver(()=>map.invalidateSize());
     size.observe($('landMap'));
     panel.onclose=()=>{
+        stopShading();
         size.disconnect();
         map.remove();
         accept.onclick=null;
@@ -111,6 +113,64 @@ function openSiteMap(current,apply){
             panel.close();
         }
     };
+}
+
+// The light pollution overlay, its credit and the estimate for the crosshair.
+function showLightPollution(map){
+    const box=$('lightLayer'), line=$('mapSky'), credit=$('skyCredit'), link=credit.querySelector('a');
+    const key=storageKey+':lightLayer';
+    let layer=null, run=0;
+    async function estimate(){
+        const mine=++run;
+        if(!layer || map.getZoom()<6){
+            line.textContent=layer?'Zoom in to see light pollution':'';
+            return;
+        }
+        const center=map.getCenter();
+        const found=await Brightness.lookup([center.lat,center.lng]);
+        if(mine!==run)return;
+        line.textContent=found?skyLabel(found.value)+', estimated':noEstimate;
+    }
+    async function cite(){
+        const info=await Brightness.source();
+        if(!layer || !info)return;
+        link.textContent='Light pollution: '+info.name+(info.year?', data from '+info.year:'');
+        link.title=String(info.credit || '');
+        if(/^https:\/\//i.test(info.url))link.href=info.url;
+        else link.removeAttribute('href');
+        credit.hidden=false;
+    }
+    function show(){
+        $('mapPanel').classList.toggle('shaded',box.checked);
+        $('lightLegend').hidden=!box.checked;
+        credit.hidden=true;
+        if(box.checked){
+            layer=Brightness.layer().addTo(map);
+            cite();
+        } else if(layer){
+            layer.remove();
+            layer=null;
+        }
+        estimate();
+    }
+    try{box.checked=localStorage.getItem(key)==='on';}catch{box.checked=false;}
+    box.onchange=()=>{
+        try{localStorage.setItem(key,box.checked?'on':'off');}catch{ /* Kept until the page closes. */ }
+        show();
+    };
+    map.on('moveend',estimate);
+    show();
+    return ()=>{
+        run++;
+        box.onchange=null;
+        layer=null;
+    };
+}
+
+const noEstimate='No estimate here. Set it yourself.';
+function skyLabel(value){
+    const word=value<19?'city':value<20.5?'suburban':value<21.5?'rural':'dark';
+    return 'Sky brightness '+value.toFixed(1)+', '+word+' sky';
 }
 
 // Sky brightness is in mag/arcsec² at the zenith. Bortle is only the observer's own note.
