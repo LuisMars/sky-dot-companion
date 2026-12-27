@@ -322,10 +322,11 @@ async function planScreen(browser){
     // After midnight and in the morning, no last date which has passed.
     await plan(['M2']);
     await set('2027-01-02T19:00');
-    for(const [now,line] of [['2027-01-02T09:00',/^Last good evenings, until 2 January$/],['2027-01-03T01:00',/^Not yet, from/],
-        ['2027-01-03T09:00',/^Not yet, from/]]){
+    // M2 is up in these hours, so once its last evening has passed there is no line at all.
+    for(const [now,line] of [['2027-01-02T09:00','Last good evenings, until 2 January'],['2027-01-03T01:00',null],
+        ['2027-01-03T09:00',null]]){
         await page.evaluate(now=>{window.now=new Date(now).getTime();renderPlan();},now);
-        assert.match((await seasons())[0],line,now);
+        assert.equal((await seasons())[0],line,now);
     }
     await page.evaluate(()=>{window.now=Date.parse('2026-12-27T18:00:00Z');});
 
@@ -335,10 +336,11 @@ async function planScreen(browser){
     const clock=time=>page.evaluate(time=>{window.now=new Date(time).getTime();},time);
     const tick=()=>page.evaluate(()=>refresh());
     const wake=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-    const current=async()=>(await seasons())[0].startsWith('Not yet');
+    // Redrawn for the new date: M2 loses its line.
+    const current=()=>page.evaluate(()=>!document.getElementById('season'+planner.resolve(['M2'])[0]));
     const before=async()=>{await clock('2027-01-02T09:00');await page.evaluate(()=>renderPlan());assert(!await current());};
     const later=()=>clock('2027-01-03T09:00');
-    const settled=async label=>{await page.waitForFunction(()=>document.querySelector('#saved .season').textContent.startsWith('Not yet'),null,{timeout:2000}).catch(()=>{});assert(await current(),label);};
+    const settled=async label=>{await page.waitForFunction(()=>!document.getElementById('season'+planner.resolve(['M2'])[0]),null,{timeout:2000}).catch(()=>{});assert(await current(),label);};
     for(const [label,wakeUp] of [['timer',tick],['visibility',wake]]){
         await before();await later();await wakeUp();
         assert(await current(),label);

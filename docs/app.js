@@ -1185,8 +1185,10 @@ function renderSequence(){
             verdict.textContent=found.text;
             fragment.append(verdict);
         }
-        // A verdict about height or darkness already says why it is never high enough.
-        const season=found?.reason==='low' && seasonOf(id)?.state==='never'?null:seasonLine(id);
+        // A verdict about height or darkness already says why it is never high enough, and a
+        // target without a verdict is up: "Not yet" would deny it.
+        const state=seasonOf(id)?.state;
+        const season=found && (found.reason==='low' && state==='never' || !found.reason && state==='later')?null:seasonLine(id);
         if(season)fragment.append(season);
         if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
         if(editingOrder && saved.size>1){

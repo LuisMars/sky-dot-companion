@@ -95,6 +95,24 @@ const madrid='40.42,-3.70';
             await hoursAt(page,'2027-01-02T23:00');
             assert.equal((await seasonLines(page))[0],later);
         },
+        async 'no later season under a target which is up'(){
+            const page=await open('2027-01-12T18:00:00Z');
+            await page.evaluate(()=>setSky(20,'user'));
+            await plan(page,['M31','Arcturus','M13']);
+            await hoursAt(page,'2027-01-13T00:30');
+            const under=await page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
+                const found={};
+                for(let next=row.nextElementSibling;next && !next.matches('.object');next=next.nextElementSibling){
+                    if(next.matches('.verdict'))found.verdict=next.textContent;
+                    if(next.matches('.season'))found.season=next.textContent;
+                }
+                return found;
+            }));
+            assert.deepEqual(under.slice(0,2),[{},{}],'M31 and Arcturus are up');
+            // With a verdict the line stays.
+            assert.equal(under[2].verdict,'Below 20° in these hours');
+            assert.match(under[2].season,/^Not yet, from \d+ \w+ in your hours$/);
+        },
         async 'a start after midnight is named by its evening'(){
             const page=await open('2026-12-27T18:00:00Z');
             await plan(page,['M42']);
