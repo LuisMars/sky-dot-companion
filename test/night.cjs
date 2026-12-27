@@ -221,4 +221,37 @@ assert(seventh.bar.every(part=>!part.moon));
 const north=night.nights({...picks,site:[6000,-370],first:'2027-06-20',count:3});
 assert(north.every(row=>!row.fullDark && !row.bar.length));
 assert.deepEqual(night.nights({...picks,site:null}),[]);
+// Far from the browser's clock the night window follows the site's solar time.
+const santiago=[-3345,-7067],tokyo=[3568,13969],december=at('2026-12-27T18:00Z');
+assert.equal(night.shift(madrid,december),0);
+assert.equal(night.shift(madrid,at('2027-06-20T12:00Z')),0);
+assert.equal(night.shift(santiago,december),-6);
+assert.equal(night.shift(tokyo,december),8);
+assert.equal(night.shift([0,6000],december),0,'3 hours change nothing');
+assert.equal(night.shift([0,6100],december),3,'just over 3 hours');
+assert.equal(night.shift(null,december),0);
+// Site noon divides the evenings.
+assert.equal(local(night.start('2026-12-27',[2,30],-6)),'2026-12-28 02:30');
+assert.equal(local(night.start('2026-12-27',[18,0],-6)),'2026-12-27 18:00');
+assert.equal(local(night.start('2026-12-27',[17,0],-6)),'2026-12-28 17:00');
+assert.equal(local(night.start('2026-12-27',[10,0],8)),'2026-12-27 10:00');
+assert.equal(local(night.start('2026-12-27',[3,0],8)),'2026-12-28 03:00');
+for(const [when,shift,date] of [['2026-12-28 02:30',-6,'2026-12-27'],['2026-12-27 17:59',-6,'2026-12-26'],
+    ['2026-12-27 19:00',8,'2026-12-27'],['2026-12-27 03:59',8,'2026-12-26'],['2026-12-28 00:30',0,'2026-12-27']])
+    assert.equal(night.evening(Date.parse(when.replace(' ','T')),shift),date,when+' at '+shift);
+for(const [name,site,clock,target,first] of [['Santiago',santiago,[2,30],'Canopus','2026-12-28 00:00'],
+    ['Tokyo',tokyo,[19,0],'Arcturus','2026-12-27 10:00']]){
+    const [row]=night.nights({...picks,site,clock,ids:[planner.resolve([target])[0]],count:1,shift:night.shift(site,december)});
+    assert.equal(row.date,'2026-12-27',name);
+    assert.deepEqual([row.good,row.total,row.fullDark],[1,1,true],name);
+    // The bar is whole: the night starts and ends inside the shifted window.
+    assert(row.bar[0].from>0 && row.bar[row.bar.length-1].to<1,name+' '+JSON.stringify(row.bar));
+    const middle=Date.parse(first.replace(' ','T'))+(row.bar[0].from+row.bar[0].to)/2*13*3600000;
+    assert.equal(night.darkness(middle,site),'full',name);
+    assert.deepEqual(night.nights({...picks,site,clock,count:1}),night.nights({...picks,site,clock,count:1,shift:night.shift(site)}));
+}
+// Dark hours for screen readers, and how many of them have the Moon.
+assert(list[0].darkHours>=10 && list[0].darkHours<=11 && list[0].moonHours>0 && list[0].moonHours<=list[0].darkHours);
+assert.equal(seventh.moonHours,0);
+assert.deepEqual([north[0].darkHours,north[0].moonHours],[0,0]);
 console.log('night ok');

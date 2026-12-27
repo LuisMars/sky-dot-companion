@@ -114,22 +114,43 @@ function makeNight(rows,sizes,planner){
         return verdict(null,'');
     }
     const localDate=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-    // Evenings from first ('YYYY-MM-DD') in local time. clock is the start time,
-    // on the next calendar day when before noon. Targets are ids, the rest is as in assess.
-    function nights({ids,site,first,count,clock:[hour,minute],duration,floor,aperture,sky}){
+    // Hours the site's solar time is ahead of the local clock. 3 hours or less count as none.
+    function shift(site,time=Date.now()){
+        if(!site)return 0;
+        const hours=site[1]/1500+new Date(time).getTimezoneOffset()/60;
+        return Math.abs(hours)>3?Math.round(hours):0;
+    }
+    // An evening runs from the site's noon to the next one. Times are local wall-clock times.
+    function evening(time,shift){
+        const d=new Date(time);
+        return localDate(new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+shift-12,d.getMinutes()));
+    }
+    // The start on the clock [h,m] in the evening of date ('YYYY-MM-DD').
+    function start(date,[hour,minute],shift){
+        const [year,month,day]=date.split('-').map(Number);
+        const later=Math.ceil((12-shift-hour-minute/60)/24);
+        return new Date(year,month-1,day+later,hour,minute).getTime();
+    }
+    // Evenings from first ('YYYY-MM-DD'). clock is the local start time.
+    // Targets are ids, the rest is as in assess.
+    function nights({ids,site,first,count,clock,duration,floor,aperture,sky,shift:ahead=shift(site)}){
         if(!site)return [];
         const [year,month,day]=first.split('-').map(Number);
-        const local=(i,h,m=0)=>new Date(year,month-1,day+i,h,m).getTime();
+        // An hour of the site's day, on the local clock.
+        const local=(i,h)=>new Date(year,month-1,day+i,h-ahead).getTime();
         const litAtMidnight=i=>moon(local(i+1,0),site).lit;
         return Array.from({length:count},(_,i)=>{
-            const start=local(hour<12?i+1:i,hour,minute);
+            const date=localDate(new Date(year,month-1,day+i,12));
+            const begins=start(date,clock,ahead);
             // Full darkness between 18:00 and 07:00, in parts with and without the Moon.
             const from=local(i,18),to=local(i+1,7),bar=[];
-            let previous=null;
+            let previous=null,dark=0,moonlit=0;
             for(let time=from;time<to;time+=limits.step){
                 if(darkness(time,site)!=='full'){previous=null;continue;}
                 const lunar=moon(time,site),glare=lunar.alt>=limits.moonUp && lunar.lit>limits.moonLit;
-                const end=(Math.min(time+limits.step,to)-from)/(to-from);
+                const until=Math.min(time+limits.step,to),end=(until-from)/(to-from);
+                dark+=until-time;
+                if(glare)moonlit+=until-time;
                 if(previous===glare)bar[bar.length-1].to=end;
                 else bar.push({from:(time-from)/(to-from),to:end,moon:glare});
                 previous=glare;
@@ -138,13 +159,13 @@ function makeNight(rows,sizes,planner){
             let fullDark=bar.length>0;
             for(let time=local(i,12);!fullDark && time<local(i+1,12);time+=limits.step)
                 fullDark=darkness(time,site)==='full';
-            const verdicts=ids.map(id=>assess(id,{site,start,duration,floor,aperture,sky})).filter(Boolean);
+            const verdicts=ids.map(id=>assess(id,{site,start:begins,duration,floor,aperture,sky})).filter(Boolean);
             const lit=litAtMidnight(i);
-            return {date:localDate(new Date(year,month-1,day+i,12)),start,bar,
+            return {date,start:begins,bar,darkHours:Math.round(dark/3600000),moonHours:Math.round(moonlit/3600000),
                 good:verdicts.filter(v=>!v.reason).length,total:verdicts.length,fullDark,
                 newMoon:lit<litAtMidnight(i-1) && lit<litAtMidnight(i+1)};
         });
     }
-    return {moon,separation,darkness,tooFaint,assess,nights};
+    return {moon,separation,darkness,tooFaint,assess,shift,evening,start,nights};
 }
 if(typeof module!=='undefined')module.exports=makeNight;

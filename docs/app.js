@@ -789,12 +789,16 @@ function lightAt(start){
     const nextDay=localInput(start).slice(0,10)!==localInput(transition).slice(0,10);
     return phase+(phase==='Night'?' · dawn ~':' · night ~')+localClock(transition)+(nextDay?' '+dayLabel(transition).slice(0,3):'');
 }
+const night=makeNight(catalog,sizes,planner);
+const siteShift=()=>night.shift(site,Date.now());
 function updateHourHint(){
     const t=new Date($('sessionStart').value).getTime();
     const light=Number.isFinite(t) && planner.sunlight(t,site);
     $('hoursHint').textContent=!site?'Choose a site to check daylight.':light?lightAt(t):'';
     $('startAtNight').hidden=!light || !light.transition || light.phase==='Night';
-    $('zoneNote').textContent='Times use '+Intl.DateTimeFormat().resolvedOptions().timeZone+'. Night starts when the Sun is 18° below the horizon. Moonlight and terrain can affect visibility.';
+    const shift=siteShift();
+    $('zoneNote').textContent='Times use '+Intl.DateTimeFormat().resolvedOptions().timeZone+'.'+
+        (shift?' This site is about '+Math.abs(shift)+' hours '+(shift<0?'behind':'ahead of')+' your clock.':'');
 }
 $('startAtNight').onclick=()=>{
     const light=planner.sunlight(new Date($('sessionStart').value).getTime(),site);
@@ -802,16 +806,14 @@ $('startAtNight').onclick=()=>{
     updateHourHint();
     renderNights();
 };
-// Nights listed under the hours. A row is the evening of its date, so a start
-// before noon belongs to the row of the day before.
-const night=makeNight(catalog,sizes,planner);
-let nightFirst='',nightCount=14,nightClock='';
+// Nights listed under the hours. A row is the evening of its date at the site,
+// so a start before the site's noon belongs to the row of the day before.
+let nightFirst='',nightCount=14;
 function addDays(date,n){
     const d=new Date(date+'T12:00');
     d.setDate(d.getDate()+n);
     return localInput(d.getTime()).slice(0,10);
 }
-const beforeNoon=time=>Number(time.slice(0,2))<12;
 function nightRow(){
     const row=document.createElement('label');
     row.className='nightRow';
@@ -825,26 +827,32 @@ function nightRow(){
 }
 // Rows are updated in place so that the focused radio stays.
 function renderNights(){
-    $('noNights').hidden=!!site;
-    $('nightList').hidden=!site;
+    const input=$('sessionStart'),valid=!!input.value && input.validity.valid;
+    $('noNights').hidden=!!site && valid;
+    $('noNights').textContent=site?'Enter a valid date to compare nights.':'Choose a site to compare nights.';
+    $('nightList').hidden=!site || !valid;
     if(!site){$('nightRows').replaceChildren();return;}
-    const input=$('sessionStart');
-    if(!input.value || !input.validity.valid)return;
-    const [date,time]=input.value.split('T');
-    const chosen=beforeNoon(time)?addDays(date,-1):date;
-    nightClock=time;
+    if(!valid){
+        for(const radio of $('nightRows').querySelectorAll('input'))radio.checked=false;
+        return;
+    }
+    const shift=siteShift(),clock=input.value.split('T')[1].split(':').map(Number);
+    const chosen=night.evening(new Date(input.value).getTime(),shift);
+    [...document.querySelector('.nightAxis div').children].forEach((label,i)=>{
+        label.textContent=localClock(new Date(2000,0,1,[18,24,31][i]-shift,i===1?30:0).getTime());
+    });
     if(!nightFirst || chosen<nightFirst || chosen>=addDays(nightFirst,nightCount)){
-        const today=localInput(Date.now()).slice(0,10);
+        const today=localInput(Date.now()+shift*3600000).slice(0,10);
         nightFirst=chosen>=today && chosen<addDays(today,14)?today:chosen;
         nightCount=14;
     }
     const list=$('nightRows');
-    const results=night.nights({ids:[...saved],site,first:nightFirst,count:nightCount,
-        clock:time.split(':').map(Number),duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10),
+    const results=night.nights({ids:[...saved],site,shift,first:nightFirst,count:nightCount,
+        clock,duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10),
         aperture:(Equipment.deviceScope(kit,kit.active) || [150])[0],sky:currentSky().value});
     while(list.children.length>results.length)list.lastChild.remove();
     $('nightTargets').hidden=!results[0].total;
-    results.forEach(({date,bar,good,total,fullDark,newMoon},i)=>{
+    results.forEach(({date,bar,good,total,fullDark,newMoon,darkHours,moonHours},i)=>{
         const row=list.children[i] || list.appendChild(nightRow());
         const [radio,day,track,count,note]=row.children;
         radio.value=date;
@@ -860,19 +868,22 @@ function renderNights(){
         count.textContent=total?good+' of '+total:'';
         note.textContent=!fullDark?'No full darkness':newMoon?'New Moon':'';
         note.hidden=!note.textContent;
-        radio.setAttribute('aria-label',[day.textContent,total?count.textContent+' targets':'',note.textContent].filter(Boolean).join(', '));
+        radio.setAttribute('aria-label',[day.textContent,total?count.textContent+' targets':'',note.textContent,
+            darkHours?'Moon up for '+moonHours+' of '+darkHours+' dark hour'+(darkHours===1?'':'s'):''].filter(Boolean).join(', '));
     });
 }
 $('moreNights').onclick=()=>{nightCount+=14;renderNights();};
 $('sessionForm').oninput=event=>{
-    // Choosing a night changes the date only. Nothing applies until Set hours.
-    if(event.target.name==='night'){
-        const time=$('sessionStart').value.split('T')[1] || nightClock;
-        $('sessionStart').value=addDays(event.target.value,beforeNoon(time)?1:0)+'T'+time;
-    }
     $('sessionProblem').textContent='';
+    // Choosing a night changes the date only, so the rows stay. Nothing applies until Set hours.
+    const choosing=event.target.name==='night';
+    if(choosing){
+        const time=$('sessionStart').value.split('T')[1];
+        const start=night.start(event.target.value,time.split(':').map(Number),siteShift());
+        $('sessionStart').value=localInput(start).slice(0,10)+'T'+time;
+    }
     updateHourHint();
-    renderNights();
+    if(!choosing)renderNights();
 };
 $('setSession').onclick=()=>{
     const raw=$('sessionStart').value;
@@ -1000,8 +1011,15 @@ function showPlanDetail(id){
     detail.showModal();
     detail.scrollTop=0;
 }
+// Without saved hours: tonight's nightfall, or now when it is already dark or does
+// not get fully dark within a day. A time previewed in Explore is kept.
+function defaultStart(){
+    const light=hours.value==='0' && planner.sunlight(Date.now(),site);
+    if(light && light.phase!=='Night' && light.transition)return light.transition;
+    return Math.ceil(previewTime()/(15*minute))*15*minute;
+}
 $('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>{
-    $('sessionStart').value=localInput(session?.start??Math.ceil(previewTime()/(15*minute))*15*minute);
+    $('sessionStart').value=localInput(session?.start??defaultStart());
     $('sessionHours').value=String(session?.duration??3);
     $('floorAlt').value=(session?.floor??20)+'°';
     $('sessionProblem').textContent='';

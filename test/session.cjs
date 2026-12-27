@@ -119,6 +119,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     console.log(width+' px · session, DST, windows, order, aim, clock and offline reopening passed');
  }
  await chooseNight(browser);
+ await otherSites(browser);
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
 
@@ -159,6 +160,28 @@ async function chooseNight(browser){
     assert.equal(await radios.count(),14);
     assert.equal((await texts())[0],'Sun 27 Dec');
     assert(await page.isHidden('#nightTargets'),'no counts for an empty plan');
+    // It is twilight: the default is tonight's nightfall.
+    const nightfall=await start();
+    assert.match(nightfall,/^2026-12-27T19:\d[05]$/);
+    assert(await page.evaluate(value=>{
+        const t=Date.parse(value);
+        return planner.solarAltitude(t,site)<=-18 && planner.solarAltitude(t-300000,site)>-18;
+    },nightfall));
+    assert.equal(await page.inputValue('#sessionHours'),'3');
+    assert(await page.isHidden('#startAtNight'));
+    assert.equal(await page.textContent('#zoneNote'),'Times use Europe/Madrid.');
+    assert(await page.evaluate(()=>document.querySelector('.nightKey').compareDocumentPosition(document.getElementById('zoneNote'))&Node.DOCUMENT_POSITION_FOLLOWING));
+    const chips=await page.locator('#sessionHoursChoices button').evaluateAll(all=>all.map(b=>[b.offsetTop,b.offsetWidth]));
+    assert(chips.every(([,w])=>w>=44),JSON.stringify(chips));
+    assert.equal(new Set(chips.map(([y])=>y)).size,width<390?2:1,JSON.stringify(chips));
+    if(width>=390){
+        const places=await page.evaluate(()=>({
+            rows:[...document.querySelectorAll('#nightRows label')].slice(0,2).map(r=>r.getBoundingClientRect().bottom),
+            actions:document.querySelector('.sessionActions').getBoundingClientRect().top
+        }));
+        assert(width!==390 || places.rows.every(bottom=>bottom<=places.actions),JSON.stringify(places));
+        await page.screenshot({path:'build-sim/nights-day-open-'+width+'.png'});
+    }
     await close();
 
     // Opening with a full plan, with nothing sampled yet.
@@ -176,20 +199,23 @@ async function chooseNight(browser){
 
     await plan(['M31','M42','M33','M45','M81']);
     await open();
-    assert.equal(await start(),'2026-12-27T19:00');
+    assert.equal(await start(),nightfall);
     await page.fill('#sessionStart','2026-12-27T23:00');
     const rows=await texts();
     assert.match(rows[0],/^Sun 27 Dec \d of 5$/);
     assert.match(rows.find(t=>t.startsWith('Thu 7 Jan')),/^Thu 7 Jan \d of 5 New Moon$/);
     assert.notEqual(rows[0].match(/(\d) of/)[1],rows[11].match(/(\d) of/)[1]);
     assert.equal(rows.filter(t=>t.includes('New Moon')).length,1);
-    assert.match(await radios.nth(11).getAttribute('aria-label'),/^Thu 7 Jan, \d of 5 targets, New Moon$/);
+    assert.match(await radios.nth(11).getAttribute('aria-label'),/^Thu 7 Jan, \d of 5 targets, New Moon, Moon up for 0 of 11 dark hours$/);
     assert.equal(await page.locator('#nightRows .nightBar[aria-hidden=true]').count(),14);
     assert.equal(await page.locator('#nights legend').innerText(),'Choose a night');
     assert.match(await page.locator('.nightKey').innerText(),/Dark, no Moon\s+Moon is up/);
     assert.equal(await chosen(),'2026-12-27');
 
+    assert.match(await radios.first().getAttribute('aria-label'),/, Moon up for \d+ of \d+ dark hours/);
+
     // Arrow keys choose a night: the date changes, the time and focus stay.
+    await page.evaluate(()=>{window.calls=0;const nights=night.nights;night.nights=o=>(calls++,nights(o));});
     await radios.first().focus();
     await page.keyboard.press('ArrowDown');
     assert.equal(await chosen(),'2026-12-28');
@@ -198,6 +224,7 @@ async function chooseNight(browser){
     await page.keyboard.press('ArrowDown');
     assert.equal(await focused(),'2026-12-29');
     assert(await page.isHidden('#sessionSummary'),'nothing applies before Set hours');
+    assert.equal(await page.evaluate(()=>calls),0,'choosing a night keeps the rows');
 
     // Hours and altitude refresh the counts and keep focus on the control.
     const before=await texts();
@@ -207,6 +234,21 @@ async function chooseNight(browser){
     assert.equal(await focused(),'45°');
     await tap('#floorAltChoices [value="20°"]');
     assert.deepEqual(await texts(),before);
+    assert.equal(await page.evaluate(()=>calls),2);
+    await tap('#sessionHoursChoices [value="2"]');
+    assert.equal(await page.evaluate(()=>calls),3);
+    await tap('#sessionHoursChoices [value="3"]');
+
+    // No date, no night.
+    for(const value of ['','1999-01-01T23:00']){
+        await page.fill('#sessionStart',value);
+        assert(await page.isVisible('text=Enter a valid date to compare nights.'),value);
+        assert(await page.isHidden('#nightList'));
+        assert.equal(await chosen(),undefined);
+    }
+    await page.fill('#sessionStart','2026-12-29T23:00');
+    assert.equal(await chosen(),'2026-12-29');
+    assert(await page.isHidden('#noNights'));
 
     // Before noon, a row means the evening before.
     await page.fill('#sessionStart','2026-12-28T00:30');
@@ -253,6 +295,8 @@ async function chooseNight(browser){
             }),theme+' '+place);
             await page.screenshot({path:'build-sim/nights-'+theme+'-'+place+'-'+width+'.png'});
         }
+        const backdrop=await page.evaluate(()=>getComputedStyle(document.getElementById('sessionPanel'),'::backdrop').backgroundColor);
+        assert.equal(backdrop.startsWith('rgba(0, 0, 0,'),theme==='night',theme+' '+backdrop);
     }
     // A plan of solar system objects has nothing to count.
     await close();
@@ -274,4 +318,59 @@ async function chooseNight(browser){
     await ctx.close();
     console.log(width+' px · night rows, keys, dates and layout passed');
  }
+}
+
+// Default starts and sites far from the browser's clock.
+async function otherSites(browser){
+ const open=async(now,pair,names=[])=>{
+    const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Madrid'});
+    await ctx.addInitScript(now=>{Date.now=()=>Date.parse(now);},now);
+    const page=await ctx.newPage(),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(15000);
+    await page.goto(new URL('?map=1',url).href);
+    await page.fill('#pair',pair);
+    await page.click('#set');
+    await page.click('nav [data-go=plan] >> visible=true');
+    await page.evaluate(names=>{if(names.length)planner.resolve(names).forEach(i=>saved.add(i));renderPlan();},names);
+    await page.click('#sessionLabel');
+    const state=()=>page.evaluate(()=>{
+        const checked=document.querySelector('#nightRows input:checked');
+        return {start:document.getElementById('sessionStart').value,row:checked?.value,
+            text:checked?.parentNode.innerText.replace(/\s+/g,' ').trim(),
+            axis:[...document.querySelectorAll('.nightAxis div span')].map(s=>s.textContent),
+            zone:document.getElementById('zoneNote').textContent};
+    });
+    return {page,state,done:async()=>{assert.deepEqual(errors,[]);await ctx.close();}};
+ };
+ // Already dark: start now. No full darkness within a day: as before.
+ let at=await open('2026-12-27T22:00:00Z','40.42,-3.70');
+ assert.equal((await at.state()).start,'2026-12-27T23:00');
+ assert.deepEqual((await at.state()).axis,['18:00','00:30','07:00']);
+ await at.done();
+ at=await open('2027-06-20T10:00:00Z','60.00,10.00');
+ assert.equal((await at.state()).start,'2027-06-20T12:00');
+ await at.done();
+ // Santiago is in daylight at 19:00 in Madrid.
+ at=await open('2026-12-27T18:00:00Z','-33.45,-70.67',['Canopus']);
+ let now=await at.state();
+ assert.match(now.start,/^2026-12-28T0[23]:\d[05]$/);
+ assert.equal(now.row,'2026-12-27');
+ assert.equal(now.text,'Sun 27 Dec 1 of 1');
+ assert.deepEqual(now.axis,['00:00','06:30','13:00']);
+ assert.equal(now.zone,'Times use Europe/Madrid. This site is about 6 hours behind your clock.');
+ await at.page.screenshot({path:'build-sim/nights-day-santiago-390.png'});
+ await at.page.focus('#nightRows input:checked');
+ await at.page.keyboard.press('ArrowDown');
+ const next=await at.state();
+ assert.deepEqual([next.row,next.start],['2026-12-28','2026-12-29'+now.start.slice(10)]);
+ await at.done();
+ // In Tokyo it is already 03:00: the evening of the 27th is still running.
+ at=await open('2026-12-27T18:00:00Z','35.68,139.69',['Arcturus']);
+ now=await at.state();
+ assert.deepEqual([now.start,now.row,now.text],['2026-12-27T19:00','2026-12-27','Sun 27 Dec 1 of 1']);
+ assert.deepEqual(now.axis,['10:00','16:30','23:00']);
+ assert.equal(now.zone,'Times use Europe/Madrid. This site is about 8 hours ahead of your clock.');
+ await at.done();
+ console.log('default start and far sites passed');
 }

@@ -1110,7 +1110,11 @@ main h1[tabindex="-1"]:focus{outline:none}
 :root{--night-moon:#5c0000;--night-track:#260000;--night-pick:#300000}
 [data-theme=day]{--night-moon:#8fb9c8;--night-track:#dfe6ec;--night-pick:#d9ecf2}
 #sessionPanel{scroll-padding-block:70px 130px}
-#sessionForm #nights{margin-top:16px}
+#sessionForm #nights{margin-top:12px}
+#sessionPanel .dotHeading{margin-bottom:0}
+#sessionPanel #sessionForm,#sessionForm>label:first-of-type{margin-top:0}
+#sessionHoursChoices{gap:4px}
+#sessionForm #zoneNote{margin:10px 0}
 #nights legend{padding:0;font-weight:600;margin-bottom:4px}
 #nights span{margin:0;font-size:inherit}
 .nightAxis,#sessionForm .nightRow{display:grid;grid-template-columns:6.1em minmax(0,1fr) 4.4em;column-gap:8px;align-content:center;align-items:center;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1133,3 +1137,4 @@ main h1[tabindex="-1"]:focus{outline:none}
 .sessionActions{position:sticky;bottom:calc(-1 * clamp(16px,4vw,28px));z-index:1;background:var(--paper);padding-block:10px;margin-top:6px}
 .sessionActions .pair{margin:0}
 #sessionProblem{margin:8px 0 0}
+[data-theme=night] dialog::backdrop{background:#000000ad}
