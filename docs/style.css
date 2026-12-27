@@ -1169,7 +1169,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #sequence{display:flex;gap:8px;margin-top:10px}
 #sequence button{flex:1}
 #plan .window .nightBar{display:block;height:6px;margin:4px 0 7px}
-#plan .verdict{margin:0 0 14px;color:var(--main);font-weight:400}
+#plan .verdict{margin:0 0 14px;font-size:.87rem;color:var(--main);font-weight:400}
 #plan .window:has(+.verdict){margin-bottom:0}
 #plan .verdict:has(+.season){margin-bottom:0}
 #plan #sessionSummary{margin:12px 0}

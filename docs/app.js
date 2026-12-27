@@ -938,29 +938,16 @@ function resetSequence(){
     $('orderStatus').textContent='';
     $('aimFeedback').textContent='';
 }
-// A sample every five minutes. Keep distinct windows if a target dips below
-// the cutoff and returns. Positions for moving bodies are computed on the Kode Dot.
-function planWindows(){
+// The verdict and usable spans of each target in the planned hours, or null without
+// hours or a site. Moving bodies get null: the Kode Dot computes their positions.
+function assessPlan(){
     if(!session || !site)return null;
-    const samples=[];
-    for(let i=0;i<=session.duration*12;i++){
-        const time=session.start+i*5*minute;
-        samples.push({time,at:horizontal(time)});
-    }
-    return new Map([...saved].map(id=>{
-        const spans=[];
-        let last=null,peak=-Infinity,best=0;
-        for(const {time,at} of samples){
-            const pos=at(id);
-            if(!pos)return [id,null];
-            if(pos.alt<session.floor){last=null;continue;}
-            if(!last){last={start:time,end:time};spans.push(last);}
-            last.end=time;
-            if(pos.alt>peak){peak=pos.alt;best=time;}
-        }
-        return [id,{spans,peak,best}];
-    }));
+    const aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0],sky=currentSky().value;
+    return new Map([...saved].map(id=>[id,night.assess(id,{...session,site,aperture,sky})]));
 }
+// Season lines count from today's date at the site. drawnDate is the one Plan last drew.
+const siteDate=()=>localInput(Date.now()+siteShift()*3600000).slice(0,10);
+let drawnDate='';
 // The season line of each target, worked out again only when its inputs change.
 let seasonKey='';
 const seasons=new Map();
@@ -968,7 +955,7 @@ function seasonOf(id){
     if(!session || !site)return null;
     const shift=siteShift();
     // From today at the site: after midnight, last night's date has passed.
-    const inputs={site,from:localInput(Date.now()+shift*3600000).slice(0,10),clock:localClock(session.start).split(':').map(Number),
+    const inputs={site,from:siteDate(),clock:localClock(session.start).split(':').map(Number),
         duration:session.duration,floor:session.floor,shift};
     const key=JSON.stringify(inputs);
     if(key!==seasonKey){seasonKey=key;seasons.clear();}
@@ -1063,6 +1050,10 @@ $('listMenu').addEventListener('click',event=>{
     $('listOptions').open=false;
     $('listSummary').focus({preventScroll:true});
 },true);
+// A click on a button which takes no focus leaves no related target.
+$('listOptions').addEventListener('focusout',event=>{
+    if(event.relatedTarget && !$('listOptions').contains(event.relatedTarget))$('listOptions').open=false;
+});
 document.addEventListener('click',event=>{
     if(!$('listOptions').contains(event.target))$('listOptions').open=false;
 });
@@ -1073,15 +1064,15 @@ document.addEventListener('keydown',event=>{
     $('listSummary').focus();
 });
 $('settingFirst').onclick=()=>{
-    const windows=planWindows();
-    if(!windows || busy)return;
+    const found=assessPlan();
+    if(!found || busy)return;
     const ids=[...saved];
-    const end=id=>windows.get(id)?.spans[0]?.end??Infinity;
-    const start=id=>windows.get(id)?.spans[0]?.start??Infinity;
+    const end=id=>found.get(id)?.spans.at(-1)?.end??Infinity;
+    const start=id=>found.get(id)?.spans[0]?.start??Infinity;
     const sorted=ids.slice().sort((a,b)=>end(a)-end(b)||start(a)-start(b));
-    if(samePlan(sorted)){$('orderStatus').textContent='Already in order by first window end.';return;}
+    if(samePlan(sorted)){$('orderStatus').textContent='Already in order by the end of usable time.';return;}
     previousOrder=ids;
-    reorder(sorted,'Earliest window ends first. Unavailable objects follow.');
+    reorder(sorted,'Usable time ending soonest comes first. Other objects follow.');
     $('undoSort').focus({preventScroll:true});
 };
 $('undoSort').onclick=()=>{
@@ -1126,7 +1117,8 @@ function openHours(start=localInput(session?.start??defaultStart())){
 $('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>openHours();
 $('jumpSend').onclick=()=>showPlanDetail('planTransfer');
 function renderSequence(){
-    const at=horizontal(session?.start??previewTime()),windows=planWindows();
+    drawnDate=siteDate();
+    const at=horizontal(session?.start??previewTime()),assessed=assessPlan();
     const start=session?.start??previewTime();
     $('sessionLabel').textContent=session?'Edit hours':'Set hours';
     $('planSite').hidden=false;
@@ -1140,10 +1132,10 @@ function renderSequence(){
     $('sessionSummary').hidden=!session;
     if(session){
         const end=session.start+session.duration*60*minute;
-        const eligible=windows?[...windows.values()].filter(w=>w?.spans.length).length:0;
+        const usable=assessed?[...assessed.values()].filter(v=>v?.spans.length).length:0;
         $('sessionSummary').textContent=!site?'Set a site to check target heights.':
             !saved.size?'Minimum altitude '+session.floor+'°':
-            eligible+' of '+saved.size+' above '+session.floor+'° during the session';
+            usable+' of '+saved.size+' usable during the session';
         $('planSite').textContent=dayLabel(start)+' · '+localClock(start)+'–'+localClock(end);
         $('planSite').title=localStamp(start)+' to '+localStamp(end)+' local';
         $('planSite').dataset.end=localInput(end);
@@ -1153,7 +1145,7 @@ function renderSequence(){
     }
     editingOrder=editingOrder && !!saved.size;
     $('reorder').hidden=editingOrder || !saved.size;
-    $('settingFirst').hidden=!windows || saved.size<2 || !!previousOrder;
+    $('settingFirst').hidden=!assessed || saved.size<2 || !!previousOrder;
     $('doneOrder').hidden=!editingOrder;
     $('undoSort').hidden=!previousOrder;
     $('sequence').hidden=!editingOrder && !previousOrder;
@@ -1164,12 +1156,11 @@ function renderSequence(){
     // Rebuilding the list must not drop the keyboard.
     const active=document.activeElement,held=$('saved').contains(active)?active:null;
     const name=held?.ariaLabel;
-    const aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0],sky=currentSky().value;
     let index=0;
     for(const id of saved){
         fragment.append(objectRow(id,at,true));
-        const found=windows && night.assess(id,{...session,site,aperture,sky});
-        if(windows){
+        const found=assessed?.get(id);
+        if(assessed){
             const line=document.createElement('p');
             line.className='window';
             if(!found)line.textContent='Moving object. Check its position on the Kode Dot.';
@@ -1763,7 +1754,16 @@ function refresh(){
     if(view==='sky' && !followsSession()) renderSky();
     if(view==='custom' && !busy) customPosition();
     if(view==='plan' && !busy && !editingOrder && !$('sessionPanel').open && !session) renderPlan();
+    else catchUp();
 }
+// With hours set, Plan is redrawn only for a new date, and not under the observer's hands.
+function catchUp(){
+    if(view==='plan' && session && drawnDate!==siteDate() && !busy && !editingOrder &&
+        !$('listOptions').open && !document.querySelector('dialog[open]')) renderPlan();
+}
+$('listOptions').addEventListener('toggle',catchUp);
+// The close event does not bubble.
+document.addEventListener('close',catchUp,true);
 setInterval(refresh,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
 // Ask the controlling worker to check its own complete, versioned cache.

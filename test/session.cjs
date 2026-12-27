@@ -271,6 +271,7 @@ async function planScreen(browser){
     assert.equal(list[4].verdict,undefined);
     const verdict=await page.locator('#saved .verdict').first().evaluate(e=>[getComputedStyle(e).fontWeight,getComputedStyle(e).color,getComputedStyle(document.body).color]);
     assert.equal(verdict[0],'400');
+    assert.equal(...await page.evaluate(()=>['.verdict','.window'].map(c=>getComputedStyle(document.querySelector('#saved '+c)).fontSize)),'verdict size');
     assert.equal(verdict[1],verdict[2]);
     await tap('#listOptions summary');
     assert.deepEqual(await offered(),['Save list','Open a saved list','Sort by setting time','Reorder or remove','Share targets']);
@@ -304,9 +305,9 @@ async function planScreen(browser){
     await set('2026-12-27T21:00');
     const at20=await seasons();
     assert.match(at20[0],/^Best from now to \d+ March$/);
+    assert.equal(at20[1],'Best from now to 30 March');
     await set('2026-12-27T21:00','20°','2');
-    const short=await seasons();
-    assert.notEqual(short[1],at20[1],'duration');
+    assert.equal((await seasons())[1],'Best from now to 3 April','duration');
     await set('2026-12-27T21:00','45°');
     const high=await seasons();
     assert.match(high[0],/^Last good evenings, until \d+ January$/,'ending');
@@ -327,6 +328,79 @@ async function planScreen(browser){
         assert.match((await seasons())[0],line,now);
     }
     await page.evaluate(()=>{window.now=Date.parse('2026-12-27T18:00:00Z');});
+
+    // A page left open: the timer and waking up redraw once the site's evening date changes.
+    await plan(['M2','M42']);
+    await set('2027-01-02T19:00');
+    const clock=time=>page.evaluate(time=>{window.now=new Date(time).getTime();},time);
+    const tick=()=>page.evaluate(()=>refresh());
+    const wake=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    const current=async()=>(await seasons())[0].startsWith('Not yet');
+    const before=async()=>{await clock('2027-01-02T09:00');await page.evaluate(()=>renderPlan());assert(!await current());};
+    const later=()=>clock('2027-01-03T09:00');
+    const settled=async label=>{await page.waitForFunction(()=>document.querySelector('#saved .season').textContent.startsWith('Not yet'),null,{timeout:2000}).catch(()=>{});assert(await current(),label);};
+    for(const [label,wakeUp] of [['timer',tick],['visibility',wake]]){
+        await before();await later();await wakeUp();
+        assert(await current(),label);
+    }
+    await before();
+    await option('reorder');
+    await later();await tick();
+    assert(!await current(),'not while editing');
+    await tap('#doneOrder');
+    await settled('after editing');
+    await before();
+    await tap('#listOptions summary');
+    await later();await tick();
+    assert(!await current(),'not with the menu open');
+    await page.keyboard.press('Escape');
+    await settled('after the menu');
+    await before();
+    await tap('#jumpSend');
+    await later();await tick();
+    assert(!await current(),'not with a dialog open');
+    await tap('#closeTransfer');
+    await settled('after the dialog');
+    await before();
+    await page.evaluate(()=>{busy=true;});
+    await later();await tick();
+    assert(!await current(),'not while sending');
+    await page.evaluate(()=>{busy=false;});
+    await tick();
+    await settled('after sending');
+    await clock('2026-12-27T18:00:00Z');
+
+    // Sorting and the summary count dark, usable time, not altitude alone.
+    await plan(['M31','M45']);
+    await set('2026-12-27T17:00','20°','2');
+    assert.equal(await page.textContent('#sessionSummary'),'0 of 2 usable during the session');
+    // M13 sets before dark: above 20° earlier than Altair, but never usable.
+    await plan(['M13','Altair']);
+    await set('2026-12-27T17:00');
+    assert.equal(await page.textContent('#sessionSummary'),'1 of 2 usable during the session');
+    await option('settingFirst');
+    assert.deepEqual((await rows()).map(r=>r.name),['Altair','M13']);
+
+    // The menu closes when the keyboard leaves it.
+    await page.locator('#listSummary').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert(await open(),'still inside');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert(!await open(),'left backwards');
+    await page.locator('#listSummary').focus();
+    await page.keyboard.press('Enter');
+    for(let i=0;i<8 && await open();i++)await page.keyboard.press('Tab');
+    assert(!await open(),'left forwards');
+    // Nothing saves or opens a list while a transfer runs.
+    const locked=await page.evaluate(()=>{
+        busy=true;renderPlan();
+        const found=['listAction','openList','saveNow'].map(id=>document.getElementById(id).disabled);
+        busy=false;renderPlan();
+        return found;
+    });
+    assert.deepEqual(locked,[true,true,true]);
 
     // A full plan redraws quickly, and keeps focus and scroll.
     await plan(32);
