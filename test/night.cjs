@@ -13,6 +13,11 @@ const madrid=[4042,-370],at=iso=>Date.parse(iso);
 // Full and new Moon.
 assert(night.moon(at('2026-12-24T01:28Z'),madrid).lit>=99);
 assert(night.moon(at('2027-01-07T20:24Z'),madrid).lit<=1);
+// A day short of first quarter: the US Naval Observatory gives fracillum 46% at 12:00 UTC, read 2026-12-27.
+// https://aa.usno.navy.mil/api/rstt/oneday?date=2027-01-15&coords=40.42,-3.70&tz=0
+const quarter=night.moon(at('2027-01-15T12:00Z'),madrid).lit;
+assert(Math.abs(quarter-46)<=1.5,'Moon is '+quarter.toFixed(1)+'% lit');
+assert.equal(night.moon(at('2027-01-15T12:00Z'),null),null);
 
 // US Naval Observatory, Madrid (40.42,-3.70), UTC, read 2026-12-27:
 // https://aa.usno.navy.mil/api/rstt/oneday?date=YYYY-MM-DD&coords=40.42,-3.70&tz=0

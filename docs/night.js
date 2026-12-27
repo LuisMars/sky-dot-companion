@@ -7,7 +7,9 @@ function makeNight(rows,sizes,planner){
     const clamp=x=>Math.max(-1,Math.min(1,x));
 
     // Truncated lunar series: about half a degree, for rise, set and glare.
+    // RA and Dec are of date, about 0.4 degrees from the catalog's J2000 positions.
     function moon(time,site){
+        if(!site)return null;
         const days=time/86400000-10957.5;
         const anomaly=134.963+13.064993*days;
         const node=93.272+13.229350*days;

@@ -17,5 +17,7 @@ assert.equal(sizes.length,catalog.length);
 near('M31',111,2);
 near('M33',48,1);
 near('M42',73,1);
-catalog.forEach((row,i)=>{if(row[2]===0)assert.equal(sizes[i],0,row[0]);});
+assert.equal(sizes.filter(value=>value>0).length,4579);
+// Stars, solar system, double stars and constellations have no diameter.
+catalog.forEach((row,i)=>{if([0,1,6,8].includes(row[2]))assert.equal(sizes[i],0,row[0]);});
 console.log('sizes ok');
