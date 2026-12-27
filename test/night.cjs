@@ -84,7 +84,7 @@ assert.equal(night.assess(id('M33'),session('2027-01-07T20:00Z',{sky:18})).reaso
 const rising=night.assess(id('M45'),session('2026-12-27T20:00Z',{duration:4})).spans;
 assert.equal(rising.length,2);
 assert.deepEqual(rising.map(span=>span.moon),[false,true]);
-assert.equal(rising[1].start-rising[0].end,300000);
+assert.equal(rising[1].start,rising[0].end);
 assert(Math.abs(rising[1].start-at('2026-12-27T21:15Z'))<=20*60000);
 
 const low=night.assess(id('Canopus'),evening);
@@ -110,4 +110,52 @@ assert.equal(close12.reason,'near-moon');
 assert.match(close12.text,/^Moon 1[123]° away$/);
 assert.equal(made.tooFaint(1,150,18),false);
 assert.equal(made.tooFaint(2,150,18),true);
+
+// Each sample covers the 5 minutes after it, never past the end of the session.
+const minute=60000,dark=session('2027-01-07T20:00Z',{duration:1});
+const short=night.assess(id('M45'),{...dark,duration:7/60}).spans;
+assert.deepEqual(short,[{start:dark.start,end:dark.start+7*minute,moon:false}]);
+// Regulus is rising: its altitude late in the hour serves as the floor.
+const regulus=after=>makePlanner(rows).horizontal(dark.start+after*minute,madrid)(id('Regulus')).alt-1e-6;
+assert.deepEqual(night.assess(id('Regulus'),{...dark,floor:regulus(55)}).spans,
+    [{start:dark.start+55*minute,end:dark.start+60*minute,moon:false}]);
+assert.equal(night.assess(id('Regulus'),{...dark,floor:regulus(60)}).reason,'low');
+
+// Another site or duration with the same start must not reuse samples.
+assert.equal(night.assess(id('Canopus'),evening).reason,'low');
+assert.notEqual(night.assess(id('Canopus'),{...evening,site:[-3000,-370]}).reason,'low');
+for(const duration of [1,3]){
+    const [span]=night.assess(id('M45'),{...newMoon,duration}).spans;
+    assert.equal(span.end,newMoon.start+duration*hour,duration+' hours');
+}
+
+// Boundaries, with made-up rows. The galaxy stays high above Madrid all night.
+const trial=(row,iso,more)=>{
+    const one=makeNight([row],[0],makePlanner([row]));
+    return one.assess(0,session(iso,{duration:1,...more}));
+};
+const galaxy=['Galaxy','',4,4,0,80];
+// A deep kind needs 60 minutes without a bright Moon.
+assert.equal(trial(galaxy,'2027-01-07T20:00Z').reason,null);
+assert.equal(trial(galaxy,'2027-01-07T20:00Z',{duration:55/60}).reason,'moonlight');
+// The Moon is up both evenings: 21% lit on 12 January, 29% on 13 January.
+const thin=trial(galaxy,'2027-01-12T19:00Z');
+assert.equal(thin.reason,null);
+assert.deepEqual(thin.spans.map(span=>span.moon),[false]);
+const thick=trial(galaxy,'2027-01-13T19:00Z');
+assert.equal(thick.reason,'moonlight');
+assert.deepEqual(thick.spans.map(span=>span.moon),[true]);
+// A star next to the thin Moon is fine.
+const crescent=night.moon(at('2027-01-12T19:30Z'),madrid);
+assert.equal(trial(['Beside','',0,1,crescent.ra,crescent.dec-5],'2027-01-12T19:00Z').reason,null);
+// A star just over 15 degrees from the bright Moon is fine too.
+const beyond=['Beyond','',0,1,lunar.ra,lunar.dec-16],clearOf=trial(beyond,'2026-12-28T00:30Z');
+const then=night.moon(clearOf.peakTime,madrid),apart=night.separation(beyond[4],beyond[5],then.ra,then.dec);
+assert(apart>15 && apart<17,'apart '+apart);
+assert.equal(clearOf.reason,null);
+// At sky 18 and 150 mm the limit is 10.6: stars keep 0.5 in hand, other kinds 1.5.
+for(const [kind,mag,expected] of [[0,10,false],[0,10.2,true],[6,10,false],[6,10.2,true],[2,9,false],[2,9.2,true]]){
+    const row=[['Margin','',kind,mag,0,0]];
+    assert.equal(makeNight(row,[0],makePlanner(row)).tooFaint(0,150,18),expected,'kind '+kind+' at '+mag);
+}
 console.log('night ok');

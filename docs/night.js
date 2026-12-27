@@ -69,9 +69,11 @@ function makeNight(rows,sizes,planner){
         let list=cache.get(key);
         if(list)return list;
         list=[];
-        for(let i=0;i<=duration*3600000/limits.step;i++){
-            const time=start+i*limits.step,lunar=moon(time,site),up=lunar.alt>=limits.moonUp;
-            list.push({time,at:planner.horizontal(time,site),dark:darkness(time,site),
+        // Each sample covers the time up to the next one, never past the end of the session.
+        const end=start+duration*3600000;
+        for(let time=start;time<end;time+=limits.step){
+            const lunar=moon(time,site),up=lunar.alt>=limits.moonUp;
+            list.push({time,until:Math.min(time+limits.step,end),at:planner.horizontal(time,site),dark:darkness(time,site),
                 moon:lunar,up,glare:up && lunar.lit>limits.moonLit});
         }
         if(cache.size>=100)cache.clear();
@@ -86,19 +88,19 @@ function makeNight(rows,sizes,planner){
         if(kind===1 || !site)return null;
         const deep=limits.deepKinds.includes(kind);
         const spans=[];
-        let above=false,best=null,peak=null,clear=0,previous=null,previousClear=false;
+        let above=false,best=null,peak=null,clear=0,previous=null;
         for(const sample of samples(site,start,duration)){
             const alt=sample.at(id).alt;
             above=above || alt>=floor;
             if(alt<floor || (sample.dark!=='full' && (deep || sample.dark!=='late'))){
-                previous=null;previousClear=false;
+                previous=null;
                 continue;
             }
             if(previous && previous.up===sample.up && previous.glare===sample.glare){
-                spans[spans.length-1].end=sample.time;
-            }else spans.push({start:sample.time,end:sample.time,moon:sample.glare});
-            if(previousClear && !sample.glare)clear+=limits.step/60000;
-            previous=sample;previousClear=!sample.glare;
+                spans[spans.length-1].end=sample.until;
+            }else spans.push({start:sample.time,end:sample.until,moon:sample.glare});
+            if(!sample.glare)clear+=(sample.until-sample.time)/60000;
+            previous=sample;
             if(!best || alt>peak){best=sample;peak=alt;}
         }
         const verdict=(reason,text)=>({spans,peak,peakTime:best?best.time:null,reason,text});
