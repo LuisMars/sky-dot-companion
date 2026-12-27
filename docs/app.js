@@ -800,8 +800,80 @@ $('startAtNight').onclick=()=>{
     const light=planner.sunlight(new Date($('sessionStart').value).getTime(),site);
     if(light?.transition)$('sessionStart').value=localInput(light.transition);
     updateHourHint();
+    renderNights();
 };
-$('sessionForm').oninput=()=>{$('sessionProblem').textContent='';updateHourHint();};
+// Nights listed under the hours. A row is the evening of its date, so a start
+// before noon belongs to the row of the day before.
+const night=makeNight(catalog,sizes,planner);
+let nightFirst='',nightCount=14,nightClock='';
+function addDays(date,n){
+    const d=new Date(date+'T12:00');
+    d.setDate(d.getDate()+n);
+    return localInput(d.getTime()).slice(0,10);
+}
+const beforeNoon=time=>Number(time.slice(0,2))<12;
+function nightRow(){
+    const row=document.createElement('label');
+    row.className='nightRow';
+    const input=document.createElement('input');
+    input.type='radio';input.name='night';
+    const bar=document.createElement('span');
+    bar.className='nightBar';
+    bar.setAttribute('aria-hidden','true');
+    row.append(input,document.createElement('span'),bar,document.createElement('span'),document.createElement('small'));
+    return row;
+}
+// Rows are updated in place so that the focused radio stays.
+function renderNights(){
+    $('noNights').hidden=!!site;
+    $('nightList').hidden=!site;
+    if(!site){$('nightRows').replaceChildren();return;}
+    const input=$('sessionStart');
+    if(!input.value || !input.validity.valid)return;
+    const [date,time]=input.value.split('T');
+    const chosen=beforeNoon(time)?addDays(date,-1):date;
+    nightClock=time;
+    if(!nightFirst || chosen<nightFirst || chosen>=addDays(nightFirst,nightCount)){
+        const today=localInput(Date.now()).slice(0,10);
+        nightFirst=chosen>=today && chosen<addDays(today,14)?today:chosen;
+        nightCount=14;
+    }
+    const list=$('nightRows');
+    const results=night.nights({ids:[...saved],site,first:nightFirst,count:nightCount,
+        clock:time.split(':').map(Number),duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10),
+        aperture:(Equipment.deviceScope(kit,kit.active) || [150])[0],sky:currentSky().value});
+    while(list.children.length>results.length)list.lastChild.remove();
+    $('nightTargets').hidden=!results[0].total;
+    results.forEach(({date,bar,good,total,fullDark,newMoon},i)=>{
+        const row=list.children[i] || list.appendChild(nightRow());
+        const [radio,day,track,count,note]=row.children;
+        radio.value=date;
+        radio.checked=date===chosen;
+        day.textContent=dayLabel(Date.parse(date+'T12:00'));
+        track.replaceChildren(...bar.map(({from,to,moon})=>{
+            const part=document.createElement('i');
+            if(moon)part.className='moon';
+            part.style.left=from*100+'%';
+            part.style.right=(1-to)*100+'%';
+            return part;
+        }));
+        count.textContent=total?good+' of '+total:'';
+        note.textContent=!fullDark?'No full darkness':newMoon?'New Moon':'';
+        note.hidden=!note.textContent;
+        radio.setAttribute('aria-label',[day.textContent,total?count.textContent+' targets':'',note.textContent].filter(Boolean).join(', '));
+    });
+}
+$('moreNights').onclick=()=>{nightCount+=14;renderNights();};
+$('sessionForm').oninput=event=>{
+    // Choosing a night changes the date only. Nothing applies until Set hours.
+    if(event.target.name==='night'){
+        const time=$('sessionStart').value.split('T')[1] || nightClock;
+        $('sessionStart').value=addDays(event.target.value,beforeNoon(time)?1:0)+'T'+time;
+    }
+    $('sessionProblem').textContent='';
+    updateHourHint();
+    renderNights();
+};
 $('setSession').onclick=()=>{
     const raw=$('sessionStart').value;
     const value={start:new Date(raw).getTime(),duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10)};
@@ -935,6 +1007,8 @@ $('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>{
     $('sessionProblem').textContent='';
     window.syncChoices?.();
     updateHourHint();
+    nightFirst='';
+    renderNights();
     showPlanDetail('sessionPanel');
 };
 $('jumpSend').onclick=()=>showPlanDetail('planTransfer');

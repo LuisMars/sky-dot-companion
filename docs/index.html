@@ -20,6 +20,8 @@
 <script defer src="qrcode.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="planner.js?v=029-5"></script>
+<script defer src="sizes.js"></script>
+<script defer src="night.js?v=029-5"></script>
 <script defer src="leaflet/leaflet.js"></script>
 <script defer src="sites.js?v=029-5"></script>
 <script defer src="equipment.js?v=029-5"></script>
@@ -328,8 +330,20 @@
           <p id="hoursHint" class="note" role="status"></p>
           <button type="button" id="startAtNight" hidden>Start at nightfall</button>
           <p class="note" id="zoneNote"></p>
-          <div class="pair tools"><button id="setSession" class="primary">Set hours</button><button id="clearSession">Use live sky</button></div>
-          <p id="sessionProblem" role="status"></p>
+          <fieldset id="nights">
+            <legend>Choose a night</legend>
+            <p class="note" id="noNights" hidden>Choose a site to compare nights.</p>
+            <div id="nightList">
+              <div class="nightAxis" aria-hidden="true"><span></span><div><span>18:00</span><span>00:30</span><span>07:00</span></div><span id="nightTargets">Targets</span></div>
+              <div id="nightRows"></div>
+              <p class="nightKey note"><span>Dark, no Moon</span><span>Moon is up</span></p>
+              <button type="button" id="moreNights" class="wide">Show more</button>
+            </div>
+          </fieldset>
+          <div class="sessionActions">
+            <div class="pair tools"><button id="setSession" class="primary">Set hours</button><button id="clearSession">Use live sky</button></div>
+            <p id="sessionProblem" role="status"></p>
+          </div>
         </fieldset>
       </dialog>
 <section id="sky" hidden>

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// Night lists use local dates.
+process.env.TZ='Europe/Madrid';
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
@@ -158,4 +160,65 @@ for(const [kind,mag,expected] of [[0,10,false],[0,10.2,true],[6,10,false],[6,10.
     const row=[['Margin','',kind,mag,0,0]];
     assert.equal(makeNight(row,[0],makePlanner(row)).tooFaint(0,150,18),expected,'kind '+kind+' at '+mag);
 }
+
+// Nights: a row is the evening of its date, in local time.
+const planner=makePlanner(rows);
+const five=['M31','M42','M33','M45','M81'].map(name=>planner.resolve([name])[0]);
+const picks={ids:five,site:madrid,first:'2026-12-27',count:14,clock:[23,0],duration:3,floor:20,aperture:150,sky:20.5};
+const local=ms=>new Date(ms).toLocaleString('sv-SE').slice(0,16);
+const list=night.nights(picks);
+assert.equal(list.length,14);
+assert.deepEqual([list[0].date,list[5].date,list[13].date],['2026-12-27','2027-01-01','2027-01-09']);
+assert.equal(local(list[0].start),'2026-12-27 23:00');
+for(const row of list){
+    assert.equal(row.total,5);
+    assert.equal(row.fullDark,true);
+}
+const seventh=list.find(row=>row.date==='2027-01-07');
+assert.notEqual(list[0].good,seventh.good,'27 December and 7 January: '+list[0].good);
+assert.deepEqual(list.filter(row=>row.newMoon).map(row=>row.date),['2027-01-07']);
+// One New Moon per lunation, also when it is the first or last row.
+assert.equal(night.nights({...picks,count:60}).filter(row=>row.newMoon).length,2);
+assert.equal(night.nights({...picks,first:'2027-01-07',count:1})[0].newMoon,true);
+// Counts are the verdicts of that night. Solar system objects are not counted.
+const moonId=planner.resolve(['Moon'])[0];
+const mixed=night.nights({...picks,ids:[moonId,...five],count:1})[0];
+assert.deepEqual([mixed.good,mixed.total],[list[0].good,5]);
+assert.equal(list[0].good,five.filter(id=>!night.assess(id,{...picks,start:list[0].start}).reason).length);
+// A start before noon is on the next calendar day.
+assert.equal(local(night.nights({...picks,clock:[0,30],count:1})[0].start),'2026-12-28 00:30');
+assert.equal(local(night.nights({...picks,clock:[12,0],count:1})[0].start),'2026-12-27 12:00');
+// Summer time starts on 28 March 2027: wall-clock times and real hours.
+const spring=night.nights({...picks,first:'2027-03-27',count:3,clock:[22,0]});
+assert.deepEqual(spring.map(row=>local(row.start)),['2027-03-27 22:00','2027-03-28 22:00','2027-03-29 22:00']);
+assert.deepEqual(spring.map(row=>row.date),['2027-03-27','2027-03-28','2027-03-29']);
+const across=night.nights({...picks,first:'2027-03-27',count:1,clock:[23,0],duration:4})[0];
+assert.equal(local(across.start),'2027-03-27 23:00');
+assert.equal(local(across.start+4*3600000),'2027-03-28 04:00');
+// M81 stays above 20° all that night: its span is the whole session.
+const {spans}=night.assess(five[4],{...picks,start:across.start,duration:4});
+assert.deepEqual([spans[0].start,spans[spans.length-1].end],[across.start,across.start+4*3600000]);
+// The bar covers 18:00 to 07:00 and shows full darkness only.
+for(const row of [...list,...spring]){
+    const [year,month,day]=row.date.split('-').map(Number);
+    const from=new Date(year,month-1,day,18).getTime(),length=new Date(year,month-1,day+1,7).getTime()-from;
+    assert(row.bar.length,row.date);
+    row.bar.forEach((part,i)=>{
+        assert(part.from>=0 && part.to<=1 && part.from<part.to,row.date);
+        const before=row.bar[i-1];
+        if(before){
+            assert(part.from===before.to,'parts touch '+row.date);
+            assert.notEqual(part.moon,before.moon);
+        }
+        const middle=from+(part.from+part.to)/2*length,lunar=night.moon(middle,madrid);
+        assert.equal(night.darkness(middle,madrid),'full');
+        assert.equal(part.moon,lunar.alt>=-0.826 && lunar.lit>25,row.date);
+    });
+}
+assert(list[0].bar.some(part=>part.moon));
+assert(seventh.bar.every(part=>!part.moon));
+// No astronomical darkness at 60° N in June.
+const north=night.nights({...picks,site:[6000,-370],first:'2027-06-20',count:3});
+assert(north.every(row=>!row.fullDark && !row.bar.length));
+assert.deepEqual(night.nights({...picks,site:null}),[]);
 console.log('night ok');

@@ -113,6 +113,38 @@ function makeNight(rows,sizes,planner){
         if(deep && clear<limits.deepMinutes)return verdict('moonlight','Moonlight will hide faint detail');
         return verdict(null,'');
     }
-    return {moon,separation,darkness,tooFaint,assess};
+    const localDate=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+    // Evenings from first ('YYYY-MM-DD') in local time. clock is the start time,
+    // on the next calendar day when before noon. Targets are ids, the rest is as in assess.
+    function nights({ids,site,first,count,clock:[hour,minute],duration,floor,aperture,sky}){
+        if(!site)return [];
+        const [year,month,day]=first.split('-').map(Number);
+        const local=(i,h,m=0)=>new Date(year,month-1,day+i,h,m).getTime();
+        const litAtMidnight=i=>moon(local(i+1,0),site).lit;
+        return Array.from({length:count},(_,i)=>{
+            const start=local(hour<12?i+1:i,hour,minute);
+            // Full darkness between 18:00 and 07:00, in parts with and without the Moon.
+            const from=local(i,18),to=local(i+1,7),bar=[];
+            let previous=null;
+            for(let time=from;time<to;time+=limits.step){
+                if(darkness(time,site)!=='full'){previous=null;continue;}
+                const lunar=moon(time,site),glare=lunar.alt>=limits.moonUp && lunar.lit>limits.moonLit;
+                const end=(Math.min(time+limits.step,to)-from)/(to-from);
+                if(previous===glare)bar[bar.length-1].to=end;
+                else bar.push({from:(time-from)/(to-from),to:end,moon:glare});
+                previous=glare;
+            }
+            // The whole night, from noon to noon.
+            let fullDark=bar.length>0;
+            for(let time=local(i,12);!fullDark && time<local(i+1,12);time+=limits.step)
+                fullDark=darkness(time,site)==='full';
+            const verdicts=ids.map(id=>assess(id,{site,start,duration,floor,aperture,sky})).filter(Boolean);
+            const lit=litAtMidnight(i);
+            return {date:localDate(new Date(year,month-1,day+i,12)),start,bar,
+                good:verdicts.filter(v=>!v.reason).length,total:verdicts.length,fullDark,
+                newMoon:lit<litAtMidnight(i-1) && lit<litAtMidnight(i+1)};
+        });
+    }
+    return {moon,separation,darkness,tooFaint,assess,nights};
 }
 if(typeof module!=='undefined')module.exports=makeNight;
