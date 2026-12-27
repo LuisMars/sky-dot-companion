@@ -262,7 +262,7 @@ function good(table,target,date,{site,clock,duration,floor,shift}){
     const deep=[4,5].includes(table[target][2]),all=makePlanner(table);
     const begins=night.start(date,clock,shift);
     let dark=0,usable=0;
-    for(let time=begins;time<begins+duration*hour;time+=15*minute){
+    for(let time=begins+7.5*minute;time<begins+duration*hour;time+=15*minute){
         const level=night.darkness(time,site);
         if(level==='none' || (deep && level!=='full'))continue;
         dark+=15;
@@ -313,6 +313,28 @@ for(const where of [oslo,santiagoHours])for(const name of ['M13','M42','M31','M4
 assert.equal(checked(id('M13'),oslo).state,'later');
 assert.deepEqual(checked(1,oslo,circle),{state:'always',date:null});
 assert.equal(checked(id('M42'),santiagoHours).state,'now');
+// The end dates hold against a reading by the minute.
+const near=(date,expected)=>assert(Math.abs(Date.parse(date)-Date.parse(expected))<=2*86400000,date+' is not near '+expected);
+near(checked(id('M31')).date,'2027-02-27');
+near(checked(id('M13')).date,'2027-04-17');
+// Skipped evenings only bridge gaps in a run: a first good evening months away is later.
+// M51 is taken from 20 June: on the 10th its last slice is dark at its middle, which counts.
+for(const [name,duration,from] of [['M51',3,'2027-06-20'],['M8',3,'2027-06-10'],['M31',2,'2027-06-10']]){
+    const summer=checked(id(name),{from,duration});
+    assert.equal(summer.state,'later',name);
+    assert(summer.date>'2027-06-20',name+' '+summer.date);
+}
+assert.equal(checked(id('M13'),{...oslo,from:'2027-06-10'}).state,'later');
+// Up to 3 skipped evenings the run is current, beyond that it is later, even for a target never out of season.
+for(const [table,target,more,current] of [[circle,1,oslo,'always'],[rows,id('M51'),{},null]]){
+    let dark='2027-06-20';
+    while(good(table,target,dark,{...hours,...more})===null)dark=later(dark,1);
+    assert(dark>'2027-06-20' && good(table,target,dark,{...hours,...more}),dark);
+    const within=checked(target,{...more,from:later(dark,-3)},table);
+    if(current)assert.equal(within.state,current);
+    else assert(['now','ending'].includes(within.state) && within.date>=dark,within.state+' '+within.date);
+    assert.deepEqual(checked(target,{...more,from:later(dark,-4)},table),{state:'later',date:dark});
+}
 // Nothing to say for the Sun's family, without a site, or without any dark evening.
 assert.equal(night.season(id('Jupiter'),hours),null);
 assert.equal(night.season(id('M42'),{...hours,site:null}),null);

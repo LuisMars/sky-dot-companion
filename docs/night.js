@@ -23,6 +23,7 @@ function makeNight(rows,sizes,planner){
         seasonMinutes:60, // Usable time which makes an evening good, or all the dark time if shorter.
         seasonDark:15, // Evenings with less dark time than this are skipped, minutes.
         seasonDays:366, // Evenings looked at.
+        seasonBridge:3, // Skipped evenings from the first one which still leave a good run current.
         ending:45 // Days to the last good evening.
     };
 
@@ -182,9 +183,10 @@ function makeNight(rows,sizes,planner){
             const date=localDate(new Date(y,month-1,day+i,12)),samples=[];
             const begins=start(date,clock,ahead),end=begins+duration*3600000;
             for(let time=begins;time<end;time+=limits.seasonStep){
-                const level=darkness(time,site);
-                if(level!=='none')samples.push({full:level==='full',at:planner.horizontal(time,site),
-                    minutes:(Math.min(time+limits.seasonStep,end)-time)/60000});
+                // A slice is judged at its middle, so that rising and setting targets come out even.
+                const length=Math.min(limits.seasonStep,end-time),middle=time+length/2;
+                const level=darkness(middle,site);
+                if(level!=='none')samples.push({full:level==='full',at:planner.horizontal(middle,site),minutes:length/60000});
             }
             return year[i]={date,samples};
         };
@@ -212,6 +214,8 @@ function makeNight(rows,sizes,planner){
         for(let i=0;i<limits.seasonDays;i++){
             const found=judge(i);
             if(found===null)continue;
+            // A first good evening this far ahead is not the run of tonight.
+            if(good===null && found && i>limits.seasonBridge)return {state:'later',date:at(i).date};
             if(good===null)good=found;
             if(found===good){last=i;continue;}
             if(!good)return {state:'later',date:at(i).date};
