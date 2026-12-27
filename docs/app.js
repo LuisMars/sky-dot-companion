@@ -946,6 +946,48 @@ function windowLabel(win){
     }).join(', ');
     return spans+' · Peak '+Math.round(win.peak)+'° at '+localClock(win.best);
 }
+// The season line of each target, worked out again only when its inputs change.
+let seasonKey='';
+const seasons=new Map();
+function seasonOf(id){
+    if(!session || !site)return null;
+    const shift=siteShift();
+    const inputs={site,from:night.evening(Date.now(),shift),clock:localClock(session.start).split(':').map(Number),
+        duration:session.duration,floor:session.floor,shift};
+    const key=JSON.stringify(inputs);
+    if(key!==seasonKey){seasonKey=key;seasons.clear();}
+    if(!seasons.has(id))seasons.set(id,night.season(id,inputs));
+    return seasons.get(id);
+}
+const seasonDay=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long'});
+// Empty when there is nothing worth saying.
+function seasonText(season){
+    const day=season?.date && seasonDay.format(new Date(season.date+'T12:00'));
+    return {now:`Best from now to ${day}`,ending:`Last good evenings, until ${day}`,
+        later:`Not yet, from ${day} in your hours`,never:'Never high enough in your hours'}[season?.state]||'';
+}
+// A line with a date opens Set hours on that evening. Nothing applies until Set hours.
+function seasonLine(id){
+    const season=seasonOf(id),text=seasonText(season);
+    if(!text)return null;
+    const line=document.createElement(season.date?'button':'p');
+    line.className='note season';
+    line.textContent=text;
+    if(season.date){
+        line.type='button';
+        line.id='season'+id;
+        line.ariaLabel=catalog[id][0]+': '+text;
+        line.onclick=()=>{
+            const time=localClock(session.start);
+            const begins=night.start(season.date,time.split(':').map(Number),siteShift());
+            openHours(localInput(begins).slice(0,10)+'T'+time);
+            const radio=$('nightRows').querySelector('input:checked');
+            radio?.focus({preventScroll:true});
+            radio?.parentNode.scrollIntoView({block:'nearest'});
+        };
+    }
+    return line;
+}
 // Horizontal distance represents elapsed time, including on DST change nights.
 function timeBar(win){
     const track=document.createElement('span');
@@ -1018,8 +1060,8 @@ function defaultStart(){
     if(light && light.phase!=='Night' && light.transition)return light.transition;
     return Math.ceil(previewTime()/(15*minute))*15*minute;
 }
-$('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>{
-    $('sessionStart').value=localInput(session?.start??defaultStart());
+function openHours(start=localInput(session?.start??defaultStart())){
+    $('sessionStart').value=start;
     $('sessionHours').value=String(session?.duration??3);
     $('floorAlt').value=(session?.floor??20)+'°';
     $('sessionProblem').textContent='';
@@ -1028,7 +1070,8 @@ $('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>{
     nightFirst='';
     renderNights();
     showPlanDetail('sessionPanel');
-};
+}
+$('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>openHours();
 $('jumpSend').onclick=()=>showPlanDetail('planTransfer');
 function renderSequence(){
     const at=horizontal(session?.start??previewTime()),windows=planWindows();
@@ -1073,6 +1116,8 @@ function renderSequence(){
             if(win?.spans.length)line.prepend(timeBar(win));
             fragment.append(line);
         }
+        const season=seasonLine(id);
+        if(season)fragment.append(season);
         if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
         if(editingOrder && saved.size>1){
             const box=document.createElement('div'),name=catalog[id][0];
@@ -1087,7 +1132,10 @@ function renderSequence(){
         index++;
     }
     if(!fragment.contains(aim))fragment.append($('targetNote'),compare,warning,aim,reply);
+    // Rebuilding the list must not drop the keyboard from a season line.
+    const held=document.activeElement?.matches('#saved button.season') && document.activeElement.id;
     $('saved').replaceChildren(fragment);
+    if(held)$(held)?.focus({preventScroll:true});
     compare.hidden=editingOrder || target<0;
     compare.disabled=busy;
     if(target>=0)compare.textContent='Eyepieces for '+catalog[target][0];

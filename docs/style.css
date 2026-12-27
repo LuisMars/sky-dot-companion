@@ -957,6 +957,11 @@ main h1[tabindex="-1"]:focus{outline:none}
 #plan #jumpSend{width:auto;min-height:44px;font-size:.95rem;margin:0}
 #plan #sessionSummary{margin:16px 0 0}
 #plan .window{font-size:.87rem}
+/* Seasons: quiet text. With a date it is a button, tall enough to tap and drawn close to its window line. */
+#plan .window:has(+.season){margin-bottom:0}
+#plan .season{margin:0 0 14px;font-size:.87rem}
+#plan button.season{display:block;min-height:44px;margin:-6px 0 2px;padding:0;border:0;background:none;text-align:left;font-weight:400;color:var(--muted);text-underline-offset:3px}
+#plan button.season:is(:hover,:focus-visible){text-decoration:underline}
 #plan .timeBar{display:block;position:relative;height:6px;border-radius:4px;background:var(--line);margin:7px 5px 10px}
 .timeBar span,.timeBar i{position:absolute;background:var(--control-accent)}
 .timeBar span{inset-block:0;min-width:2px;border-radius:4px}

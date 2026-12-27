@@ -118,10 +118,147 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     await ctx.close();
     console.log(width+' px · session, DST, windows, order, aim, clock and offline reopening passed');
  }
+ await seasons(browser);
  await chooseNight(browser);
  await otherSites(browser);
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// The season line under each target, and the hours it opens.
+async function seasons(browser){
+ for(const [width,height] of [[320,640],[390,844],[1366,768]]){
+    const ctx=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Madrid'});
+    await ctx.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-27T18:00:00Z');});
+    const page=await ctx.newPage(),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(15000);
+    const tap=s=>page.locator(s).first().click();
+    const lines=page.locator('#saved .season'),buttons=page.locator('#saved button.season');
+    const plan=names=>page.evaluate(names=>{
+        saved.clear();
+        const ids=typeof names==='number'?catalog.map((_,i)=>i).filter(i=>catalog[i][2]!==1).slice(0,names):planner.resolve(names);
+        ids.forEach(i=>saved.add(i));
+        renderPlan();
+    },names);
+    const set=async(time,floor='20°')=>{
+        await tap('#sessionLabel');
+        await page.fill('#sessionStart',time);
+        await tap('#sessionHoursChoices [value="3"]');
+        await tap('#floorAltChoices [value="'+floor+'"]');
+        await tap('#setSession');
+    };
+    await page.goto(new URL('?map=1',url).href);
+    // Without a site there is nothing to say, even with hours.
+    await tap('nav [data-go=plan]');
+    await plan(['M42']);
+    await set('2026-12-27T21:00');
+    assert.equal(await lines.count(),0);
+    await tap('nav [data-go=site]');
+    await page.fill('#pair','40.42,-3.70');
+    await tap('#set');
+    await tap('nav [data-go=plan]');
+    await tap('#sessionLabel');
+    await tap('#clearSession');
+    await plan(['M42','M13','M31','M45','Moon','Polaris']);
+    assert.equal(await lines.count(),0,'no hours, no seasons');
+    await set('2027-01-05T21:00');
+    // One line under the window line. None for the Moon, nor for a target always in season.
+    const under=await page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
+        const next=row.nextElementSibling.nextElementSibling;
+        return next?.classList.contains('season')?next.textContent:null;
+    }));
+    assert.match(under[0],/^Best from now to \d+ (March|April)$/);
+    assert.match(under[1],/^Not yet, from \d+ April in your hours$/);
+    assert.match(under[2],/^Best from now to \d+ (February|March)$/);
+    assert.match(under[3],/^Best from now to \d+ (March|April)$/);
+    assert.deepEqual(under.slice(4),[null,null]);
+    assert.equal(await lines.count(),4);
+    assert.equal(await buttons.count(),4);
+    assert.equal(await page.getAttribute('#saved button.season >> nth=0','aria-label'),'M42: '+under[0]);
+
+    // A redraw with nothing changed calculates nothing.
+    await page.evaluate(()=>{window.seasonCalls=0;window.seasonTime=0;const season=night.season;
+        night.season=(...args)=>{const began=performance.now(),result=season(...args);seasonTime+=performance.now()-began;seasonCalls++;return result;};});
+    await page.evaluate(()=>{refresh();renderPlan();});
+    assert.equal(await page.evaluate(()=>seasonCalls),0);
+    // A full plan, with no evening sampled yet.
+    await plan(32);
+    await page.evaluate(()=>{seasonCalls=0;seasonTime=0;});
+    await set('2027-01-05T22:00');
+    const [calls,took]=await page.evaluate(()=>[seasonCalls,seasonTime]);
+    console.log(width+' px · 32 seasons in '+Math.round(took)+' ms');
+    assert.equal(calls,32);
+    assert(took<200,'seasons took '+took+' ms');
+    await page.evaluate(()=>renderPlan());
+    assert.equal(await page.evaluate(()=>seasonCalls),32,'kept');
+
+    // Quiet text, still a full tap target, close to its window line.
+    await plan(['M42','M13','M31']);
+    await set('2027-01-05T21:00');
+    const look=await buttons.first().evaluate(button=>{
+        const style=getComputedStyle(button),box=button.getBoundingClientRect();
+        const above=button.previousElementSibling.getBoundingClientRect(),below=button.nextElementSibling.getBoundingClientRect();
+        return {height:box.height,border:style.borderTopStyle,back:style.backgroundColor,line:style.textDecorationLine,
+            color:style.color,muted:getComputedStyle(document.querySelector('.note')).color,
+            gap:box.top-above.bottom,after:below.top-box.bottom};
+    });
+    assert(look.height>=44 && look.height<50,JSON.stringify(look));
+    assert.deepEqual([look.border,look.back,look.line],['none','rgba(0, 0, 0, 0)','none']);
+    assert.equal(look.color,look.muted);
+    assert(look.gap<=0 && look.gap>=-10 && look.after<=4,JSON.stringify(look));
+    await buttons.first().hover();
+    assert.equal(await buttons.first().evaluate(b=>getComputedStyle(b).textDecorationLine),'underline');
+    for(const theme of ['day','night']){
+        await page.evaluate(night=>applyTheme(night),theme==='night');
+        await page.evaluate(()=>document.querySelector('#saved .season').scrollIntoView({block:'center'}));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme);
+        await page.screenshot({path:'build-sim/season-'+theme+'-'+width+'.png'});
+        if(theme==='night'){
+            const colors=await lines.evaluateAll(all=>all.map(e=>getComputedStyle(e).color));
+            assert(colors.every(c=>/^rgb\(\d+, 0, 0\)$/.test(c)),colors.join());
+        }
+    }
+
+    // It opens Set hours on that evening with the same clock time, hours and altitude.
+    const session=()=>page.evaluate(()=>JSON.stringify(session));
+    const before=await session();
+    const evening=await page.evaluate(()=>night.season(planner.resolve(['M13'])[0],
+        {site,from:'2026-12-27',clock:[21,0],duration:3,floor:20}).date);
+    const shown=()=>page.evaluate(()=>{
+        const radio=document.querySelector('#nightRows input:checked'),row=radio.parentNode.getBoundingClientRect();
+        return {value:radio.value,seen:radio.parentNode.contains(document.elementFromPoint(row.x+row.width/2,row.y+row.height/2)),
+            focused:document.activeElement===radio};
+    });
+    await buttons.nth(1).focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await buttons.nth(1).evaluate(b=>getComputedStyle(b).textDecorationLine),'underline');
+    await page.keyboard.press('Enter');
+    assert(await page.isVisible('#sessionPanel'));
+    assert.equal(await page.inputValue('#sessionStart'),evening+'T21:00');
+    assert.equal(await page.inputValue('#sessionHours'),'3');
+    assert.equal(await page.inputValue('#floorAlt'),'20°');
+    assert.deepEqual(await shown(),{value:evening,seen:true,focused:true});
+    assert.equal(await session(),before,'nothing applies yet');
+    await page.screenshot({path:'build-sim/season-open-'+width+'.png'});
+    await page.keyboard.press('Escape');
+    assert(await page.isHidden('#sessionPanel'));
+    assert.equal(await session(),before);
+    assert.equal(await page.getAttribute('#planSite','data-end'),'2027-01-06T00:00');
+    assert(await buttons.nth(1).evaluate(b=>document.activeElement===b));
+    await page.keyboard.press('Enter');
+    await tap('#setSession');
+    assert.equal(await page.getAttribute('#planSite','data-end'),(await page.evaluate(d=>addDays(d,1),evening))+'T00:00');
+    assert(await buttons.nth(1).evaluate(b=>document.activeElement===b),'focus stays on the line');
+    // The other openers still start from the saved hours.
+    await tap('#sessionLabel');
+    assert.equal(await page.inputValue('#sessionStart'),evening+'T21:00');
+    await tap('#sessionPanel [data-close]');
+    assert.deepEqual(errors,[]);
+    await ctx.close();
+    console.log(width+' px · season lines passed');
+ }
+}
 
 // Comparing nights inside Observing hours.
 async function chooseNight(browser){

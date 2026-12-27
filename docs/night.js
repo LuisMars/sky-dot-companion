@@ -18,7 +18,12 @@ function makeNight(rows,sizes,planner){
         // Magnitudes to keep in hand below the telescope limit.
         pointMargin:0.5, extendedMargin:1.5,
         // A deep kind needs sky >= surface - surfaceOffset - surfaceBonus*max(0, bonusMag - mag).
-        surfaceOffset:2.3, surfaceBonus:1.2, bonusMag:6
+        surfaceOffset:2.3, surfaceBonus:1.2, bonusMag:6,
+        seasonStep:900000, // Sampling interval within an evening, ms.
+        seasonMinutes:60, // Usable time which makes an evening good, or all the dark time if shorter.
+        seasonDark:15, // Evenings with less dark time than this are skipped, minutes.
+        seasonDays:366, // Evenings looked at.
+        ending:45 // Days to the last good evening.
     };
 
     // Truncated lunar series: about half a degree, for rise, set and glare.
@@ -166,6 +171,54 @@ function makeNight(rows,sizes,planner){
                 newMoon:lit<litAtMidnight(i-1) && lit<litAtMidnight(i+1)};
         });
     }
-    return {moon,separation,darkness,tooFaint,assess,shift,evening,start,nights};
+    // Dates and darkness do not depend on the target: a plan shares these evenings.
+    let yearKey='',year=[];
+    function evenings(site,from,clock,duration,ahead){
+        const key=[...site,from,...clock,duration,ahead].join();
+        if(key!==yearKey){yearKey=key;year=[];}
+        const [y,month,day]=from.split('-').map(Number);
+        return i=>{
+            if(year[i])return year[i];
+            const date=localDate(new Date(y,month-1,day+i,12)),samples=[];
+            const begins=start(date,clock,ahead),end=begins+duration*3600000;
+            for(let time=begins;time<end;time+=limits.seasonStep){
+                const level=darkness(time,site);
+                if(level!=='none')samples.push({full:level==='full',at:planner.horizontal(time,site),
+                    minutes:(Math.min(time+limits.seasonStep,end)-time)/60000});
+            }
+            return year[i]={date,samples};
+        };
+    }
+    // When the target is usable in the same hours over the next year, ignoring the Moon.
+    // from is the evening to start at ('YYYY-MM-DD'), the rest is as in nights.
+    // state is now, ending, later, never or always. date is the last good evening of
+    // the current run (now, ending) or the first of the next one (later).
+    function season(id,{site,from,clock,duration,floor,shift:ahead=shift(site)}){
+        const kind=rows[id][2];
+        if(kind===1 || !site)return null;
+        const at=evenings(site,from,clock,duration,ahead),deep=limits.deepKinds.includes(kind);
+        // true or false for a good or bad evening, null for one without darkness to judge.
+        const judge=i=>{
+            let dark=0,usable=0;
+            for(const sample of at(i).samples){
+                if(deep && !sample.full)continue;
+                dark+=sample.minutes;
+                if(sample.at(id).alt>=floor)usable+=sample.minutes;
+            }
+            return dark<limits.seasonDark?null:usable>=Math.min(limits.seasonMinutes,dark);
+        };
+        // Every evening is judged: sampling can break a run for a day or two near its end.
+        let good=null,last=0;
+        for(let i=0;i<limits.seasonDays;i++){
+            const found=judge(i);
+            if(found===null)continue;
+            if(good===null)good=found;
+            if(found===good){last=i;continue;}
+            if(!good)return {state:'later',date:at(i).date};
+            return {state:last<=limits.ending?'ending':'now',date:at(last).date};
+        }
+        return good===null?null:{state:good?'always':'never',date:null};
+    }
+    return {moon,separation,darkness,tooFaint,assess,shift,evening,start,nights,season};
 }
 if(typeof module!=='undefined')module.exports=makeNight;

@@ -254,4 +254,67 @@ for(const [name,site,clock,target,first] of [['Santiago',santiago,[2,30],'Canopu
 assert(list[0].darkHours>=10 && list[0].darkHours<=11 && list[0].moonHours>0 && list[0].moonHours<=list[0].darkHours);
 assert.equal(seventh.moonHours,0);
 assert.deepEqual([north[0].darkHours,north[0].moonHours],[0,0]);
+// Seasons: the evenings on which a target is usable in the same hours.
+const hours={site:madrid,from:'2026-12-27',clock:[21,0],duration:3,floor:20,shift:0};
+const later=(date,n)=>{const d=new Date(date+'T12:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE');};
+// A second reading of the rule, to check the returned dates: true, false, or null for no darkness.
+function good(table,target,date,{site,clock,duration,floor,shift}){
+    const deep=[4,5].includes(table[target][2]),all=makePlanner(table);
+    const begins=night.start(date,clock,shift);
+    let dark=0,usable=0;
+    for(let time=begins;time<begins+duration*hour;time+=15*minute){
+        const level=night.darkness(time,site);
+        if(level==='none' || (deep && level!=='full'))continue;
+        dark+=15;
+        if(all.horizontal(time,site)(target).alt>=floor)usable+=15;
+    }
+    return dark<15?null:usable>=Math.min(60,dark);
+}
+function checked(target,more,table=rows){
+    const options={...hours,...more},found=makeNight(table,[],makePlanner(table)).season(target,options);
+    if(found?.date){
+        const label=table[target][0]+' '+found.state+' '+found.date+' from '+options.from;
+        assert.equal(good(table,target,found.date,options),true,label);
+        assert.notEqual(good(table,target,later(found.date,found.state==='later'?-1:1),options),true,label+' next');
+        // The run is unbroken between the two dates.
+        for(let date=options.from;date<found.date;date=later(date,1))
+            assert(good(table,target,date,options)!==(found.state==='later'),label+' breaks on '+date);
+    }
+    return found;
+}
+const orion=checked(id('M42'));
+assert.equal(orion.state,'now');
+assert(orion.date>'2027-02-15' && orion.date<'2027-04-15',orion.date);
+const hercules=checked(id('M13'));
+assert.equal(hercules.state,'later');
+assert.match(hercules.date,/^2027-/);
+const circle=[['Far south','',0,1,0,-70],['Pole star','',0,1,0,89]];
+assert.deepEqual(checked(0,{},circle),{state:'never',date:null});
+assert.deepEqual(checked(1,{},circle),{state:'always',date:null});
+// 45 days or fewer to the last good evening is ending.
+assert.deepEqual(checked(id('M42'),{from:later(orion.date,-45)}),{state:'ending',date:orion.date});
+assert.deepEqual(checked(id('M42'),{from:later(orion.date,-46)}),{state:'now',date:orion.date});
+assert.deepEqual(checked(id('M42'),{from:orion.date}),{state:'ending',date:orion.date});
+// Runs crossing 1 January.
+assert.equal(checked(id('M45')).state,'now');
+assert(checked(id('M45')).date>'2027-01-01');
+assert.equal(checked(id('M31'),{from:'2026-11-01'}).state,'now');
+assert(checked(id('M31'),{from:'2026-11-01'}).date>'2027-01-01');
+// Midsummer evenings in Madrid are hardly dark at these hours: they do not end a season.
+for(const name of ['M13','M51']){
+    const summer=checked(id(name),{from:'2027-05-01'});
+    assert.equal(summer.state,'now',name);
+    assert(summer.date>'2027-07-01',name+' '+summer.date);
+}
+// 60 N, where June has no darkness at all, and a southern site far from the clock.
+const oslo={site:[6000,1000]},santiagoHours={site:[-3345,-7067],shift:-6,clock:[3,0]};
+for(const where of [oslo,santiagoHours])for(const name of ['M13','M42','M31','M45','M8'])
+    for(const from of ['2026-12-27','2027-06-10'])checked(id(name),{...where,from});
+assert.equal(checked(id('M13'),oslo).state,'later');
+assert.deepEqual(checked(1,oslo,circle),{state:'always',date:null});
+assert.equal(checked(id('M42'),santiagoHours).state,'now');
+// Nothing to say for the Sun's family, without a site, or without any dark evening.
+assert.equal(night.season(id('Jupiter'),hours),null);
+assert.equal(night.season(id('M42'),{...hours,site:null}),null);
+assert.equal(night.season(id('M42'),{...hours,clock:[12,0]}),null);
 console.log('night ok');
