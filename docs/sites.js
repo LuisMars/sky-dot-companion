@@ -260,13 +260,15 @@ function setupPlaces(key,apply){
             if(current)coords.textContent='In use · '+coords.textContent;
             const remove=addButton('Delete','Delete '+item.name,()=>{
                 confirmChange(list,'Delete '+item.name+' from this browser?','Delete site',()=>{
+                    let kept;
                     if(modify(sites=>{
                         const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
                         if(i<0)return false;
-                        if(site && inUse(item))unsaved.set(item.point.join(),skyDetails(sites[i]));
+                        if(site && inUse(item))kept=skyDetails(sites[i]);
                         sites.splice(i,1);
                         return true;
                     })){
+                        if(kept)unsaved.set(item.point.join(),kept);
                         if(current)apply(item.point.map(n=>n/100));
                         reply.textContent='Removed '+item.name+' from saved sites.';
                     }

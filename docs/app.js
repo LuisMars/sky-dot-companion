@@ -2591,6 +2591,13 @@ function plannedPeak(id){
     }
     return peak;
 }
+// The highest usable altitude, as the suggestions count it. Without usable time, the highest of all.
+function reviewPeak(id){
+    if(!site)return null;
+    const {start,duration}=plannedHours(),aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0];
+    const found=night.assess(id,{site,start,duration,floor:session?.floor??20,aperture,sky:currentSky().value});
+    return found?.peak??plannedPeak(id);
+}
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
     const scope=Equipment.deviceScope(kit,kit.active) || [150];
@@ -2669,7 +2676,7 @@ function reviewAI(){
     }
     for(const id of reviewed){
         const li=document.createElement('li'),note=document.createElement('small');
-        const peak=site?plannedPeak(id):null;
+        const peak=reviewPeak(id);
         note.textContent=types[catalog[id][2]]+(peak!==null?' · '+(peak<0?'Below the horizon':Math.round(peak)+'° peak'):site?' · Check on Kode Dot':'')+
             (saved.has(id)?' · In plan':'');
         li.append(catalog[id][0],note);

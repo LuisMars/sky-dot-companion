@@ -91,6 +91,32 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     }));
     const notes=await p.locator('#reviewTargets small').allTextContents();
     assert(notes.every((note,i)=>note.includes(peaks[i]) && !note.includes('preview')),notes+' / '+peaks);
+    // Both count usable time only: Vega is highest before dark, M13 is never usable.
+    if(width===390){
+        const found=await p.evaluate(()=>{
+            applyHours({start:new Date(2026,11,23,17).getTime(),duration:3,floor:20});
+            go('assist');
+            $('incoming').value='Vega, M13';
+            $('checkPlan').click();
+            const hourly=name=>{
+                const id=planner.resolve([name])[0];
+                let peak=-90;
+                for(let m=0;m<=180;m+=5)peak=Math.max(peak,planner.horizontal(session.start+m*60000,site)(id).alt);
+                return Math.round(peak);
+            };
+            const usable=night.assess(planner.resolve(['Vega'])[0],{...session,site,aperture:200,sky:currentSky().value}).peak;
+            const notes=[...document.querySelectorAll('#reviewTargets small')].map(e=>e.textContent);
+            const result={notes,usable:Math.round(usable),vega:hourly('Vega'),m13:hourly('M13')};
+            applyHours(null);
+            return result;
+        });
+        assert(found.usable<found.vega,JSON.stringify(found));
+        assert(found.notes[0].includes(' · '+found.usable+'° peak'),JSON.stringify(found));
+        assert(found.notes[1].includes(' · '+found.m13+'° peak'),JSON.stringify(found));
+        await p.evaluate(()=>{go('assist');});
+        await p.fill('#incoming','1. M 42\n2. Pleiades');
+        await tap('#checkPlan');
+    }
     // Explore's preview does not move tonight.
     const tonight=await p.evaluate(()=>{renderAssist();return $('prompt').value;});
     const previewed=await p.evaluate(()=>{hours.value='2';renderAssist();const text=$('prompt').value;hours.value='0';return text;});

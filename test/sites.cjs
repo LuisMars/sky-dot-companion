@@ -194,6 +194,16 @@ async function skyBrightness(browser){
         assert.equal(await q.inputValue('#bortle'),'');
         await q.close();
     }
+    // A delete which cannot be written stashes nothing for the same coordinates.
+    const stuck=await open([[sitesKey,JSON.stringify([{...old,sky:{value:21,from:'user'}}])]]);
+    await stuck.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});
+    await stuck.click('[aria-label="Delete Old"]');
+    await stuck.click('[aria-label="Delete site"]');
+    assert.equal(await stuck.locator('#placeList .object').count(),1);
+    await stuck.fill('#pair','40.42, -3.70');
+    await stuck.click('#set');
+    assert.deepEqual(await stuck.evaluate(()=>currentSky()),{value:20,from:'assumed'});
+    await stuck.close();
     // A failed write keeps the dialog open and says so.
     const full=await open([[sitesKey,JSON.stringify([old])]]);
     await full.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});

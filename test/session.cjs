@@ -638,6 +638,10 @@ async function chooseNight(browser){
     assert(await page.isVisible('text=Choose a site to compare nights.'));
     assert.equal(await radios.count(),0);
     assert(await page.isHidden('#moreNights'));
+    assert.equal(await page.textContent('#zoneNote'),'Times use Europe/Madrid.');
+    assert(await page.isVisible('#zoneNote'),'without a site');
+    await page.fill('#sessionStart','');
+    assert(await page.isVisible('#zoneNote'),'without a date');
     await close();
     await tap('nav [data-go=site]');
     await page.fill('#pair','40.42,-3.70');

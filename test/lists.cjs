@@ -97,6 +97,69 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
             await shows('#tonightStatus','Added 1. Plan full at 32 targets.');
             await p.waitForFunction(()=>document.querySelector('#addTonight').disabled);
             assert(await p.locator('#tonightList [aria-label^="Add "]').evaluateAll(all=>all.length>0 && all.every(b=>b.disabled)));
+            // A redraw caused only by the clock keeps the keyboard and a row just marked.
+            await p.evaluate(()=>{saved.clear();updateSiteActions();});
+            await p.locator('#tonightList [aria-label^="Add "]:enabled').first().waitFor();
+            const redraw=async()=>{
+                await p.evaluate(()=>{
+                    window.old=document.querySelector('#tonightList .object:last-child');
+                    const later=Date.now()+16*60000;
+                    Date.now=()=>later;
+                    updateSiteActions();
+                });
+                await p.waitForFunction(()=>!window.old.isConnected);
+            };
+            const marked=(await names())[1];
+            await tap('#tonightList [aria-label="Seen '+marked+'"]');
+            const hiddenText=await p.innerText('#hiddenCount');
+            await redraw();
+            assert.equal(await p.evaluate(()=>document.activeElement.ariaLabel),'Undo '+marked,'focus');
+            assert.equal(await p.locator('#tonightList [aria-label="Seen '+marked+'"],#tonightList [aria-label="Add '+marked+'"]').count(),0);
+            assert.match(await rows.nth(1).innerText(),/Marked as seen/);
+            assert.equal(await p.innerText('#hiddenCount'),hiddenText);
+            const other=await p.locator('#tonightList [aria-label^="Add "]').nth(2).getAttribute('aria-label');
+            await p.locator('#tonightList [aria-label="'+other+'"]').focus();
+            await redraw();
+            assert.equal(await p.evaluate(()=>document.activeElement.ariaLabel),other,'focus on a button');
+            await tap('#tonightList [aria-label="Undo '+marked+'"]');
+            // A marked object which is then logged loses its Seen button.
+            await tap('#tonightList [aria-label="Seen '+marked+'"]');
+            await tap('#hideSeen');
+            await p.waitForFunction(name=>document.querySelector('#tonightList [aria-label="Seen '+name+'"][aria-pressed=true]'),marked);
+            await p.evaluate(name=>{
+                localStorage.setItem(logKey,JSON.stringify([{name,note:'',utc:new Date().toISOString()}]));
+                dispatchEvent(new Event('sky-save'));
+            },marked);
+            await p.locator('#tonightList .object').filter({hasText:'In your logbook'}).waitFor({timeout:3000});
+            assert.equal(await p.locator('#tonightList [aria-label="Seen '+marked+'"]').count(),0);
+            await p.evaluate(()=>{localStorage.removeItem(logKey);localStorage.removeItem(storageKey+':seen');});
+            await tap('#hideSeen');
+            // A failed save or an Add all with nothing to add moves no focus later.
+            const painted=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>setTimeout(done,50))));
+            const stays=async label=>{
+                await p.focus('#pair');
+                await p.evaluate(()=>{saved.clear();for(let i=0;saved.size<32;i++)saved.add(i);updateSiteActions();});
+                await painted();
+                assert.equal(await p.evaluate(()=>document.activeElement.id),'pair',label);
+                await p.evaluate(()=>{saved.clear();updateSiteActions();});
+                await painted();
+            };
+            await painted();
+            for(const button of await p.locator('#tonightList [aria-label^="Seen "]').all())
+                await p.locator('#tonightList [aria-label^="Seen "]').first().click();
+            await tap('#addTonight');
+            await stays('Add all which added nothing');
+            await p.evaluate(()=>{
+                localStorage.setItem(storageKey+':seen',JSON.stringify(catalog.map(o=>o[0])));
+                dispatchEvent(new Event('sky-save'));
+            });
+            await shows('#tonightEmpty','You’ve seen everything');
+            await p.evaluate(()=>{window.setItem=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error('full');};});
+            await tap('#tonightAction');
+            await p.evaluate(()=>{Storage.prototype.setItem=window.setItem;});
+            await stays('a failed save');
+            await p.evaluate(()=>{localStorage.removeItem(storageKey+':seen');dispatchEvent(new Event('sky-save'));});
+            await rows.first().waitFor();
             // Saved gear names the telescope and its eyepiece. Hours name the night.
             await p.evaluate(()=>{saved.clear();remember(gearKey,kit);updateSiteActions();});
             await shows('#tonightTitle','Tonight with your 200 mm');
