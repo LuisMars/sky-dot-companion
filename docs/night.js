@@ -232,6 +232,6 @@ function makeNight(rows,sizes,planner){
         }
         return good===null?null:{state:good?'always':'never',date:null};
     }
-    return {moon,separation,darkness,headroom,tooFaint,assess,shift,evening,start,nights,season};
+    return {moonUp:limits.moonUp,moon,separation,darkness,headroom,tooFaint,assess,shift,evening,start,nights,season};
 }
 if(typeof module!=='undefined')module.exports=makeNight;

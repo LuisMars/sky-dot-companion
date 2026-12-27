@@ -402,6 +402,7 @@ function markTool(){
     }
 }
 function go(next) {
+    $('listOptions').open=false;
     for(const dialog of document.querySelectorAll('dialog:modal'))dialog.close();
     if (next!=='site' && (locating || $('recover'))) stopLocation(locating?'Location cancelled.':'');
     view=next;
@@ -439,7 +440,7 @@ for (const el of document.querySelectorAll('[data-go]')) el.onclick=()=>{
     if(busy)return;
     if(el.id==='homeNext' && awaitingLog)remindImport(false);
     if(el.dataset.go==='site')siteTask=el.id;
-    if(el.dataset.go==='lists') savingList=el.id==='listAction' && listStatus().draft;
+    if(el.dataset.go==='lists') savingList=(el.id==='listAction' || el.id==='saveNow') && listStatus().draft;
     go(el.dataset.go);
     if(el.id==='homeSiteSend' && site)$('siteTransfer').scrollIntoView({block:'center'});
     if(el.dataset.detail)showPlanDetail(el.dataset.detail);
@@ -709,7 +710,8 @@ function objectRow(i,at,plan) {
     info.append(name,subtitle);
     row.append(info);
     const p=at(i);
-    if (p) {
+    if (p && !(plan && session && kind!==1)) {
+        // With hours set, a fixed target shows its highest point instead.
         const angle=document.createElement('span');
         angle.className='angle';
         angle.textContent=Math.round(p.alt)+'°'+(!plan?'':session?' at start':Number(hours.value)?'':' now');
@@ -735,10 +737,17 @@ function objectRow(i,at,plan) {
         } else if(saved.size<32) saved.add(i);
         else { $('summary').textContent='Plan full. Remove an object to add another.'; return; }
         $('feedback').textContent='';
+        const editing=editingOrder,place=[...$('saved').querySelectorAll('[aria-label^="Remove "]')].indexOf(toggle);
         resetSequence();
         $('planLabel').textContent='Plan'+(saved.size?' ('+saved.size+')':'');
         $('reviewPlan').hidden=!saved.size;
-        if(plan) renderPlan();
+        if(plan){
+            // Removing keeps editing, with the keyboard on the next target.
+            editingOrder=editing && !!saved.size;
+            renderPlan();
+            const left=$('saved').querySelectorAll('[aria-label^="Remove "]');
+            (left[Math.min(place,left.length-1)] || $('add')).focus({preventScroll:true});
+        }
         else if($('chartChoice').contains(row)) renderSky();
         else {
             row.replaceWith(objectRow(i,at,false));
@@ -747,7 +756,8 @@ function objectRow(i,at,plan) {
     });
     if(!plan) toggle.setAttribute('aria-pressed',selected);
     toggle.disabled=busy;
-    row.append(toggle);
+    // A plan removes targets only while it is being edited.
+    if(!plan || editingOrder)row.append(toggle);
     return row;
 }
 function suggested(name,kind,mag){
@@ -944,24 +954,14 @@ function planWindows(){
         return [id,{spans,peak,best}];
     }));
 }
-function windowLabel(win){
-    if(!win)return 'Moving object. Check its position on the Kode Dot.';
-    if(!win.spans.length)return 'Below '+session.floor+'° at every sample';
-    const nextDay=t=>localInput(t).slice(0,10)!==localInput(session.start).slice(0,10);
-    const spans=win.spans.map(({start,end})=>{
-        const prefix=nextDay(start)?dayLabel(start).slice(0,3)+' ':'';
-        const overnight=nextDay(end) && !nextDay(start);
-        return prefix+localClock(start)+(end===start?'':'–'+localClock(end))+(overnight?' (+1d)':'');
-    }).join(', ');
-    return spans+' · Peak '+Math.round(win.peak)+'° at '+localClock(win.best);
-}
 // The season line of each target, worked out again only when its inputs change.
 let seasonKey='';
 const seasons=new Map();
 function seasonOf(id){
     if(!session || !site)return null;
     const shift=siteShift();
-    const inputs={site,from:night.evening(Date.now(),shift),clock:localClock(session.start).split(':').map(Number),
+    // From today at the site: after midnight, last night's date has passed.
+    const inputs={site,from:localInput(Date.now()+shift*3600000).slice(0,10),clock:localClock(session.start).split(':').map(Number),
         duration:session.duration,floor:session.floor,shift};
     const key=JSON.stringify(inputs);
     if(key!==seasonKey){seasonKey=key;seasons.clear();}
@@ -997,22 +997,38 @@ function seasonLine(id){
     }
     return line;
 }
+// The session as a bar: dark with the Moon out of the way, moonlit, and the rest.
 // Horizontal distance represents elapsed time, including on DST change nights.
-function timeBar(win){
-    const track=document.createElement('span');
-    track.className='timeBar';
-    track.setAttribute('aria-hidden','true');
+function targetBar({spans}){
+    const bar=document.createElement('span');
+    bar.className='nightBar';
+    bar.setAttribute('role','img');
+    bar.ariaLabel=spans.map(({start,end,moon})=>localClock(start)+' to '+localClock(end)+(moon?' moonlit':' dark')).join(', ') ||
+        'No usable time in these hours';
     const scale=100/(session.duration*60*minute);
-    for(const span of win.spans){
-        const segment=document.createElement('span');
-        segment.style.left=(span.start-session.start)*scale+'%';
-        segment.style.right=Math.max(0,100-(span.end-session.start)*scale)+'%';
-        track.append(segment);
+    for(const {start,end,moon} of spans){
+        const part=document.createElement('i');
+        if(moon)part.className='moon';
+        part.style.left=(start-session.start)*scale+'%';
+        part.style.right=Math.max(0,100-(end-session.start)*scale)+'%';
+        bar.append(part);
     }
-    const peak=document.createElement('i');
-    peak.style.left=(win.best-session.start)*scale+'%';
-    track.append(peak);
-    return track;
+    return bar;
+}
+// The Moon over the session. Times are the browser's, as elsewhere.
+function moonText(){
+    const end=session.start+session.duration*60*minute;
+    const lit=Math.round(night.moon(session.start,site).lit);
+    if(lit<=5)return 'New Moon';
+    const up=time=>night.moon(time,site).alt>=night.moonUp;
+    let above=up(session.start);
+    const changes=[];
+    for(let time=session.start+5*minute;time<=end;time+=5*minute){
+        if(up(time)===above)continue;
+        above=!above;
+        changes.push((above?'rises ':'sets ')+localClock(time));
+    }
+    return 'Moon '+lit+'% lit, '+(changes.join(', ') || (above?'up':'down')+' throughout');
 }
 function reorder(ids,announcement){
     saved.clear();
@@ -1032,7 +1048,23 @@ function move(id,step,keyboard){
     (focus.disabled?buttons[step<0?1:0]:focus).focus({preventScroll:true});
     if(keyboard)$('move'+id).scrollIntoView({block:'nearest'});
 }
-$('reorder').onclick=()=>{editingOrder=!editingOrder;renderPlan();};
+$('reorder').onclick=()=>{editingOrder=true;renderPlan();$('doneOrder').focus({preventScroll:true});};
+$('doneOrder').onclick=()=>{editingOrder=false;renderPlan();$('listSummary').focus({preventScroll:true});};
+// Choosing an action closes the menu first, so that dialogs return the keyboard to it.
+$('listMenu').addEventListener('click',event=>{
+    if(!event.target.closest('button'))return;
+    $('listOptions').open=false;
+    $('listSummary').focus({preventScroll:true});
+},true);
+document.addEventListener('click',event=>{
+    if(!$('listOptions').contains(event.target))$('listOptions').open=false;
+});
+document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || !$('listOptions').open)return;
+    event.preventDefault();
+    $('listOptions').open=false;
+    $('listSummary').focus();
+});
 $('settingFirst').onclick=()=>{
     const windows=planWindows();
     if(!windows || busy)return;
@@ -1043,12 +1075,14 @@ $('settingFirst').onclick=()=>{
     if(samePlan(sorted)){$('orderStatus').textContent='Already in order by first window end.';return;}
     previousOrder=ids;
     reorder(sorted,'Earliest window ends first. Unavailable objects follow.');
+    $('undoSort').focus({preventScroll:true});
 };
 $('undoSort').onclick=()=>{
     if(!previousOrder || busy)return;
     const ids=previousOrder;
     previousOrder=null;
     reorder(ids,'Original order restored.');
+    $('listSummary').focus({preventScroll:true});
 };
 function showPlanDetail(id){
     const detail=$(id);
@@ -1091,6 +1125,8 @@ function renderSequence(){
     $('planPlace').textContent=site?(siteName || $('position').textContent):'';
     $('planLight').hidden=!site;
     $('planLight').textContent=lightAt(start);
+    $('planMoon').hidden=!session || !site;
+    $('planMoon').textContent=session && site?moonText():'';
     $('sessionForm').disabled=busy;
     $('sessionSummary').hidden=!session;
     if(session){
@@ -1106,26 +1142,42 @@ function renderSequence(){
         $('planSite').removeAttribute('title');
         delete $('planSite').dataset.end;
     }
-    $('sequence').hidden=saved.size<2;
-    $('reorder').textContent=editingOrder?'Done':'Reorder';
-    $('reorder').setAttribute('aria-pressed',String(editingOrder));
-    $('settingFirst').hidden=!windows || !!previousOrder;
+    editingOrder=editingOrder && !!saved.size;
+    $('reorder').hidden=editingOrder || !saved.size;
+    $('settingFirst').hidden=!windows || saved.size<2 || !!previousOrder;
+    $('doneOrder').hidden=!editingOrder;
     $('undoSort').hidden=!previousOrder;
-    for(const id of ['settingFirst','reorder','undoSort']) $(id).disabled=busy;
+    $('sequence').hidden=!editingOrder && !previousOrder;
+    for(const id of ['settingFirst','reorder','doneOrder','undoSort']) $(id).disabled=busy;
     $('jumpSend').hidden=!saved.size;
     const fragment=document.createDocumentFragment();
     const warning=$('visibilityNow'),aim=$('sendAim'),reply=$('aimFeedback'),compare=$('compareAim');
+    // Rebuilding the list must not drop the keyboard.
+    const active=document.activeElement,held=$('saved').contains(active)?active:null;
+    const name=held?.ariaLabel;
+    const aperture=(Equipment.deviceScope(kit,kit.active) || [150])[0],sky=currentSky().value;
     let index=0;
     for(const id of saved){
         fragment.append(objectRow(id,at,true));
+        const found=windows && night.assess(id,{...session,site,aperture,sky});
         if(windows){
-            const win=windows.get(id),line=document.createElement('p');
-            line.className='window'+(win?.spans.length?'':' low');
-            line.textContent=windowLabel(win);
-            if(win?.spans.length)line.prepend(timeBar(win));
+            const line=document.createElement('p');
+            line.className='window';
+            if(!found)line.textContent='Moving object. Check its position on the Kode Dot.';
+            else{
+                line.textContent=found.peakTime===null?'':'Highest '+Math.round(found.peak)+'° at '+localClock(found.peakTime);
+                line.prepend(targetBar(found));
+            }
             fragment.append(line);
         }
-        const season=seasonLine(id);
+        if(found?.reason){
+            const verdict=document.createElement('p');
+            verdict.className='verdict';
+            verdict.textContent=found.text;
+            fragment.append(verdict);
+        }
+        // A verdict about height or darkness already says why it is never high enough.
+        const season=found?.reason==='low' && seasonOf(id)?.state==='never'?null:seasonLine(id);
         if(season)fragment.append(season);
         if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
         if(editingOrder && saved.size>1){
@@ -1141,16 +1193,19 @@ function renderSequence(){
         index++;
     }
     if(!fragment.contains(aim))fragment.append($('targetNote'),compare,warning,aim,reply);
-    // Rebuilding the list must not drop the keyboard from a season line.
-    const held=document.activeElement?.matches('#saved button.season') && document.activeElement.id;
     $('saved').replaceChildren(fragment);
-    if(held)$(held)?.focus({preventScroll:true});
     compare.hidden=editingOrder || target<0;
     compare.disabled=busy;
     if(target>=0)compare.textContent='Eyepieces for '+catalog[target][0];
     $('sendAim').hidden=editingOrder || !bluetooth || target<0;
     $('sendAim').disabled=busy;
     if(target>=0)$('sendAim').textContent='Send '+catalog[target][0]+' only';
+    // The same element, or the one rebuilt with its id or label.
+    if(held){
+        const again=held.isConnected?held:held.id?$(held.id):
+            [...$('saved').querySelectorAll('button')].find(button=>button.ariaLabel===name);
+        again?.focus({preventScroll:true});
+    }
 }
 
 setSchedule(null);
@@ -1496,7 +1551,6 @@ function siteCoordinates(){
 }
 function renderPlan(){
     resumeShortcut($('planResume'));
-    $('planScope').hidden=!saved.size;
     $('planWifiHint').textContent=bluetooth?'Wi-Fi works too.':
         'This browser sends plans over Wi-Fi.';
     $('checkSite').textContent=site?(siteName?siteName+' · ':'')+siteCoordinates():
@@ -1507,16 +1561,13 @@ function renderPlan(){
     const draft=state.draft;
     $('listState').textContent=state.label;
     $('add').classList.toggle('primary',!saved.size);
-    $('listAction').classList.toggle('primary',draft);
-    $('jumpSend').classList.toggle('primary',!draft);
+    $('listAction').hidden=$('saveNow').hidden=!draft;
     $('previewWarning').hidden=!!session || !site || !saved.size || !Number(hours.value);
     $('previewWarning').textContent='Preview from Explore. Set hours to keep this time.';
     $('emptyPlan').hidden=!!saved.size;
-    $('planActions').hidden=!saved.size;
     $('returnLog').hidden=!awaitingLog;
     $('transferObjects').textContent=[...saved].map(i=>catalog[i][0]).join(', ');
     $('transferHeading').textContent=$('planMethods').hidden?'Plan sent':'Send '+saved.size+' object'+(saved.size===1?'':'s');
-    $('listAction').textContent=draft?'Save list':saved.size?'Saved lists':'Open a list';
     renderSequence();
     const name=target>=0?catalog[target][0]:'';
     $('visibilityNow').hidden=target<0 || !(horizontal(Date.now())(target)?.alt<0);
@@ -1547,7 +1598,7 @@ function planDelivered(wifi){
         $('planTransfer').close();
     }else{
         $('planMethods').hidden=true;
-        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=true;
+        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('planScope').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=true;
         $('closeTransfer').focus();
     }
     dialog.append($('planSent'));
@@ -1557,7 +1608,7 @@ function planDelivered(wifi){
         $('planSent').hidden=true;
         $('wifiOutcome').hidden=false;
         $('planMethods').hidden=false;
-        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=false;
+        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('planScope').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=false;
     },{once:true});
 }
 

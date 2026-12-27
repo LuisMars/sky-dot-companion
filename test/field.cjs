@@ -60,13 +60,15 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
         await tap('#findTargets');
         assert(await p.isVisible('#sky'));
         await tap('nav [data-go=plan]');
-        await tap('#listAction');
+        await tap('#listOptions summary');
+        await tap('#openList');
         const chooseSky=async value=>{
             await tap('nav [data-go=site]');
             await tap('#changeSky');
             await p.click('#skyChoices [data-sky="'+value+'"]');
             await tap('nav [data-go=plan]');
-            await tap('#listAction');
+            await tap('#listOptions summary');
+            await tap('#openList');
         };
         await chooseSky('18.5');
         await tap('nav [data-go=site]');

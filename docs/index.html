@@ -433,13 +433,24 @@
     <button id="jumpSend" class="primary" aria-haspopup="dialog" hidden>Send plan</button>
   </div>
   <div id="planTiming">
-    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planLight" class="note" hidden></p></div>
+    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planLight" class="note" hidden></p><p id="planMoon" class="note" hidden></p></div>
     <button id="sessionLabel" aria-haspopup="dialog">Set hours</button>
   </div>
-  <p id="planScope" class="note" hidden>Only targets go to the Dot. Set the site and clock on the Dot before observing.</p>
   <p id="previewWarning" class="note" hidden></p>
   <button id="returnLog" class="wide" hidden>Import observations from Dot</button>
-  <div class="pair tools" id="planTools"><button id="add" data-go="sky">Add targets</button><button id="listAction" data-go="lists">Saved lists</button></div>
+  <div id="planTools">
+    <button id="add" data-go="sky">Add targets</button>
+    <details id="listOptions">
+      <summary id="listSummary">List options</summary>
+      <div id="listMenu">
+        <button id="listAction" data-go="lists">Save list</button>
+        <button id="openList" data-go="lists">Open a saved list</button>
+        <button id="settingFirst">Sort by setting time</button>
+        <button id="reorder">Reorder or remove</button>
+        <button id="shareTargets" aria-haspopup="dialog" hidden>Share targets</button>
+      </div>
+    </details>
+  </div>
   <div id="emptyPlan">
     <p>New targets go into a separate list. All lists share your current site and gear.</p>
     <div class="pair tools">
@@ -447,28 +458,25 @@
       <button id="planResume" hidden></button>
     </div>
   </div>
-      <div class="pair tools" id="sequence" hidden>
-        <button id="reorder" aria-pressed="false">Reorder</button>
-        <button id="settingFirst">Sort by setting time</button>
+      <div id="unsaved"><p class="note" id="listState"></p><button id="saveNow" data-go="lists" hidden>Save list</button></div>
+      <div id="sequence" hidden>
+        <button id="doneOrder" hidden>Done</button>
         <button id="undoSort" hidden>Undo sort</button>
       </div>
       <p id="orderStatus" role="status" class="note"></p>
-      <p id="sessionSummary" class="note" hidden></p>
       <div id="saved"></div>
+      <p id="sessionSummary" class="note" hidden></p>
       <p id="targetNote" class="note"></p>
       <p class="note" id="visibilityNow" hidden></p>
       <button id="sendAim" class="primary" hidden>Send target only</button>
       <button id="compareAim" class="wide" hidden>Compare eyepieces</button>
       <p id="aimFeedback" role="status"></p>
-      <p class="note" id="listState"></p>
-      <div id="planActions" hidden>
-        <button id="shareTargets" aria-haspopup="dialog" hidden>Share target list</button>
-      </div>
       <dialog id="planTransfer" class="taskDialog" aria-labelledby="transferHeading">
         <div class="dotHeading"><h2 id="transferHeading">Send plan</h2><button id="closeTransfer" data-close autofocus>Close</button></div>
         <p id="transferObjects"></p>
         <p id="activeTarget"></p>
         <p class="note" id="mergeNote">This replaces the target list on your Dot. Observing hours stay in this browser.</p>
+        <p class="note" id="planScope">Only targets go to the Dot. Set the site and clock on the Dot before observing.</p>
         <div id="clockCheck">
           <strong>Check Menu → Site &amp; time on the Dot</strong>
           <p id="checkSite"></p>

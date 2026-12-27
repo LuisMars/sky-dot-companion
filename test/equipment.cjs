@@ -169,7 +169,8 @@ const patch={version:1,telescopes:[],eyepieces:[{slot:1,name:'Wide 23',focalLeng
             await click('cancelGear');
             await p.click('nav [data-go=site]');
             await p.click('nav [data-go=plan]');
-            await p.click('#listAction');
+            await p.click('#listOptions summary');
+            await p.click('#openList');
             await p.click('#lists [data-go=assist]');
             await fill('incoming','```json\n'+text+'\n```');
             await click('checkPlan');

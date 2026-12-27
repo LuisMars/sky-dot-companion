@@ -84,6 +84,7 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     assert.equal(await p.locator('#reviewTargets li').count(),2);
     await tap('#appendPlan');
     assert.deepEqual(await p.evaluate(()=>[...saved].map(i=>catalog[i][0])),['M42','M45']);
+    await tap('#listOptions summary');
     await tap('#listAction');
     await tap('#browseLists');
     await tap('#lists [data-go=assist]');
