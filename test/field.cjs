@@ -61,9 +61,16 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
         assert(await p.isVisible('#sky'));
         await tap('nav [data-go=plan]');
         await tap('#listAction');
-        await p.click('#lightChoices [value="city"]');
+        const chooseSky=async value=>{
+            await tap('nav [data-go=site]');
+            await tap('#changeSky');
+            await p.click('#skyChoices [data-sky="'+value+'"]');
+            await tap('nav [data-go=plan]');
+            await tap('#listAction');
+        };
+        await chooseSky('18.5');
         assert.match(await p.textContent('#pickNote'),/90 mm/);
-        await p.click('#lightChoices [value="dark"]');
+        await chooseSky('21.8');
         for(let i=0;i<4;i++)await tap('#later');
         assert.match(await p.textContent('#when'),/12-24 03:00 UTC/);
         await tap('nav [data-go=sky]');

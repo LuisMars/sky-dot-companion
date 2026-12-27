@@ -30,7 +30,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
     await p.goto(new URL('?backup=1',url).href);
     await p.waitForSelector('#pickFolder');
     await p.evaluate(()=>{
-        localStorage.setItem(storageKey+':sites',JSON.stringify([{name:'Home',point:[4510,-400],current:true}]));
+        localStorage.setItem(storageKey+':sites',JSON.stringify([{name:'Home',point:[4510,-400],current:true,sky:{value:21.4,from:'user'},bortle:4}]));
         localStorage.setItem(gearKey,JSON.stringify({...kit,scopeNames:['Saved scope','','']}));
         localStorage.setItem(storageKey,JSON.stringify([{name:'Night',objects:[[0,catalog[0][0]]]}]));
         localStorage.setItem('test-secret','private');
@@ -82,6 +82,12 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
     await restore({...data,sites:[{name:'bad',point:[10000,0]}]});
     await p.waitForFunction(()=>$('restoreMessage').textContent.startsWith('Cannot'));
     assert.equal(await p.evaluate(()=>readJournal().length),0);
+    for(const bad of [{sky:{value:14.9,from:'user'}},{sky:{value:22.2,from:'user'}},{sky:{value:'21',from:'user'}},
+        {sky:{value:21,from:'assumed'}},{sky:null},{bortle:0},{bortle:10},{bortle:2.5}]){
+        await p.evaluate(()=>$('restoreMessage').textContent='');
+        await restore({...data,sites:[{...data.sites[0],...bad}]});
+        await p.waitForFunction(()=>$('restoreMessage').textContent.startsWith('Cannot'),null,{timeout:3000});
+    }
     await restore(data);
     await p.waitForSelector('#confirmRestore');
     assert.equal(await p.evaluate(()=>readJournal().length),0);
@@ -92,11 +98,17 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
     await p.click('#confirmRestore');
     await p.waitForFunction(()=>$('restoreMessage').textContent.startsWith('Restored'));
     assert.deepEqual(await p.evaluate(()=>[readJournal()[0].note,readLists()[0].name,loadKit().scopeNames[0],stored(storageKey+':sites',[])[0].name]),['Windy','Night','Saved scope','Home']);
+    assert.deepEqual(await p.evaluate(()=>{const s=stored(storageKey+':sites',[])[0];return [s.sky,s.bortle];}),[{value:21.4,from:'user'},4]);
+    assert.deepEqual(await p.evaluate(()=>currentSky()),{value:21.4,from:'user'});
     await restore(data);
     await p.waitForFunction(()=>$('restoreMessage').textContent.includes('Nothing new'));
     assert.equal(await p.evaluate(()=>readJournal().length),1);
     await p.waitForTimeout(1200);
     assert.equal((await p.evaluate(()=>copies())).length,3);
+    await restore({...data,sites:[{name:'Home',point:[4510,-400]},{name:'Elder',point:[100,200]}]});
+    await p.click('#confirmRestore');
+    await p.waitForFunction(()=>$('restoreMessage').textContent.startsWith('Restored'));
+    assert.deepEqual(await p.evaluate(()=>stored(storageKey+':sites',[]).map(s=>[s.name,s.sky?.value??null])),[['Home',21.4],['Elder',null]]);
     await p.addInitScript(()=>{delete window.showDirectoryPicker;});
     await p.setViewportSize({width:320,height:680});
     await p.reload();

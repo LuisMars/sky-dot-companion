@@ -15,7 +15,8 @@
             typeof s?.name==='string' && s.name.trim() && s.name.length<=40 &&
             (s.current===undefined || typeof s.current==='boolean') &&
             Array.isArray(s.point) && s.point.length===2 &&
-            s.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000))));
+            s.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000)) &&
+            (s.sky===undefined || isSky(s.sky)) && (s.bortle===undefined || isBortle(s.bortle))));
         if(data.gear!==null){
             Equipment.validate(data.gear);
             for(const [group,clear,size] of [['telescopes','clearTelescopes',3],['eyepieces','clearEyepieces',4]]){

@@ -113,6 +113,10 @@ function openSiteMap(current,apply){
     };
 }
 
+// Sky brightness is in mag/arcsec² at the zenith. Bortle is only the observer's own note.
+const isSky=sky=>Number.isFinite(sky?.value) && sky.value>=15 && sky.value<=22.1 && ['map','user'].includes(sky.from);
+const isBortle=n=>Number.isInteger(n) && n>=1 && n<=9;
+
 function setupPlaces(key,apply){
     const list=$('placeList'),reply=$('placeReply'),name=$('placeName');
     function read(){
@@ -121,6 +125,27 @@ function setupPlaces(key,apply){
             item.name.length<=40 && Array.isArray(item.point) && item.point.length===2 &&
             item.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000)))) throw Error();
         return sites;
+    }
+    // Sites in use but not saved keep their sky details until the page closes.
+    const unsaved=new Map();
+    const samePoint=(item,point)=>item.point.every((v,i)=>v===point[i]);
+    const inUse=item=>item.name===siteName && samePoint(item,site);
+    const skyDetails=row=>({...(isSky(row?.sky) && {sky:row.sky}),...(isBortle(row?.bortle) && {bortle:row.bortle})});
+    function savedInUse(){
+        if(!siteName)return;
+        try{return read().find(inUse);}catch{return;}
+    }
+    function details(){
+        return site?skyDetails(savedInUse() || unsaved.get(site.join())):{};
+    }
+    function setDetails(patch){
+        const change=row=>{
+            Object.assign(row,patch);
+            if(row.bortle===undefined)delete row.bortle;
+            return row;
+        };
+        if(savedInUse())modify(sites=>change(sites.find(inUse)));
+        else unsaved.set(site.join(),change({...unsaved.get(site.join())}));
     }
     function restore(){
         let sites;
@@ -167,6 +192,7 @@ function setupPlaces(key,apply){
                     if(modify(sites=>{
                         const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
                         if(i<0)return false;
+                        unsaved.set(item.point.join(),skyDetails(sites[i]));
                         sites.splice(i,1);
                         return true;
                     })){
@@ -196,6 +222,8 @@ function setupPlaces(key,apply){
             $('pair').focus();
             return;
         }
+        const rounded=point.map(v=>Math.round(v*100));
+        const known=site && samePoint({point:rounded},site)?details():unsaved.get(rounded.join());
         if(!modify(sites=>{
             if(sites.some(s=>s.name.toLowerCase()===title.toLowerCase())){
                 reply.textContent='That name is in use. Choose another name.';
@@ -203,9 +231,10 @@ function setupPlaces(key,apply){
                 return false;
             }
             for(const row of sites)delete row.current;
-            sites.push({name:title,current:true,point:point.map(v=>Math.round(v*100))});
+            sites.push({name:title,current:true,point:rounded,...known});
             return true;
         }))return;
+        unsaved.delete(rounded.join());
         name.value='';
         apply(point,title,title);
         reply.textContent='Saved '+title+' in this browser.'+
@@ -213,7 +242,7 @@ function setupPlaces(key,apply){
     };
     window.addEventListener('storage',e=>{if(e.key===key || !e.key)render();});
     render();
-    return {render,restore};
+    return {render,restore,details,setDetails};
 }
 
 // Search a bundled gazetteer. No typed location leaves the page.

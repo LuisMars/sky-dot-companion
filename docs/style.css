@@ -82,7 +82,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 
 
 #history h2{overflow-wrap:anywhere}
-#hours,#light{margin:5px 0 12px}
+#hours{margin:5px 0 12px}
 
 #sessionForm label{display:block;min-height:0;border:0;margin-bottom:8px}
 #sessionForm input{display:block;-webkit-appearance:none}
@@ -138,6 +138,14 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #siteActions button{font-size:1rem;padding:8px 3px}
 #siteError,#position,#placeReply{overflow-wrap:anywhere}
 #siteError:not(:empty),#placeReply:not(:empty){margin:12px 0;font-weight:600}
+#skyRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+#skyRow button{min-height:44px;flex-shrink:0}
+#skyChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#skyDialog label{display:block;font-weight:600;margin:16px 0 7px}
+#skyDialog .field{align-items:stretch}
+#skyDialog .field button{flex-shrink:0}
+#skyProblem:not(:empty),#bortleProblem:not(:empty){margin:10px 0 0;font-weight:600}
+#skyProblem:empty,#bortleProblem:empty{margin:0}
 #mapNotice{margin:6px 0 16px}
 #savePlace{margin:14px 0 16px}
 #savePlace label{font-weight:600}

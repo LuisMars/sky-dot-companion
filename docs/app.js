@@ -242,7 +242,63 @@ function updateSiteActions(){
         $('manualPlan').textContent=saved.size?'Review plan':'Start a new plan';
     }
     $('siteNextSteps').hidden=!sending && !manual;
+    showSky();
 }
+function currentSky(){
+    return {...(site && places.details().sky || {value:20,from:'assumed'})};
+}
+// A map estimate never replaces a value the observer chose.
+function setSky(value,from){
+    if(!site || !isSky({value,from}) || (from==='map' && currentSky().from==='user'))return;
+    places.setDetails({sky:{value:Math.round(value*10)/10,from}});
+    showSky();
+    if(view==='lists')renderPicks();
+    if(view==='assist')renderAssist();
+}
+function skyText(){
+    const {value,from}=currentSky();
+    const word=value<19?'city':value<20.5?'suburban':value<21.5?'rural':'dark';
+    return 'Sky brightness '+value.toFixed(1)+', '+word+' sky'+({map:', estimated',assumed:', assumed'}[from] || '');
+}
+// The three levels planner.candidates understands.
+function skyClass(){
+    const {value}=currentSky();
+    return value<19?'city':value<20.5?'mixed':'dark';
+}
+function showSky(){
+    $('skyValue').textContent=site?skyText():'';
+}
+window.addEventListener('storage',showSky);
+$('changeSky').onclick=()=>{
+    const {value,from}=currentSky();
+    for(const button of $('skyChoices').children)
+        button.setAttribute('aria-pressed',String(from!=='assumed' && Number(button.dataset.sky)===value));
+    $('skyReading').value='';
+    $('bortle').value=places.details().bortle ?? '';
+    $('skyProblem').textContent=$('bortleProblem').textContent='';
+    $('skyDialog').showModal();
+};
+for(const button of $('skyChoices').children)button.onclick=()=>{
+    setSky(Number(button.dataset.sky),'user');
+    $('skyDialog').close();
+};
+$('skyForm').onsubmit=e=>{
+    e.preventDefault();
+    const value=Number($('skyReading').value);
+    if(!isSky({value,from:'user'})){
+        $('skyProblem').textContent='Enter a reading from 15 to 22.1.';
+        return;
+    }
+    setSky(value,'user');
+    $('skyDialog').close();
+};
+$('bortle').onchange=()=>{
+    const field=$('bortle'), empty=!field.value && !field.validity.badInput;
+    const bortle=empty?undefined:Number(field.value);
+    const ok=empty || isBortle(bortle);
+    $('bortleProblem').textContent=ok?'':'Enter a whole number from 1 to 9.';
+    if(ok)places.setDetails({bortle});
+};
 function siteReady(){
     $('firstHop').hidden=false;
     $('siteToPlan').textContent=saved.size?'Review plan':'Start a new plan';
@@ -393,6 +449,7 @@ function setSite(lat,lon,source='',savedName='') {
         return;
     }
     citySearch.clear();
+    $('skyDialog').close();
     siteName=savedName;
     site=[Math.round(lat*100),Math.round(lon*100)];
     const label=site.map((n,i)=>(Math.abs(n)/100).toFixed(2)+'° '+(i?(n<0?'W':'E'):(n<0?'S':'N'))).join('  ');
@@ -1108,7 +1165,8 @@ $('clearQuery').onclick=()=>{
 $('more').onclick=()=>{limit+=30;renderSky();};
 // Observing lists never contain coordinates. Named sites require a separate save.
 const storageKey='astrohopper:lists:'+new URL('./',location.href).pathname;
-const {render:renderPlaces,restore:restorePlace}=setupPlaces(storageKey+':sites',chooseSite);
+const places=setupPlaces(storageKey+':sites',chooseSite);
+const {render:renderPlaces,restore:restorePlace}=places;
 restorePlace();
 function readLists(){
     const raw=localStorage.getItem(storageKey);
@@ -1263,9 +1321,7 @@ function renderPicks(){
     showPreview('pickHeading');
     $('picks').replaceChildren();
     $('pickSite').hidden=!!site;
-    $('lightChoices').hidden=!site;
-    $('lightLabel').hidden=!site;
-    const aperture=kit.scopes[kit.active]?.[0] || 150, light=$('light').value;
+    const aperture=kit.scopes[kit.active]?.[0] || 150, light=skyClass();
     const cutoff=Math.min(9,Math.max(4,(light==='city'?5:light==='dark'?9:8)+2*Math.log10(aperture/150)));
     $('pickNote').textContent=site?(kit.active<0?'Estimate for':'Scope '+(kit.active+1)+' ·')+' '+aperture+' mm. Messier cutoff '+cutoff.toFixed(1)+' mag. Approximate shortlist by brightness and altitude. Check twilight and local conditions.':
         'Set a site for bright stars and Messier objects above your horizon.';
@@ -2088,9 +2144,12 @@ $('confirmSync').onclick=()=>{
     }
     catch(error){$('syncStatus').textContent=error.message;}
 };
-$('light').value=stored(gearKey+':light','mixed');
-if(!$('light').value) $('light').value='mixed';
-$('light').onchange=()=>{remember(gearKey+':light',$('light').value);renderPicks();};
+// Move the old Urban, Suburban or Dark setting to the restored site, once.
+const oldLight={city:18.5,mixed:20,dark:21.8}[stored(gearKey+':light')];
+if(oldLight && site){
+    if(currentSky().from==='assumed')setSky(oldLight,'user');
+    if(currentSky().from!=='assumed')localStorage.removeItem(gearKey+':light');
+}
 showGear();
 
 function customPosition(){
@@ -2314,7 +2373,7 @@ $('exportLog').onclick=()=>{
 
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
-    const scope=Equipment.deviceScope(kit,kit.active) || [150],light=$('light').value;
+    const scope=Equipment.deviceScope(kit,kit.active) || [150],light=skyClass();
     const start=session?.start??previewTime(),duration=session?.duration??0,floor=session?.floor??20;
     const full=saved.size===32;
     const picks=planner.candidates({site,start,duration,floor,aperture:scope[0],light,
@@ -2338,7 +2397,7 @@ function renderAssist(){
         '. Site names, coordinates and logs stay private.';
     $('prompt').value=[
         'Plan a visual observing session in Sky Dot. My goal is '+$('interest').value.toLowerCase()+'.',
-        timing+'. Sky brightness — '+$('light').selectedOptions[0].text+'.',
+        timing+'. '+skyText()+'.',
         !lens?'Incomplete setup. Avoid assuming a usable field of view.':(example?'Example optics, unconfirmed':'Saved optics')+' — '+scope[0]+' mm aperture, '+scope[1]+
             ' mm native focal length, '+lens[0]+' mm eyepiece. '+barlowLabel(setup)+'. Current view '+optics.mag.toFixed(1)+'×.',
         eligible.length?'Favor objects suited to these combinations. '+eligible.join(' / ')+'.':'No eyepiece pairing passed the comparison filters. Avoid assuming a usable field of view.',
