@@ -120,13 +120,19 @@ async function skyBrightness(browser){
     assert.equal((await current()).value,21.3);
     // Lists and the AI prompt follow the site.
     await use('Other');
-    await set(18.5);
-    await p.click('nav [data-go=plan]');
-    await p.click('#listAction');
+    await p.click('nav [data-go=site]');
     assert.equal(await p.locator('#light,#lightChoices').count(),0);
-    const city=await p.textContent('#pickNote');
+    // Suggestions are worked out after the next paint.
+    const suggestions=async()=>{
+        await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>setTimeout(done))));
+        return p.textContent('#tonightList');
+    };
     await set(21.8);
-    assert.notEqual(await p.textContent('#pickNote'),city);
+    const dark=await suggestions();
+    await set(15);
+    assert.notEqual(await suggestions(),dark,'A bright sky changes the suggestions');
+    await set(21.8);
+    assert.equal(await suggestions(),dark);
     await p.click('nav [data-go=plan]');
     await p.click('#plan [data-go=assist]');
     assert.match(await p.inputValue('#prompt'),/Sky brightness 21\.8, dark sky\./);

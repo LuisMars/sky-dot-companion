@@ -57,6 +57,21 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     assert.match(text,/M45/);
     assert(!/40\.42|-3\.70|4042|latitude|longitude/.test(text));
     await shot('prompt');
+    // Candidates are tonight's suggestions, without seen objects unless they are shown.
+    assert.match(text,/minutes \d/);
+    const candidates=()=>p.evaluate(()=>$('prompt').value.split('\nCandidates\n')[1].split('\n').map(line=>line.split(' | ')[0]));
+    const offered=await candidates();
+    assert.deepEqual(offered,await p.evaluate(()=>{
+        const {value:sky}=currentSky();
+        const list=finder.suggest({site,start:defaultStart(),duration:3,floor:20,aperture:200,sky,exclude:seen.ids()});
+        let stars=0,others=0;
+        return list.filter(o=>catalog[o.id][2]===0?stars++<10:others++<22).map(o=>catalog[o.id][0]);
+    }));
+    await p.evaluate(name=>{seen.mark(planner.resolve([name])[0]);renderAssist();},offered[0]);
+    assert(!(await candidates()).includes(offered[0]));
+    await p.evaluate(()=>{localStorage.setItem(storageKey+':hideSeen','0');renderAssist();});
+    assert((await candidates()).includes(offered[0]));
+    await p.evaluate(()=>{localStorage.removeItem(storageKey+':hideSeen');localStorage.removeItem(storageKey+':seen');renderAssist();});
     const reply=await p.locator('#incoming').boundingBox();
     assert(reply.y>=0 && reply.y+reply.height<await p.evaluate(()=>innerHeight-60));
     for(const bad of ['M42, NGC 1976','M42, <img onerror=alert()>','HIP55203','M42, something unknown',Array(33).fill('M42').join(',')]){

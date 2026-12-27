@@ -66,7 +66,7 @@ h2{font-size:1.16rem;margin:26px 0 12px}
 .confirm{background:var(--panel);padding:12px;scroll-margin-block:14px 100px}
 .confirm p{margin:8px 0}
 #listMessage,#listState{overflow-wrap:anywhere}
-#library,#picks{font-size:.96rem}
+#library{font-size:.96rem}
 
 .tools{margin:10px 0}
 #gearForm label,#customForm label,#journal label{display:block;border:0;min-height:0;margin:16px 0 6px}
@@ -927,7 +927,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #previewControls button{white-space:nowrap;overflow-wrap:normal;padding:6px 2px}
 #previewControls #scheduled{grid-column:1/-1}
 #hourLabel{width:auto;font-size:1.28rem;font-weight:650}
-#sky #when,#lists #when{font-size:.84rem;margin:6px 0 12px;color:var(--muted)}
+#sky #when{font-size:.84rem;margin:6px 0 12px;color:var(--muted)}
 .lightLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 #skyPlace{color:var(--muted);overflow-wrap:anywhere}
 #skyPlace:empty{display:none}
@@ -1100,7 +1100,6 @@ main h1[tabindex="-1"]:focus{outline:none}
 #cityChoices small{display:block;color:var(--muted);font-size:.86rem}
 #cityResults{margin-bottom:16px}
 #lists.naming{max-width:560px;margin-inline:auto}
-#lists.naming .columns{display:block}
 #lists.naming #saveBox h2{display:none}
 #lists.naming #listTargets{font-size:1.2rem;overflow-wrap:anywhere}
 #lists.naming #saveBox{margin-block:20px}
@@ -1143,3 +1142,20 @@ main h1[tabindex="-1"]:focus{outline:none}
 .sessionActions .pair{margin:0}
 #sessionProblem{margin:8px 0 0}
 [data-theme=night] dialog::backdrop{background:#000000ad}
+#lists{max-width:586px;margin-inline:auto}
+.tonightHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 4px}
+.tonightHead h2{margin:0;font-size:1.12rem;text-wrap:balance}
+.tonightHead button,#tonightGear button{min-height:44px;flex-shrink:0;font-size:.94rem}
+#tonightGear{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:6px 0}
+.hideSeen{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer}
+#hiddenCount{margin-left:auto;white-space:nowrap}
+#tonightList .object{min-height:67px;scroll-margin-block:14px 100px}
+#tonightList .angle{text-align:right}
+#tonightList .angle small{font-size:.78rem}
+#tonightAction{margin-bottom:12px}
+#tonight .pair button{min-width:0;padding-inline:6px}
+#tonightStatus{margin:0}
+#tonightStatus:empty,#tonight .pair:not(:has(button:not([hidden]))){display:none}
+#site:has(#places[hidden]) #toPlaces{display:none}
+@media(min-width:1050px){#toPlaces{display:none}}
+#lists #listLibrary h2,#lists #saveBox h2{margin-top:26px}
