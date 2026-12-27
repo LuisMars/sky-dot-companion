@@ -257,13 +257,24 @@ function setSky(value,from){
 }
 function skyText(){
     const {value,from}=currentSky();
-    const word=value<19?'city':value<20.5?'suburban':value<21.5?'rural':'dark';
-    return 'Sky brightness '+value.toFixed(1)+', '+word+' sky'+({map:', estimated',assumed:', assumed'}[from] || '');
+    return skyLabel(value)+({map:', estimated',assumed:', assumed'}[from] || '');
 }
 function showSky(){
     $('skyValue').textContent=site?skyText():'';
+    $('skyEstimate').textContent=site && site===unestimated && currentSky().from==='assumed'?noEstimate:'';
     // Suggestions load after this script.
     window.showTonight?.();
+}
+// Ask the map tiles about a site that has no brightness yet. The site is shown
+// first, and a late answer is dropped if another site has been chosen since.
+let unestimated=null;
+async function estimateSky(){
+    const point=site;
+    if(currentSky().from!=='assumed')return;
+    const found=await Brightness.lookup(point.map(n=>n/100));
+    if(site!==point || currentSky().from!=='assumed')return;
+    if(found)setSky(found.value,'map');
+    else {unestimated=point;showSky();}
 }
 window.addEventListener('storage',showSky);
 $('changeSky').onclick=()=>{
@@ -461,6 +472,7 @@ function setSite(lat,lon,source='',savedName='') {
     $('feedback').textContent='';
     if (view==='sky') renderSky();
     if (view==='plan') renderPlan();
+    estimateSky();
 }
 function chooseSite(point,source,savedName){
     stopLocation('');
