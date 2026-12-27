@@ -23,11 +23,17 @@ function makeSeen(planner,readJournal,storage,key){
             return true;
         }catch{return false;}
     }
+    // A name shared by two objects cannot be stored. Backups hold up to 10,000 marks.
     function mark(id){
         const name=nameOf(id);
-        return !!name && change(list=>list.includes(name)?list:[...list,name]);
+        return !!name && resolve(name)===id && change(list=>{
+            if(list.includes(name))return list;
+            if(list.length>=10000)throw Error('Too many marks');
+            return [...list,name];
+        });
     }
-    const unmark=id=>change(list=>list.filter(name=>resolve(name)!==id));
+    // An unknown id would match every name which does not resolve.
+    const unmark=id=>!!nameOf(id) && change(list=>list.filter(name=>resolve(name)!==id));
     function ids(){
         let log=[];
         try{log=readJournal();}catch{}

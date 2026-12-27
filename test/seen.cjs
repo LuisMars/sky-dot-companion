@@ -77,4 +77,27 @@ let written=false;
 const unread=makeSeen(planner,()=>[],{getItem:fail,setItem:()=>{written=true;}},key);
 assert.equal(unread.mark(m42),false);
 assert.equal(written,false);
+// A name shared by two objects cannot say which one was seen.
+const twins=rows.flatMap(([name],i)=>name==='HIP55203'?[i]:[]);
+assert.equal(twins.length,2);
+for(const twin of twins){
+    f=fixture();
+    assert.equal(f.seen.mark(twin),false);
+    assert.equal(f.writes(),0);
+}
+
+// An unknown id never deletes stored names which do not resolve.
+for(const unknown of [null,undefined,-1,rows.length]){
+    f=fixture([],JSON.stringify(['Future Object','HIP55203',rows[m31][0]]));
+    assert.equal(f.seen.unmark(unknown),false,String(unknown));
+    assert.equal(f.writes(),0);
+}
+
+// Backups hold up to 10,000 marks.
+f=fixture([],JSON.stringify(Array.from({length:10000},(_,i)=>'Object '+i)));
+assert.equal(f.seen.mark(m42),false);
+assert.equal(f.writes(),0);
+f=fixture([],JSON.stringify(Array.from({length:9999},(_,i)=>'Object '+i)));
+assert.equal(f.seen.mark(m42),true);
+assert.equal(f.seen.marks().length,10000);
 console.log('Seen names, marks, undo, invalid entries and broken storage passed.');
