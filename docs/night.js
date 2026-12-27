@@ -1,10 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Moon and darkness calculations. No DOM and no storage.
+// Moon, darkness and target verdicts. No DOM and no storage.
 'use strict';
 function makeNight(rows,sizes,planner){
     const rad=Math.PI/180;
     const sin=x=>Math.sin(x*rad), cos=x=>Math.cos(x*rad);
     const clamp=x=>Math.max(-1,Math.min(1,x));
+    const limits={
+        step:300000, // Sampling interval, ms.
+        deepKinds:[4,5], // Galaxies and nebulae need full darkness and little moonlight.
+        pointKinds:[0,6], // Stars and double stars.
+        moonUp:-0.826, // Altitude of the Moon's centre at rise and set, degrees.
+        moonLit:25, // A Moon lit more than this, in percent, gets in the way.
+        moonNear:15, // Degrees.
+        deepMinutes:60, // Time without that Moon which a deep kind needs.
+        // Naked-eye limit: zero - 5*log10(10^(offset - sky/5) + 1).
+        eyeZero:7.93, eyeOffset:4.316, pupil:7, // Pupil in mm.
+        // Magnitudes to keep in hand below the telescope limit.
+        pointMargin:0.5, extendedMargin:1.5,
+        // A deep kind needs sky >= surface - surfaceOffset - surfaceBonus*max(0, bonusMag - mag).
+        surfaceOffset:2.3, surfaceBonus:1.2, bonusMag:6
+    };
 
     // Truncated lunar series: about half a degree, for rise, set and glare.
     // RA and Dec are of date, about 0.4 degrees from the catalog's J2000 positions.
@@ -35,6 +50,67 @@ function makeNight(rows,sizes,planner){
         const alt=planner.solarAltitude(time,site);
         return alt<=-18?'full':alt<=-12?'late':'none';
     }
-    return {moon,separation,darkness};
+    // sky is the sky brightness in magnitudes per square arcsecond, aperture is in mm.
+    function tooFaint(id,aperture,sky){
+        const [,,kind,mag]=rows[id];
+        const eye=limits.eyeZero-5*Math.log10(10**(limits.eyeOffset-sky/5)+1);
+        const scope=eye+5*Math.log10(aperture/limits.pupil);
+        if(mag>scope-(limits.pointKinds.includes(kind)?limits.pointMargin:limits.extendedMargin))return true;
+        const size=sizes[id];
+        if(!limits.deepKinds.includes(kind) || !size)return false;
+        const surface=mag+2.5*Math.log10(Math.PI/4*(size*60)**2);
+        return sky<surface-limits.surfaceOffset-limits.surfaceBonus*Math.max(0,limits.bonusMag-mag);
+    }
+
+    // The Sun and Moon do not depend on the target: targets of one session share their samples.
+    const cache=new Map();
+    function samples(site,start,duration){
+        const key=[site[0],site[1],start,duration].join();
+        let list=cache.get(key);
+        if(list)return list;
+        list=[];
+        for(let i=0;i<=duration*3600000/limits.step;i++){
+            const time=start+i*limits.step,lunar=moon(time,site),up=lunar.alt>=limits.moonUp;
+            list.push({time,at:planner.horizontal(time,site),dark:darkness(time,site),
+                moon:lunar,up,glare:up && lunar.lit>limits.moonLit});
+        }
+        if(cache.size>=100)cache.clear();
+        cache.set(key,list);
+        return list;
+    }
+
+    // Verdict for one target in one session: duration in hours, floor in degrees.
+    // Solar system objects have no fixed position and get null, as does a missing site.
+    function assess(id,{site,start,duration,floor,aperture,sky}){
+        const [,,kind,,ra,dec]=rows[id];
+        if(kind===1 || !site)return null;
+        const deep=limits.deepKinds.includes(kind);
+        const spans=[];
+        let above=false,best=null,peak=null,clear=0,previous=null,previousClear=false;
+        for(const sample of samples(site,start,duration)){
+            const alt=sample.at(id).alt;
+            above=above || alt>=floor;
+            if(alt<floor || (sample.dark!=='full' && (deep || sample.dark!=='late'))){
+                previous=null;previousClear=false;
+                continue;
+            }
+            if(previous && previous.up===sample.up && previous.glare===sample.glare){
+                spans[spans.length-1].end=sample.time;
+            }else spans.push({start:sample.time,end:sample.time,moon:sample.glare});
+            if(previousClear && !sample.glare)clear+=limits.step/60000;
+            previous=sample;previousClear=!sample.glare;
+            if(!best || alt>peak){best=sample;peak=alt;}
+        }
+        const verdict=(reason,text)=>({spans,peak,peakTime:best?best.time:null,reason,text});
+        if(!best)return verdict('low',above?'Not dark enough in these hours':`Below ${floor}° in these hours`);
+        if(tooFaint(id,aperture,sky))return verdict('faint','Too faint for this sky');
+        if(best.glare){
+            const apart=separation(ra,dec,best.moon.ra,best.moon.dec);
+            if(apart<limits.moonNear)return verdict('near-moon',`Moon ${Math.round(apart)}° away`);
+        }
+        if(deep && clear<limits.deepMinutes)return verdict('moonlight','Moonlight will hide faint detail');
+        return verdict(null,'');
+    }
+    return {moon,separation,darkness,tooFaint,assess};
 }
 if(typeof module!=='undefined')module.exports=makeNight;
