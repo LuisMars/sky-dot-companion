@@ -177,8 +177,10 @@ function showLightPollution(map){
 
 const noEstimate='No estimate here. Set it yourself.';
 function skyLabel(value){
-    const word=value<19?'city':value<20.5?'suburban':value<21.5?'rural':'dark';
-    return 'Sky brightness '+value.toFixed(1)+', '+word+' sky';
+    // The word follows the number shown.
+    const shown=value.toFixed(1);
+    const word=shown<19?'city':shown<20.5?'suburban':shown<21.5?'rural':'dark';
+    return 'Sky brightness '+shown+', '+word+' sky';
 }
 
 // Sky brightness is in mag/arcsec² at the zenith. Bortle is only the observer's own note.
@@ -198,6 +200,8 @@ function setupPlaces(key,apply){
     }
     // Sites in use but not saved keep their sky details until the page closes.
     const unsaved=new Map();
+    // Map estimates which storage refused to keep with a saved site.
+    const held=new Map();
     const samePoint=(item,point)=>item.point.every((v,i)=>v===point[i]);
     const inUse=item=>item.name===siteName && samePoint(item,site);
     const skyDetails=row=>({...(isSky(row?.sky) && {sky:row.sky}),...(isBortle(row?.bortle) && {bortle:row.bortle})});
@@ -206,7 +210,9 @@ function setupPlaces(key,apply){
         try{return read().find(inUse);}catch{return;}
     }
     function details(){
-        return site?skyDetails(savedInUse() || unsaved.get(site.join())):{};
+        if(!site)return {};
+        const row=savedInUse();
+        return row?{...held.get(site.join()),...skyDetails(row)}:skyDetails(unsaved.get(site.join()));
     }
     function setDetails(patch){
         const change=row=>{
@@ -214,7 +220,13 @@ function setupPlaces(key,apply){
             if(row.bortle===undefined)delete row.bortle;
             return row;
         };
-        if(savedInUse())return modify(sites=>change(sites.find(inUse)));
+        if(savedInUse()){
+            // The observer did nothing to save a map estimate: a failure stays quiet.
+            const estimate=patch.sky?.from==='map';
+            if(modify(sites=>change(sites.find(inUse)),estimate))return true;
+            if(estimate)held.set(site.join(),patch);
+            return estimate;
+        }
         unsaved.set(site.join(),change({...unsaved.get(site.join())}));
         return true;
     }
@@ -224,7 +236,7 @@ function setupPlaces(key,apply){
         const last=sites.find(s=>s.current===true) || sites.at(-1);
         if(last)apply(last.point.map(n=>n/100),last.name,last.name);
     }
-    function modify(fn){
+    function modify(fn,quiet){
         try {
             const sites=read();
             if(!fn(sites))return false;
@@ -232,7 +244,7 @@ function setupPlaces(key,apply){
             window.dispatchEvent(new Event("sky-save"));
             render();
             return true;
-        } catch {reply.textContent=saveFailed;return false;}
+        } catch {if(!quiet)reply.textContent=saveFailed;return false;}
     }
     function render(){
         let sites;
@@ -264,7 +276,7 @@ function setupPlaces(key,apply){
                     if(modify(sites=>{
                         const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
                         if(i<0)return false;
-                        if(site && inUse(item))kept=skyDetails(sites[i]);
+                        if(site && inUse(item))kept={...held.get(item.point.join()),...skyDetails(sites[i])};
                         sites.splice(i,1);
                         return true;
                     })){
