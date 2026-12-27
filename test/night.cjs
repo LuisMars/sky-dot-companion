@@ -262,11 +262,13 @@ function good(table,target,date,{site,clock,duration,floor,shift}){
     const deep=[4,5].includes(table[target][2]),all=makePlanner(table);
     const begins=night.start(date,clock,shift);
     let dark=0,usable=0;
-    for(let time=begins+7.5*minute;time<begins+duration*hour;time+=15*minute){
-        const level=night.darkness(time,site);
+    // Darkness every 5 minutes, altitude at the middle of its quarter of an hour.
+    for(let time=begins;time<begins+duration*hour;time+=5*minute){
+        const level=night.darkness(time+2.5*minute,site);
         if(level==='none' || (deep && level!=='full'))continue;
-        dark+=15;
-        if(all.horizontal(time,site)(target).alt>=floor)usable+=15;
+        dark+=5;
+        const quarter=time-(time-begins)%(15*minute);
+        if(all.horizontal(quarter+7.5*minute,site)(target).alt>=floor)usable+=5;
     }
     return dark<15?null:usable>=Math.min(60,dark);
 }
@@ -318,8 +320,8 @@ const near=(date,expected)=>assert(Math.abs(Date.parse(date)-Date.parse(expected
 near(checked(id('M31')).date,'2027-02-27');
 near(checked(id('M13')).date,'2027-04-17');
 // Skipped evenings only bridge gaps in a run: a first good evening months away is later.
-// M51 is taken from 20 June: on the 10th its last slice is dark at its middle, which counts.
-for(const [name,duration,from] of [['M51',3,'2027-06-20'],['M8',3,'2027-06-10'],['M31',2,'2027-06-10']]){
+// On 10 June M51 has some 12 minutes of full darkness: too few to count.
+for(const [name,duration,from] of [['M51',3,'2027-06-10'],['M51',3,'2027-06-20'],['M8',3,'2027-06-10'],['M31',2,'2027-06-10']]){
     const summer=checked(id(name),{from,duration});
     assert.equal(summer.state,'later',name);
     assert(summer.date>'2027-06-20',name+' '+summer.date);

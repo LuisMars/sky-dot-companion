@@ -19,7 +19,8 @@ function makeNight(rows,sizes,planner){
         pointMargin:0.5, extendedMargin:1.5,
         // A deep kind needs sky >= surface - surfaceOffset - surfaceBonus*max(0, bonusMag - mag).
         surfaceOffset:2.3, surfaceBonus:1.2, bonusMag:6,
-        seasonStep:900000, // Sampling interval within an evening, ms.
+        seasonStep:900000, // Altitude sampling interval within an evening, ms.
+        seasonDarkStep:300000, // Darkness is finer: a few minutes decide whether an evening counts.
         seasonMinutes:60, // Usable time which makes an evening good, or all the dark time if shorter.
         seasonDark:15, // Evenings with less dark time than this are skipped, minutes.
         seasonDays:366, // Evenings looked at.
@@ -57,16 +58,18 @@ function makeNight(rows,sizes,planner){
         return alt<=-18?'full':alt<=-12?'late':'none';
     }
     // sky is the sky brightness in magnitudes per square arcsecond, aperture is in mm.
-    function tooFaint(id,aperture,sky){
+    // Magnitudes to spare under this sky and aperture. Negative is too faint.
+    function headroom(id,aperture,sky){
         const [,,kind,mag]=rows[id];
         const eye=limits.eyeZero-5*Math.log10(10**(limits.eyeOffset-sky/5)+1);
         const scope=eye+5*Math.log10(aperture/limits.pupil);
-        if(mag>scope-(limits.pointKinds.includes(kind)?limits.pointMargin:limits.extendedMargin))return true;
+        const spare=scope-(limits.pointKinds.includes(kind)?limits.pointMargin:limits.extendedMargin)-mag;
         const size=sizes[id];
-        if(!limits.deepKinds.includes(kind) || !size)return false;
+        if(!limits.deepKinds.includes(kind) || !size)return spare;
         const surface=mag+2.5*Math.log10(Math.PI/4*(size*60)**2);
-        return sky<surface-limits.surfaceOffset-limits.surfaceBonus*Math.max(0,limits.bonusMag-mag);
+        return Math.min(spare,sky-(surface-limits.surfaceOffset-limits.surfaceBonus*Math.max(0,limits.bonusMag-mag)));
     }
+    const tooFaint=(id,aperture,sky)=>headroom(id,aperture,sky)<0;
 
     // The Sun and Moon do not depend on the target: targets of one session share their samples.
     const cache=new Map();
@@ -183,10 +186,15 @@ function makeNight(rows,sizes,planner){
             const date=localDate(new Date(y,month-1,day+i,12)),samples=[];
             const begins=start(date,clock,ahead),end=begins+duration*3600000;
             for(let time=begins;time<end;time+=limits.seasonStep){
-                // A slice is judged at its middle, so that rising and setting targets come out even.
-                const length=Math.min(limits.seasonStep,end-time),middle=time+length/2;
-                const level=darkness(middle,site);
-                if(level!=='none')samples.push({full:level==='full',at:planner.horizontal(middle,site),minutes:length/60000});
+                // Slices are judged at their middle, so that rising and setting targets come out even.
+                const to=Math.min(time+limits.seasonStep,end);
+                let full=0,late=0;
+                for(let part=time;part<to;part+=limits.seasonDarkStep){
+                    const length=Math.min(limits.seasonDarkStep,to-part),level=darkness(part+length/2,site);
+                    if(level==='full')full+=length/60000;
+                    else if(level==='late')late+=length/60000;
+                }
+                if(full+late)samples.push({full,late,at:planner.horizontal((time+to)/2,site)});
             }
             return year[i]={date,samples};
         };
@@ -203,9 +211,10 @@ function makeNight(rows,sizes,planner){
         const judge=i=>{
             let dark=0,usable=0;
             for(const sample of at(i).samples){
-                if(deep && !sample.full)continue;
-                dark+=sample.minutes;
-                if(sample.at(id).alt>=floor)usable+=sample.minutes;
+                const minutes=deep?sample.full:sample.full+sample.late;
+                if(!minutes)continue;
+                dark+=minutes;
+                if(sample.at(id).alt>=floor)usable+=minutes;
             }
             return dark<limits.seasonDark?null:usable>=Math.min(limits.seasonMinutes,dark);
         };
@@ -223,6 +232,6 @@ function makeNight(rows,sizes,planner){
         }
         return good===null?null:{state:good?'always':'never',date:null};
     }
-    return {moon,separation,darkness,tooFaint,assess,shift,evening,start,nights,season};
+    return {moon,separation,darkness,headroom,tooFaint,assess,shift,evening,start,nights,season};
 }
 if(typeof module!=='undefined')module.exports=makeNight;
