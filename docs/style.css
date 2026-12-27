@@ -90,11 +90,9 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #plan #saved{margin-top:12px}
 #plan .object{padding-bottom:8px}
 #plan .window{margin:0 0 14px;line-height:1.55;font-size:.91rem;font-variant-numeric:tabular-nums}
-#plan .window.low{color:var(--muted)}
 .moves{display:flex;gap:8px;margin:6px 0 14px}
 .moves button{flex:1;min-height:46px}
 #plan .tools button{min-width:0;padding:9px 5px}
-#sequence{margin:12px 0 16px}
 #sessionSummary{white-space:pre-line}
 #sendAim,#aimFeedback,#saved .object{scroll-margin-bottom:95px}
 #saved:empty{margin:0}
@@ -740,12 +738,6 @@ main h1[tabindex="-1"]:focus{outline:none}
 #emptyPlan{margin:0 0 20px;color:var(--muted)}
 .planHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .planHeading h1{margin-bottom:0}
-#planActions{display:flex;gap:10px;flex-wrap:wrap}
-#plan #planActions button{min-height:44px;width:auto;margin:0;font-size:.95rem}
-@media(max-width:899px){
-  #planActions{width:100%}
-  #planActions button{flex:1 1 auto;padding-inline:8px}
-}
 #planTransfer #transferObjects{max-height:7em;overflow:auto;font-weight:640;overflow-wrap:anywhere}
 #planTransfer .pairHelp{width:100%}
 #planTransfer label{gap:10px}
@@ -948,10 +940,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #planTiming #planLight{margin-top:4px}
 #plan #sessionLabel{flex:none;padding-inline:12px;min-height:44px}
 #plan .planHeading{margin-bottom:14px}
-#plan #planActions{margin:18px 0}
-#plan #planActions button{flex:none}
 #plan #listState:empty{display:none}
-#planTools button{min-width:0}
 #gearForm .columns{row-gap:14px}
 #gearForm #accessoryStep{margin-top:0}
 #hoursHint{margin-bottom:8px}
@@ -960,21 +949,15 @@ main h1[tabindex="-1"]:focus{outline:none}
   #astroCredit{margin-top:10px}
   #sky .skyTitle{margin-top:0}
   #sky .skyTitle h1{font-size:1.55rem}
-  #planTools button{font-size:.93rem;padding-inline:5px}
 }
 #planPlace{overflow-wrap:anywhere}
 #plan #jumpSend{width:auto;min-height:44px;font-size:.95rem;margin:0}
-#plan #sessionSummary{margin:16px 0 0}
 #plan .window{font-size:.87rem}
 /* Seasons: quiet text. With a date it is a button, tall enough to tap and drawn close to its window line. */
 #plan .window:has(+.season){margin-bottom:0}
 #plan .season{margin:0 0 14px;font-size:.87rem}
 #plan button.season{display:block;min-height:44px;margin:-6px 0 2px;padding:0;border:0;background:none;text-align:left;font-weight:400;color:var(--muted);text-underline-offset:3px}
 #plan button.season:is(:hover,:focus-visible){text-decoration:underline}
-#plan .timeBar{display:block;position:relative;height:6px;border-radius:4px;background:var(--line);margin:7px 5px 10px}
-.timeBar span,.timeBar i{position:absolute;background:var(--control-accent)}
-.timeBar span{inset-block:0;min-width:2px;border-radius:4px}
-.timeBar i{height:13px;width:13px;top:50%;border:2px solid var(--paper);border-radius:50%;transform:translate(-50%,-50%)}
 #sky .skyTitle{padding-top:8px}
 @media(max-width:480px){
   #plan .planHeading h1,#sky .skyTitle h1{font-size:clamp(1.3rem,6.1vw,1.56rem)}
@@ -982,9 +965,6 @@ main h1[tabindex="-1"]:focus{outline:none}
   #planTiming #planSite{font-size:.96rem}
   #plan #sessionLabel{font-size:.91rem;padding-inline:8px}
   #plan .planHeading{gap:6px}
-}
-@media(max-width:640px){
-  #plan #planActions{display:none}
 }
 
 .skySearch{display:flex;align-items:center;gap:6px;margin-top:12px}
@@ -1103,7 +1083,6 @@ main h1[tabindex="-1"]:focus{outline:none}
 
 #clockCheck{border-block:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
 #clockCheck p{margin:5px 0 0;font-variant-numeric:tabular-nums}
-#planScope{margin:0 0 16px}
 #cityChoices{display:grid;gap:6px}
 #cityChoices button{text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:9px 12px}
 #cityChoices small{display:block;color:var(--muted);font-size:.86rem}
@@ -1169,3 +1148,30 @@ main h1[tabindex="-1"]:focus{outline:none}
 @media(min-width:1050px){#toPlaces{display:none}}
 #lists #listLibrary h2,#lists #saveBox h2{margin-top:26px}
 #tonightList .object>small{max-width:4.5em;text-align:center}
+
+/* Plan: targets first. Occasional list actions sit under one menu. */
+#planTools{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#plan #planTools button{min-height:46px}
+#plan #add{width:auto}
+#plan #add.primary{flex:1}
+#listOptions{position:relative}
+#listSummary{list-style:none;cursor:pointer;border:1px solid #770000;border-radius:6px;background:var(--panel);min-height:46px;display:flex;align-items:center;padding:8px 12px;font-weight:550}
+#listSummary::-webkit-details-marker{display:none}
+[data-theme=day] #listSummary{background:#fff;border-color:#a9bac9}
+#listMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;width:max-content;min-width:230px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid #770000;border-radius:6px;padding:6px}
+[data-theme=day] #listMenu{background:#fff;border-color:#a9bac9}
+#plan #listMenu button{border:0;background:transparent;text-align:left}
+#plan #listMenu button:hover:not(:disabled){background:var(--night-pick)}
+#unsaved{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+#unsaved:has(#listState:empty){display:none}
+#unsaved p{margin:0;min-width:0}
+#plan #saveNow{flex:none;min-height:44px;background:transparent;border:1px solid var(--line);font-size:.95rem}
+#sequence{display:flex;gap:8px;margin-top:10px}
+#sequence button{flex:1}
+#plan .window .nightBar{display:block;height:6px;margin:4px 0 7px}
+#plan .verdict{margin:0 0 14px;color:var(--main);font-weight:400}
+#plan .window:has(+.verdict){margin-bottom:0}
+#plan .verdict:has(+.season){margin-bottom:0}
+#plan #sessionSummary{margin:12px 0}
+#planMoon{font-variant-numeric:tabular-nums}
+@media(max-width:899px){#plan .planHeading{padding-top:8px}}

@@ -25,6 +25,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     page.on('pageerror',err=>errors.push(err.message));
     page.setDefaultTimeout(15000);
     const tap=s=>page.locator(s).first().click();
+    const option=async id=>{await page.click('#listOptions summary');await page.click('#'+id);};
     const names=()=>page.locator('#saved .object>div').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
     const shot=async label=>{
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
@@ -65,17 +66,17 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     assert.equal(await page.getAttribute('#planSite','data-end'),'2026-12-29T04:00');
     assert.match(await page.textContent('#planSite'),/22:00–04:00/);
     assert.match(await page.textContent('.window'),/Moving/);
-    assert.match(await page.textContent('#saved'),/\+1d/);
-    await tap('#settingFirst');
+    assert.match(await page.locator('#saved .nightBar').first().getAttribute('aria-label'),/\d\d:\d\d to \d\d:\d\d/);
+    await option('settingFirst');
     assert.equal((await names())[0],'M31');
     await shot('windows');
     await tap('#undoSort');
     assert.deepEqual(await names(),initial);
-    await tap('#reorder');
+    await option('reorder');
     await tap('[aria-label="Move M42 earlier"]');
     assert.equal((await names())[0],'M42');
     await shot('order');
-    await tap('#reorder');
+    await tap('#doneOrder');
     const order=await names();
     await tap('[aria-label="Set M42 as target"]');
     await tap('#sendAim');
@@ -94,7 +95,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     assert(packet.subarray(6,14).every(x=>x===0));
     assert.deepEqual(order,await page.evaluate(bytes=>bytes.map(i=>catalog[i][0]),order.map((_,i)=>packet.readUInt16LE(16+2*i))));
     await tap('#closeTransfer');
-    await tap('#plan [data-go=lists]');
+    await option('listAction');
     await page.fill('#listName','Winter session');
     await tap('#storeList');
     const list=await page.evaluate(()=>JSON.parse(localStorage.getItem(storageKey))[0]);
@@ -103,7 +104,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     await ctx.setOffline(true);
     await page.reload();
     await tap('nav [data-go=plan]');
-    await tap('#plan [data-go=lists]');
+    await option('openList');
     await tap('[aria-label="Open Winter session"]');
     assert.deepEqual(await names(),order);
     assert.match(await page.textContent('#planSite'),/22:00–04:00/);
@@ -118,11 +119,285 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     await ctx.close();
     console.log(width+' px · session, DST, windows, order, aim, clock and offline reopening passed');
  }
+ await planScreen(browser);
  await seasons(browser);
  await chooseNight(browser);
  await otherSites(browser);
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// Targets first: the list options menu, editing, bars, verdicts and the Moon line.
+async function planScreen(browser){
+ for(const [width,height] of [[320,640],[390,844],[900,700],[1366,768]]){
+    const ctx=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Madrid'});
+    await ctx.addInitScript(()=>{
+        window.now=Date.parse('2026-12-27T18:00:00Z');
+        Date.now=()=>window.now;
+    });
+    const page=await ctx.newPage(),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(8000);
+    const tap=s=>page.locator(s).first().click();
+    const open=()=>page.evaluate(()=>document.getElementById('listOptions').open);
+    const focused=()=>page.evaluate(()=>document.activeElement.id||document.activeElement.tagName);
+    const option=async id=>{await tap('#listOptions summary');await tap('#'+id);};
+    const offered=()=>page.locator('#listMenu button:not([hidden])').allTextContents();
+    const plan=names=>page.evaluate(names=>{
+        saved.clear();
+        const ids=typeof names==='number'?catalog.map((_,i)=>i).filter(i=>catalog[i][2]!==1).slice(0,names):planner.resolve(names);
+        ids.forEach(i=>saved.add(i));
+        renderPlan();
+    },names);
+    const set=async(time,floor='20°',hours='3')=>{
+        await tap('#sessionLabel');
+        await page.fill('#sessionStart',time);
+        await tap('#sessionHoursChoices [value="'+hours+'"]');
+        await tap('#floorAltChoices [value="'+floor+'"]');
+        await tap('#setSession');
+    };
+    // What is shown under each target, up to the next one.
+    const rows=()=>page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
+        const found={name:row.firstChild.firstChild.textContent,angle:row.querySelector('.angle')?.textContent||null,
+            buttons:[...row.querySelectorAll('button')].map(b=>b.textContent)};
+        for(let next=row.nextElementSibling;next && !next.matches('.object');next=next.nextElementSibling){
+            if(next.matches('.window')){
+                found.window=next.textContent;
+                const bar=next.querySelector('.nightBar');
+                if(bar)found.bar={label:bar.getAttribute('aria-label'),role:bar.getAttribute('role'),
+                    parts:[...bar.children].map(part=>{const r=part.getBoundingClientRect(),style=getComputedStyle(part);
+                        return {moon:part.className==='moon',left:r.left,right:r.right,color:style.backgroundColor};})};
+            }else if(next.matches('.season'))found.season=next.textContent;
+            else if(next.matches('.verdict'))found.verdict=next.textContent;
+        }
+        return found;
+    }));
+    const moonLine=()=>page.textContent('#planMoon');
+    const flat=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+    await page.goto(new URL('?map=1',url).href);
+    await page.fill('#pair','40.42,-3.70');
+    await tap('#set');
+    await tap('nav [data-go=plan]');
+
+    // An empty plan offers only what applies.
+    await tap('#listOptions summary');
+    assert.deepEqual(await offered(),['Open a saved list']);
+    await page.keyboard.press('Escape');
+    assert(await page.isHidden('#saveNow'));
+    assert(await page.isHidden('#listState'));
+    assert(await page.isHidden('#planMoon'));
+
+    const five=['M31','M42','M33','M45','M81'];
+    await plan(five);
+    const top=()=>page.evaluate(()=>{scrollTo(0,0);return document.querySelector('#saved .object').getBoundingClientRect().top;});
+    const liveTop=await top();
+    assert.match(await page.textContent('#listState'),/Unsaved/);
+    assert(await page.isVisible('#saveNow'));
+    assert.match(await page.getAttribute('#jumpSend','class'),/primary/);
+    for(const row of await rows()){
+        assert.match(row.angle,/^-?\d+° now$/);
+        assert.equal(row.verdict,undefined);
+        assert.equal(row.bar,undefined);
+        assert.deepEqual(row.buttons,['Aim']);
+    }
+    assert(await page.isHidden('#planMoon'),'no Moon line without hours');
+
+    // By keyboard: it opens, Escape closes it and returns to the summary.
+    const summary=page.locator('#listOptions summary');
+    assert.equal(await summary.textContent(),'List options');
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    assert(await open());
+    assert.deepEqual(await offered(),['Save list','Open a saved list','Reorder or remove','Share targets']);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(),'listAction');
+    await page.keyboard.press('Escape');
+    assert(!await open());
+    assert.equal(await focused(),'listSummary');
+    await page.keyboard.press('Space');
+    assert(await open());
+    await page.mouse.click(2,height/2);
+    assert(!await open(),'a click outside closes it');
+    await option('shareTargets');
+    assert(await page.isVisible('#sharePhone'));
+    assert(!await open());
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(),'listSummary','the dialog returns to the menu');
+    await option('openList');
+    assert(await page.isVisible('#listLibrary'));
+    await tap('nav [data-go=plan]');
+    assert(!await open());
+    await tap('#saveNow');
+    assert(await page.isVisible('#listName'));
+    assert(await page.isHidden('#listLibrary'),'save view');
+    await tap('nav [data-go=plan]');
+
+    // Removing is only possible while editing.
+    assert.equal(await page.locator('#saved [aria-label^="Remove "]').count(),0);
+    assert(await page.isHidden('#doneOrder'));
+    await option('reorder');
+    assert.equal(await page.locator('#saved [aria-label^="Remove "]').count(),5);
+    assert.equal(await focused(),'doneOrder');
+    await tap('#saved [aria-label="Remove M42"]');
+    assert.equal(await page.locator('#saved [aria-label^="Remove "]').count(),4,'still editing');
+    assert.equal(await page.evaluate(()=>document.activeElement.ariaLabel),'Remove M33');
+    await tap('#listOptions summary');
+    assert(!(await offered()).includes('Reorder or remove'));
+    await page.keyboard.press('Escape');
+    await tap('#doneOrder');
+    assert.equal(await page.locator('#saved [aria-label^="Remove "]').count(),0);
+    assert(await page.isHidden('#doneOrder'));
+    assert.equal(await focused(),'listSummary');
+
+    // With hours: a bar, the highest point and a verdict only for a problem.
+    await plan(['M31','M42','M33','M13','Moon']);
+    await set('2026-12-27T21:00');
+    assert.match(await moonLine(),/^Moon 8\d% lit, rises 2[12]:\d\d$/);
+    let list=await rows();
+    assert.deepEqual(list.map(r=>r.verdict),[undefined,undefined,'Too faint for this sky','Below 20° in these hours',undefined]);
+    for(const row of list.slice(0,4)){
+        assert.equal(row.angle,null,'the highest point replaces the start altitude');
+        assert.equal(row.bar.role,'img');
+    }
+    assert.match(list[0].window,/^Highest \d+° at \d\d:\d\d$/);
+    assert.equal(list[3].window,'');
+    assert.equal(list[3].bar.parts.length,0);
+    assert.equal(list[3].bar.label,'No usable time in these hours');
+    assert.deepEqual(list[0].bar.parts.map(p=>p.moon),[false,true]);
+    assert(Math.abs(list[0].bar.parts[0].right-list[0].bar.parts[1].left)<0.5,'parts touch');
+    assert.notEqual(list[0].bar.parts[0].color,list[0].bar.parts[1].color);
+    assert.match(list[0].bar.label,/^21:00 to (\d\d:\d\d) dark, \1 to 00:00 moonlit$/);
+    assert.equal(list[4].angle,null,'moving bodies have no position here, as before');
+    assert.match(list[4].window,/Moving object/);
+    assert.equal(list[4].verdict,undefined);
+    const verdict=await page.locator('#saved .verdict').first().evaluate(e=>[getComputedStyle(e).fontWeight,getComputedStyle(e).color,getComputedStyle(document.body).color]);
+    assert.equal(verdict[0],'400');
+    assert.equal(verdict[1],verdict[2]);
+    await tap('#listOptions summary');
+    assert.deepEqual(await offered(),['Save list','Open a saved list','Sort by setting time','Reorder or remove','Share targets']);
+    await page.keyboard.press('Escape');
+    await plan(['M13','M42']);
+    await option('settingFirst');
+    assert(await page.isVisible('#undoSort'),'outside the menu');
+    assert.equal(await focused(),'undoSort');
+    await tap('#listOptions summary');
+    assert(!(await offered()).includes('Sort by setting time'));
+    await page.keyboard.press('Escape');
+    await tap('#undoSort');
+    assert(await page.isHidden('#undoSort'));
+
+    // The Moon over the session.
+    for(const [time,line] of [['2027-01-12T21:00',/^Moon 2\d% lit, sets 2[123]:\d\d$/],['2027-01-02T21:00',/^Moon 2\d% lit, down throughout$/],
+        ['2027-01-22T21:00',/^Moon (99|100)% lit, up throughout$/],['2027-01-07T21:00',/^New Moon$/]]){
+        await set(time);
+        assert.match(await moonLine(),line,time);
+    }
+
+    // The place where the notes moved.
+    assert(await page.isHidden('#planScope'));
+    await tap('#jumpSend');
+    assert.match(await page.innerText('#planTransfer'),/Only targets go to the Dot\. Set the site and clock on the Dot before observing\./);
+    await tap('#closeTransfer');
+
+    // Season lines follow the altitude and the hours.
+    const seasons=async()=>(await rows()).map(r=>r.season||null);
+    await plan(['M31','M42']);
+    await set('2026-12-27T21:00');
+    const at20=await seasons();
+    assert.match(at20[0],/^Best from now to \d+ March$/);
+    await set('2026-12-27T21:00','20°','2');
+    const short=await seasons();
+    assert.notEqual(short[1],at20[1],'duration');
+    await set('2026-12-27T21:00','45°');
+    const high=await seasons();
+    assert.match(high[0],/^Last good evenings, until \d+ January$/,'ending');
+    // Never, with the verdict already saying why: no line.
+    list=await rows();
+    assert.equal(list[1].verdict,'Below 45° in these hours');
+    assert.equal(list[1].season,undefined);
+    await plan(['NGC1359']);
+    await set('2026-12-27T21:00','30°');
+    assert.equal((await seasons())[0],'Never high enough in your hours');
+
+    // After midnight and in the morning, no last date which has passed.
+    await plan(['M2']);
+    await set('2027-01-02T19:00');
+    for(const [now,line] of [['2027-01-02T09:00',/^Last good evenings, until 2 January$/],['2027-01-03T01:00',/^Not yet, from/],
+        ['2027-01-03T09:00',/^Not yet, from/]]){
+        await page.evaluate(now=>{window.now=new Date(now).getTime();renderPlan();},now);
+        assert.match((await seasons())[0],line,now);
+    }
+    await page.evaluate(()=>{window.now=Date.parse('2026-12-27T18:00:00Z');});
+
+    // A full plan redraws quickly, and keeps focus and scroll.
+    await plan(32);
+    await set('2026-12-27T21:00');
+    const took=await page.evaluate(()=>{
+        renderPlan();
+        const began=performance.now();
+        renderPlan();
+        document.getElementById('saved').getBoundingClientRect();
+        return performance.now()-began;
+    });
+    console.log(width+' px · redrawn with 32 targets and hours in '+Math.round(took)+' ms');
+    assert(took<150,'redraw took '+took+' ms');
+    for(const hours of ['set','live']){
+        if(hours==='live'){await tap('#sessionLabel');await tap('#clearSession');}
+        const kept=await page.evaluate(()=>{
+            const button=document.querySelectorAll('#saved [aria-label^="Set "]')[10];
+            button.scrollIntoView({block:'center'});
+            button.focus();
+            const before=[button.ariaLabel,scrollY];
+            window.now+=60000;
+            refresh();renderPlan();
+            return [before,[document.activeElement.ariaLabel,scrollY]];
+        });
+        assert.deepEqual(kept[1],kept[0],hours);
+    }
+
+    // Both themes, without sideways scrolling, with tall enough controls.
+    await page.evaluate(()=>{window.now=Date.parse('2026-12-27T18:00:00Z');});
+    await plan(five);
+    const shots=async name=>{
+        for(const theme of ['day','night']){
+            await page.evaluate(night=>applyTheme(night),theme==='night');
+            await page.evaluate(()=>scrollTo(0,0));
+            assert(await flat(),theme+' '+name);
+            await page.screenshot({path:'build-sim/plan-'+name+'-'+theme+'-'+width+'.png'});
+            if(theme==='night'){
+                const colors=await page.locator('#plan :is(summary,button,p,.nightBar,.nightBar i)').evaluateAll(all=>all.filter(e=>e.offsetParent)
+                    .flatMap(e=>{const s=getComputedStyle(e);return [s.color,s.backgroundColor,s.borderTopColor];}));
+                for(const color of colors){
+                    const [,green,blue]=color.match(/[\d.]+/g).map(Number);
+                    assert(!green && !blue,name+' '+color);
+                }
+            }
+        }
+        await page.evaluate(()=>applyTheme(false));
+    };
+    await shots('live');
+    await set('2026-12-27T21:00');
+    const hoursTop=await top();
+    console.log(width+' px · first target at y='+Math.round(liveTop)+' live, y='+Math.round(hoursTop)+' with hours');
+    if(width===390)assert(liveTop<=400 && hoursTop<=400,'first target at '+liveTop+', '+hoursTop);
+    await shots('hours');
+    await page.evaluate(()=>document.querySelectorAll('#saved .object')[2].scrollIntoView({block:'start'}));
+    await page.screenshot({path:'build-sim/plan-targets-'+width+'.png'});
+    await page.evaluate(()=>scrollTo(0,0));
+    await tap('#listOptions summary');
+    const heights=await page.locator('#listOptions summary,#listMenu button:not([hidden]),#add,#saveNow,#sessionLabel,#saved .object button')
+        .evaluateAll(all=>all.map(e=>e.getBoundingClientRect().height));
+    assert(heights.every(h=>h>=44),JSON.stringify(heights));
+    const box=await page.locator('#listMenu').boundingBox();
+    assert(box.x>=0 && box.x+box.width<=width,JSON.stringify(box));
+    await shots('menu');
+    await page.keyboard.press('Escape');
+    await option('reorder');
+    await shots('editing');
+    assert.deepEqual(errors,[]);
+    await ctx.close();
+    console.log(width+' px · plan screen passed');
+ }
+}
 
 // The season line under each target, and the hours it opens.
 async function seasons(browser){
@@ -162,10 +437,11 @@ async function seasons(browser){
     await plan(['M42','M13','M31','M45','Moon','Polaris']);
     assert.equal(await lines.count(),0,'no hours, no seasons');
     await set('2027-01-05T21:00');
-    // One line under the window line. None for the Moon, nor for a target always in season.
+    // One line under each target. None for the Moon, nor for a target always in season.
     const under=await page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
-        const next=row.nextElementSibling.nextElementSibling;
-        return next?.classList.contains('season')?next.textContent:null;
+        for(let next=row.nextElementSibling;next && !next.matches('.object');next=next.nextElementSibling)
+            if(next.matches('.season'))return next.textContent;
+        return null;
     }));
     assert.match(under[0],/^Best from now to \d+ (March|April)$/);
     assert.match(under[1],/^Not yet, from \d+ April in your hours$/);

@@ -18,7 +18,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
                     box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight,
                     [...document.querySelectorAll('dialog[open]')].every(d=>d.scrollWidth<=d.clientWidth),
                     [...document.querySelectorAll('button')].every(b=>!getComputedStyle(b).textDecorationLine.includes('underline')),
-                    document.querySelectorAll('details').length===0,
+                    document.querySelectorAll('details:not(#listOptions)').length===0,
                     [...document.querySelectorAll('select')].every(s=>s.hidden)
                 ];
             });
@@ -75,7 +75,8 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         await fits();
         await p.click('#discardGear');
         await tab('plan');
-        await p.click('#listAction');
+        await p.click('#listOptions summary');
+        await p.click('#openList');
         await tab('site');
         await p.fill('#pair','40.42,-3.70');
         await p.click('#set');
@@ -85,6 +86,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             await p.click('#results [aria-label="Add '+name+'"]');
         }
         await tab('plan');
+        await p.click('#listOptions summary');
         await p.click('#shareTargets');
         const shared=new URL(await p.getAttribute('#publicURL','href'));
         assert.equal(shared.origin,'https://luismars.github.io');

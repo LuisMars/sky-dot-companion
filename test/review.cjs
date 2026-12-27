@@ -70,7 +70,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             assert(await p.isVisible('#chart'));
             await click('reviewPlan');
             assert.match(await p.textContent('#planSite'),/22:30–01:30/);
-            assert(await p.isVisible('.timeBar'));
+            assert(await p.isVisible('#saved .nightBar'));
             await click('sessionLabel');
             assert.equal(await p.inputValue('#sessionStart'),'2026-12-29T22:30');
             await p.click('#sessionPanel [data-close]');
