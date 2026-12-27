@@ -6,7 +6,7 @@ const Brightness=(()=>{
     const base=new URL('../sky-dot-light/',new URL('./',location.href)).href;
     const cacheName='sky-dot-light', sourceURL=base+'source.json';
     const size=600, bytes=size*size+1;
-    const kept=60, decoded=24; // Tiles kept in Cache Storage and in memory.
+    const kept=60, decoded=48; // Tiles kept in Cache Storage and in memory.
     const south=-60, north=75;
     const brightest=15, step=0.0195, scale=5/195;
     const stored=v=>22-2.5*Math.log10(1+scale*(Math.exp(step*v)-1));
@@ -68,6 +68,7 @@ const Brightness=(()=>{
     const memory=new Map();
     // x counts 5 degree tiles east from 180 W and y north from 65 S, both from 1.
     function tile(x,y){
+        if(!readable())return Promise.resolve(null);
         const url=base+'tiles/'+x+'_'+y+'.dat.gz';
         let found=memory.get(url);
         if(found){memory.delete(url);memory.set(url,found);return found;}
@@ -182,6 +183,8 @@ const Brightness=(()=>{
         const gray=(0.92-(1-dark)*0xbe/255)/0.9*255;
         return [gray,gray,gray,255];
     }
+    // How strongly the shade covers the map. Place names need more of it left at night.
+    const strength=()=>document.documentElement.dataset.theme==='night'?0.25:0.55;
     function layer(){
         const Shades=L.GridLayer.extend({
             createTile(coords,done){
@@ -193,7 +196,7 @@ const Brightness=(()=>{
                 this.owner=map;
                 L.GridLayer.prototype.onAdd.call(this,map);
                 // Night and day shades differ.
-                this.themes=new MutationObserver(()=>this.redraw());
+                this.themes=new MutationObserver(()=>{this.setOpacity(strength());this.redraw();});
                 this.themes.observe(document.documentElement,{attributeFilter:['data-theme']});
             },
             onRemove(map){
@@ -201,8 +204,8 @@ const Brightness=(()=>{
                 L.GridLayer.prototype.onRemove.call(this,map);
             }
         });
-        return new Shades({minZoom:6,maxZoom:18,noWrap:true,zIndex:2,opacity:0.55,
+        return new Shades({minZoom:6,maxZoom:18,noWrap:true,zIndex:2,opacity:strength(),
             updateWhenIdle:true,keepBuffer:0});
     }
-    return {lookup,layer,source};
+    return {lookup,layer,source,readable};
 })();

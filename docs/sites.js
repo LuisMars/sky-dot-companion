@@ -123,18 +123,21 @@ function showLightPollution(map){
     async function estimate(){
         const mine=++run;
         if(!layer || map.getZoom()<6){
+            line.style.visibility='';
             line.textContent=layer?'Zoom in to see light pollution':'';
             return;
         }
         const center=map.getCenter();
         const found=await Brightness.lookup([center.lat,center.lng]);
         if(mine!==run)return;
+        line.style.visibility='';
         line.textContent=found?skyLabel(found.value)+', estimated':noEstimate;
     }
     async function cite(){
         const info=await Brightness.source();
         if(!layer || !info)return;
-        link.textContent='Light pollution: '+info.name+(info.year?', data from '+info.year:'');
+        link.textContent=['Light pollution: '+info.name,info.license,info.year && 'data from '+info.year]
+            .filter(Boolean).join(', ');
         link.title=String(info.credit || '');
         if(/^https:\/\//i.test(info.url))link.href=info.url;
         else link.removeAttribute('href');
@@ -143,8 +146,10 @@ function showLightPollution(map){
     function show(){
         $('mapPanel').classList.toggle('shaded',box.checked);
         $('lightLegend').hidden=!box.checked;
+        $('lightLegend').textContent=Brightness.readable()?'Darker areas have darker skies.':
+            'Light pollution needs a newer browser.';
         credit.hidden=true;
-        if(box.checked){
+        if(box.checked && Brightness.readable()){
             layer=Brightness.layer().addTo(map);
             cite();
         } else if(layer){
@@ -158,6 +163,9 @@ function showLightPollution(map){
         try{localStorage.setItem(key,box.checked?'on':'off');}catch{ /* Kept until the page closes. */ }
         show();
     };
+    // The last point's estimate goes as soon as the map moves. Its space stays.
+    const forget=()=>{run++;line.style.visibility='hidden';};
+    map.on('movestart',forget);
     map.on('moveend',estimate);
     show();
     return ()=>{

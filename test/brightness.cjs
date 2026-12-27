@@ -33,6 +33,23 @@ function expected(lat,lon){
 }
 const close=(got,want,label)=>assert(got && Math.abs(got.value-want)<=0.03,label+': '+JSON.stringify(got)+' is not '+want);
 
+const light=([r,g,b])=>.27*r+.51*g+.12*b;
+// Colours as they appear on screen, at fractions of the map's width and height.
+async function colours(p,points){
+    await p.waitForTimeout(350); // Leaflet fades tiles in.
+    const png=(await p.locator('#landMap').screenshot()).toString('base64');
+    return p.evaluate(async([png,points])=>{
+        const img=new Image();
+        img.src='data:image/png;base64,'+png;
+        await img.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=img.width;canvas.height=img.height;
+        const c=canvas.getContext('2d');
+        c.drawImage(img,0,0);
+        return points.map(([x,y])=>[...c.getImageData(Math.round(img.width*x),Math.round(img.height*y),1,1).data].slice(0,3));
+    },[png,points]);
+}
+
 (async()=>{
     const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-webgl']});
     const errors=[];
@@ -215,11 +232,23 @@ const close=(got,want,label)=>assert(got && Math.abs(got.value-want)<=0.03,label
         {
             const open1=await open({init:()=>{Object.defineProperty(window,'caches',{value:undefined});}});
             close(await lookup(open1.p,[1,1]),expected(1,1).value,'no Cache Storage');
+            // A desktop view at zoom 6 needs many tiles. 48 stay in memory.
+            for(let x=1;x<=48;x++)assert(await lookup(open1.p,[1,-180+5*(x-1)+1]),String(x));
+            open1.state.offline=true;
+            close(await lookup(open1.p,[1,-179]),expected(1,-179).value,'first of 48 still in memory');
             await open1.context.close();
             const open2=await open({init:()=>{delete window.DecompressionStream;}});
             assert.equal(await lookup(open2.p,[1,1]),null);
             await once(open2.p,'1, 1');
             await failed(open2.p);
+            await open2.p.click('#openMap');
+            await open2.p.click('#lightLayer');
+            await open2.p.waitForTimeout(500);
+            assert.equal(await open2.p.textContent('#lightLegend'),'Light pollution needs a newer browser.');
+            assert(await open2.p.isVisible('#lightLegend'));
+            assert.equal(await open2.p.locator('#landMap canvas.leaflet-tile').count(),0);
+            assert(await open2.p.isHidden('#skyCredit'));
+            assert.deepEqual(open2.tileRequests(),[]);
             await open2.context.close();
             console.log('No Cache Storage and no DecompressionStream passed');
         }
@@ -241,13 +270,37 @@ const close=(got,want,label)=>assert(got && Math.abs(got.value-want)<=0.03,label
             await context.close();
             console.log('Service worker keeps the tile cache passed');
         }
+        // Rows run south to north, checked across the edge between two tiles at 40 N.
+        {
+            const {p,context,state,tileRequests}=await open();
+            // In each tile the north half is bright and the south half dark.
+            const halves=(r,c)=>Math.max(0,Math.min(300,100*(r-297)));
+            state.tiles.set('36_21',tile(36,21,halves));
+            state.tiles.set('36_22',tile(36,22,halves));
+            await once(p,'40.00, -2.50');
+            await estimated(p);
+            state.requests.length=0;
+            await p.click('#openMap');
+            await p.waitForFunction(()=>!document.querySelector('#usePin').disabled);
+            await p.click('#lightLayer');
+            await p.waitForSelector('#landMap canvas.leaflet-tile-loaded');
+            // North of the edge is the dark south half of 36_22, south of it the bright north half of 36_21.
+            const [north,south]=await colours(p,[[.25,.2],[.25,.8]]);
+            assert(light(north)<light(south)-30,'north '+north+' / south '+south);
+            assert.deepEqual(tileRequests(),['tiles/36_21.dat.gz']);
+            await context.close();
+            console.log('Row order across a tile edge passed');
+        }
         // The map layer.
         for(const [width,height] of [[320,568],[390,844],[1366,768]]){
             const {p,context,state,tileRequests}=await open({width,height});
             // Bright west of 2.5 W, dark east of it.
             state.tiles.set('36_22',tile(36,22,(r,c)=>Math.max(0,Math.min(300,100*(300-c))))); // Steps fit a signed byte.
-            await once(p,'40.42, -2.50');
-            await estimated(p);
+            // A saved site with its own value, so only the map asks for tiles.
+            await p.evaluate(()=>localStorage.setItem(storageKey+':sites',JSON.stringify([
+                {name:'Edge',point:[4042,-250],current:true,sky:{value:21,from:'user'}}])));
+            await p.reload();
+            await p.waitForFunction(()=>currentSky().from==='user');
             state.requests.length=0;
             await p.click('#openMap');
             await p.waitForFunction(()=>!document.querySelector('#usePin').disabled);
@@ -261,11 +314,17 @@ const close=(got,want,label)=>assert(got && Math.abs(got.value-want)<=0.03,label
             await p.waitForSelector('#landMap canvas.leaflet-tile-loaded');
             assert.equal(await p.textContent('#lightLegend'),'Darker areas have darker skies.');
             await p.waitForSelector('#skyCredit a[href]');
-            assert.equal(await p.textContent('#skyCredit'),'Light pollution: World Atlas 2016, data from 2015');
+            assert.equal(await p.textContent('#skyCredit'),'Light pollution: World Atlas 2016, CC BY-NC 4.0, data from 2015');
             assert.equal(await p.getAttribute('#skyCredit a','href'),source.url);
             assert.equal(await p.getAttribute('#skyCredit a','title'),source.credit);
             await p.waitForFunction(()=>/^Sky brightness \d\d\.\d, \w+ sky, estimated$/.test(document.querySelector('#mapSky').textContent));
+            assert(tileRequests().length>0,'the layer asked for a tile');
             assert(tileRequests().every(n=>n==='tiles/36_22.dat.gz'),tileRequests().join());
+            // The estimate sits directly under the crosshair coordinates.
+            const gap=await p.evaluate(()=>$('mapSky').getBoundingClientRect().top-$('mapHelp').getBoundingClientRect().bottom);
+            assert(Math.abs(gap)<=4,width+' px gap '+gap);
+            const strength=()=>p.evaluate(()=>Number(document.querySelector('#landMap canvas.leaflet-tile').closest('.leaflet-layer').style.opacity || 1));
+            assert.equal(await strength(),0.55);
             const fits=()=>p.evaluate(()=>{
                 const panel=$('mapPanel'), button=$('usePin').getBoundingClientRect();
                 return document.documentElement.scrollWidth<=innerWidth && panel.scrollWidth<=panel.clientWidth &&
@@ -273,34 +332,37 @@ const close=(got,want,label)=>assert(got && Math.abs(got.value-want)<=0.03,label
                     $('landMap').getBoundingClientRect().height>=150;
             });
             assert(await fits(),width+' px layout');
-            // Colours as they appear on screen, a quarter in from each side.
-            async function colours(){
-                await p.waitForTimeout(350); // Leaflet fades tiles in.
-                const png=(await p.locator('#landMap').screenshot()).toString('base64');
-                return p.evaluate(async png=>{
-                    const img=new Image();
-                    img.src='data:image/png;base64,'+png;
-                    await img.decode();
-                    const canvas=document.createElement('canvas');
-                    canvas.width=img.width;canvas.height=img.height;
-                    const c=canvas.getContext('2d');
-                    c.drawImage(img,0,0);
-                    return [.2,.8].map(f=>[...c.getImageData(Math.round(img.width*f),Math.round(img.height*.7),1,1).data].slice(0,3));
-                },png);
-            }
-            const light=([r,g,b])=>.27*r+.51*g+.12*b;
-            const [dayBright,dayDark]=await colours();
+            const sides=[[.2,.7],[.8,.7]];
+            const [dayBright,dayDark]=await colours(p,sides);
             assert(light(dayDark)<light(dayBright)-30,'day '+dayBright+' / '+dayDark);
             assert(dayDark[2]>dayDark[0],'day shade is blue');
             await p.screenshot({path:'build-sim/light-day-'+width+'.png'});
             await p.evaluate(()=>applyTheme(true));
             await p.waitForSelector('#landMap canvas.leaflet-tile-loaded');
-            const [nightBright,nightDark]=await colours();
+            const [nightBright,nightDark]=await colours(p,sides);
+            const atNight=await strength();
+            assert(atNight>=0.2 && atNight<=0.4,'night strength '+atNight);
             for(const [r,g,b] of [nightBright,nightDark])assert(g<=2 && b<=2,'night is red only: '+[r,g,b]);
-            assert(nightDark[0]<nightBright[0]-30,'night '+nightBright+' / '+nightDark);
+            assert(nightDark[0]<nightBright[0]-20,'night '+nightBright+' / '+nightDark);
             assert(await fits(),width+' px night layout');
             await p.screenshot({path:'build-sim/light-night-'+width+'.png'});
             await p.evaluate(()=>applyTheme(false));
+            await p.waitForFunction(()=>Number(document.querySelector('#landMap canvas.leaflet-tile')?.closest('.leaflet-layer').style.opacity)===0.55);
+            // A new point drops the old estimate at once, and nothing moves.
+            const buttonTop=()=>p.evaluate(()=>$('usePin').getBoundingClientRect().top);
+            const before=await buttonTop();
+            const shown=await p.textContent('#mapHelp');
+            await p.evaluate(()=>{
+                const lookup=Brightness.lookup;
+                window.held=new Promise(done=>window.release=done);
+                Brightness.lookup=async point=>{await held;Brightness.lookup=lookup;return lookup(point);};
+            });
+            await p.click('#landMap',{position:{x:60,y:120}}); // The tapped spot moves under the crosshair.
+            await p.waitForFunction(text=>document.querySelector('#mapHelp').textContent!==text,shown);
+            assert(await p.isHidden('#mapSky'),'old estimate still shown');
+            assert(Math.abs(await buttonTop()-before)<=1,'the button moved');
+            await p.evaluate(()=>release());
+            await p.waitForSelector('#mapSky',{state:'visible'});
             // Wide zooms hide the layer and ask for no data.
             await p.waitForFunction(()=>!document.querySelector('.leaflet-control-zoom-out').classList.contains('leaflet-disabled'));
             const zoomOut=async()=>{await p.click('.leaflet-control-zoom-out');await p.waitForTimeout(300);};
