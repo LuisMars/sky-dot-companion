@@ -1825,7 +1825,7 @@ let kit=loadKit();
 let gearDirty=false, adviceFor=null;
 function loadMount(){
     // The local diagrams and STL export work without WebGL.
-    import('./assembly.js?v=029-5').catch(()=>{
+    import('./assembly.js?v=029-6').catch(()=>{
         $('mount-viewer').hidden=true;
         $('mount-inspect').hidden=true;
         $('mount-openDiagram').hidden=true;

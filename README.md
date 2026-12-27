@@ -22,7 +22,7 @@ After reloading, use **Reopen** on Home or Plan to restore the most recently sav
 
 ## Move targets from a computer to a phone
 
-Choose **Plan → Share target list**. Scan the QR code or copy the link, then check the target names before adding them to the phone’s plan. Only the ordered catalog names are in the link. Choose your site and times on the phone. The receiving browser needs the public companion or a copy already cached there.
+Choose **Plan → List options → Share targets**. Scan the QR code or copy the link, then check the target names before adding them to the phone’s plan. Only the ordered catalog names are in the link. Choose your site and times on the phone. The receiving browser needs the public companion or a copy already cached there.
 
 **Connect → Show QR code** starts with the public URL shown on the Dot. Choose **Include my targets** if you also want to share your current list. Neither link grants Bluetooth access, sends data to the Dot or carries your location.
 
@@ -69,9 +69,58 @@ In **Explore → Filters**, choose a category such as clusters, galaxies or nebu
 
 On phones, tap **Chart** to see up to eight of the highest ranked matches above the horizon. Squares mark matches and circles mark planned objects. **Reset** above the results restores the default filters while keeping your search. **Solar system** lists objects by name. Check their positions on the Dot. Brightness and altitude alone cannot guarantee a good view.
 
-**Plan** shows your targets in order. With observing hours set, a bar marks when each target reaches the chosen altitude and a dot marks its highest point within the session. These times use five-minute samples. A preview in Explore leaves a scheduled plan unchanged. Save the list to keep your targets and hours after a reload.
+A preview in Explore leaves a scheduled plan unchanged.
 
 The daylight, twilight and night estimates use the [US Naval Observatory solar coordinates](https://aa.usno.navy.mil/faq/sun_approx) and [twilight definitions](https://aa.usno.navy.mil/faq/RST_defs). **Start at nightfall** moves the start to the next five-minute sample at or below −18° solar altitude, if there is one within 24 hours. Moonlight, weather and obstructions can still limit visibility.
+
+### Choose a night
+
+Open **Set hours**. With no hours saved, it starts at tonight's nightfall for three hours, or now if it is already dark. Under the hours are 14 nights, and **Show more** adds 14.
+
+Each night has a bar from 18:00 to 07:00 at the site. It marks full darkness and shows which part of it has the Moon up and more than a quarter lit. With targets in your plan, "3 of 5" means three of five can be seen well in your hours. A row can also say **New Moon** or **No full darkness**. Picking a night changes the date and keeps your start time, duration and altitude. Nothing changes in the plan until you tap **Set hours**.
+
+### Read the plan
+
+**Plan** shows your targets in order. With hours set, each target has a bar for the session that separates usable dark time from usable time under moonlight, plus its highest altitude and when it gets there. A line near the top says how lit the Moon is and when it rises or sets. These times use five-minute samples.
+
+**Add targets** and **Send plan** stay on screen. **List options** holds **Save list**, **Open a saved list**, **Sort by setting time**, **Reorder or remove** and **Share targets**. To remove a target, choose **Reorder or remove**, tap the cross beside it and then **Done**. **Undo sort** brings the old order back. Save the list to keep your targets and hours after a reload.
+
+### Ratings
+
+A target gets a note when something is in the way: below your minimum altitude, not dark enough, too faint for this sky, close to the Moon, or faint detail hidden by moonlight. No note means none of these applies. The notes are estimates from your site's sky brightness, your telescope's aperture (150 mm if none is saved), catalog brightness and size, and the Sun and Moon calculated in the browser. Galaxies and nebulae need the Sun 18° below the horizon; stars, double stars and clusters count from 12°. The calculation knows nothing about weather, trees, nearby lamps or your eyes.
+
+### Seasons
+
+With hours set, a target can show a line such as "Best from now to 20 February", "Last good evenings, until 20 January" or "Not yet, from 15 April in your hours". It looks at your start time, duration and minimum altitude over the next year and ignores the Moon. Tap a line with a date to open **Set hours** on that evening.
+
+## Suggestions for your site
+
+Choose a site and the **Site** screen lists targets under it. They are for tonight, three hours from nightfall, or for your observing hours if you set them. The first eight mix different kinds of object, and **Show more** adds eight. They come from Messier objects, brighter NGC and IC objects, double stars and bright stars. Objects in their last good weeks of the season rank higher.
+
+Each row gives the highest altitude and, when your saved gear allows, which eyepiece fits the object. **Add** puts it in the plan. **Add all to plan** stops at 32 targets. Without saved gear the list assumes a 150 mm telescope and leaves out eyepiece advice.
+
+### Hide objects you have seen
+
+**Hide objects I've seen** is on at first and shows how many it hides. An object counts as seen if your logbook has it under any of its names, or if you tap **Seen** on its row. **Seen** is only a mark: it adds nothing to the logbook, and **Undo** removes it. Turn the checkbox off to see marked objects again and tap **Seen** once more to unmark one. Objects in your logbook stay seen. This setting changes suggestions and **Plan with AI**, never your plan, the nights or search.
+
+## Sky brightness
+
+Each site has a sky brightness in magnitudes per square arcsecond at the zenith. A larger number is a darker sky. When you choose a site that has no value yet, by any method, Sky Dot looks up an estimate and labels it **estimated**. Tap **Change** to pick City, Suburb, Rural or Dark, or to type a reading from a sky quality meter. Your value is never replaced by an estimate. You can add your own Bortle class as a note; it does not change ratings. If there is no estimate, for example offline at a new place or outside 60° S to 75° N, ratings assume a suburban 20.0 until you set a value.
+
+The estimate comes from the World Atlas 2016, which models artificial light from 2015 satellite data. It can be wrong for your exact spot and it is not a Bortle class. See [NOTICE](docs/NOTICE.md) for the credit and license.
+
+**Pick on map** has a **Light pollution** checkbox. Darker shades mean darker skies. Zoom in if the map asks you to. The layer needs a recent browser.
+
+## What the companion requests
+
+| From | What | When |
+| --- | --- | --- |
+| The host of the companion | The app files and the offline city list | On first visit and after an update |
+| The host of the companion | Sky brightness data for a 5° by 5° area, and its credit | For a site that has no value yet, and for the area in view with **Light pollution** on |
+| `tile.openstreetmap.org` | Map images for the area in view | While the map is open |
+| `sky-dot.local` or the address you enter | Wi-Fi sync with your Dot | When you choose Wi-Fi |
+
+Exact coordinates are not sent for brightness, only which 5° file is wanted. The browser keeps up to 60 of those files for offline use. City search, suggestions, ratings and the Moon are worked out in the browser. **Use my location** asks your browser, which may use its own location service.
 
 ## Record an observation
 
@@ -90,7 +139,7 @@ Review the list, uncheck any objects to skip and choose **Import**. Private note
 
 ### Back up and restore
 
-Open **Logbook → Backups**. Include site names and coordinates only if you want to keep those in the file. The backup contains private notes, saved gear and named plans. It excludes unsaved work, pairing information and device codes.
+Open **Logbook → Backups**. Include site names and coordinates only if you want to keep those in the file. The backup contains private notes, saved gear, named plans and your **Seen** marks. Saved sites carry their sky brightness and Bortle note. It excludes unsaved work, pairing information and device codes.
 
 - **Choose folder** appears in browsers with [folder access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker). Choose a private folder already synced by [Google Drive for desktop](https://support.google.com/drive/answer/10838124) or another drive app. The browser writes dated JSON files after changes while the page is open. The drive app handles cloud copies. Check its sync status separately. Files are plain text. Review access and remove obsolete copies yourself.
 - **Reconnect** renews browser permission. **Back up now** writes a fresh copy. **Stop backups** forgets the folder and leaves existing files alone. Stop and reconnect to change whether sites are included.
@@ -102,8 +151,6 @@ Open **Logbook → Backups**. Include site names and coordinates only if you wan
 2. You can also paste decimal coordinates or a full Google Maps, Apple Maps or OpenStreetMap link and tap **Use once**. The browser reads the coordinates locally. Check whether the result says **Map pin** or **Map center**. A short link such as `maps.app.goo.gl` hides the coordinates. Open it in Maps and [hold a spot to copy its coordinates](https://support.google.com/maps/answer/18539?hl=en&co=GENIE.Platform%3DAndroid).
 3. Enter a **Site name** and tap **Save and use**. You can paste coordinates and save them in one step. Repeat with a different name for each place. The browser stores coordinates rounded to the Kode Dot’s 0.01° resolution. Tap a name under **Saved sites** to switch places, including offline. Sky Dot reopens the last saved site you used, or the most recently saved one if no selection remains. Temporary coordinates are never saved automatically. Use **Delete** to remove a saved site.
 4. Open **Plan** and set the observing hours in the phone’s time zone. The chart and suggestions use the selected site. To set the Kode Dot when you arrive, use **Connect → Site & time** before alignment.
-
-Sky Dot estimates the sky brightness of a chosen site, however you choose it, unless you have set your own value. It requests the 5° by 5° data file around the site from the host that serves the companion, never the exact coordinates, and keeps up to 60 files for offline use. The data is the World Atlas 2016 (2015 data, CC BY-NC 4.0); see [NOTICE](docs/NOTICE.md).
 
 Map tiles require internet. Saved sites, full links containing coordinates and manual entry work offline once the companion is ready offline. Site saving is independent of observing lists. Clearing browser data removes both.
 
@@ -267,9 +314,9 @@ A partial update uses the same format as a backup. Include both arrays and leave
 
 ## Plan with AI
 
-Choose **Plan with AI** on an empty plan or open **Save list → Plan with AI** to add to a draft. Without a site you get general catalog suggestions. For local estimates, set a site and optionally schedule a session first. The prompt includes each qualifying time window, accounts for enabled eyepiece combinations and asks for up to eight additions within the 32-target limit. A full plan requests a replacement for review. Pick a goal, review the prompt and copy it to a chat of your choice. Paste the resulting catalog names back, one per line or separated by commas. Review the matches and choose whether to add them to your plan. Only send a plan after checking it. [Try a three-object review](https://luismars.github.io/sky-dot-companion/#plan=%5B%22M45%22%2C%22M42%22%2C%22Sirius%22%5D).
+Choose **Plan with AI** on an empty plan, or **List options → Open a saved list → Plan with AI** to add to a draft. Without a site you get general catalog suggestions. With a site, candidates are ranked like the suggestions, for your observing hours or for tonight, and seen objects are left out while **Hide objects I've seen** is on. The prompt includes each qualifying time window, accounts for enabled eyepiece combinations and asks for up to eight additions within the 32-target limit. A full plan requests a replacement for review. Pick a goal, review the prompt and copy it to a chat of your choice. Paste the resulting catalog names back, one per line or separated by commas. Review the matches and choose whether to add them to your plan. Only send a plan after checking it. [Try a three-object review](https://luismars.github.io/sky-dot-companion/#plan=%5B%22M45%22%2C%22M42%22%2C%22Sirius%22%5D).
 
-The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The planning prompt includes optical specifications, the current draft’s catalog names, local observing times when available and sky estimates. It excludes coordinates, site names, equipment labels and log entries. Sky brightness files are requested by 5° area from the host that serves the companion. Preview it before sharing with a chat provider. GitHub serves the public files. Saved sites, lists, equipment and notes use browser storage. Clearing site data removes them. Plan links contain target names. Equipment links contain the proposed setup, including any labels. Both open a review screen. The fragment is cleared from the address bar after opening.
+The app has no AI account, API key, analytics or cloud database. No prompt is submitted automatically. The planning prompt includes optical specifications, the current draft’s catalog names, local observing times when available and sky estimates. It excludes coordinates, site names, equipment labels and log entries. Preview it before sharing with a chat provider. GitHub serves the public files. Saved sites, lists, equipment and notes use browser storage. Clearing site data removes them. Plan links contain target names. Equipment links contain the proposed setup, including any labels. Both open a review screen. The fragment is cleared from the address bar after opening.
 
 ### Optional desktop MCP server
 
@@ -308,7 +355,7 @@ Example requests for a connected client
 
 ## Local development
 
-Serve the static site from the repository root with `python3 -m http.server 8791 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8791/). Update the release in `docs/sw.js` and the matching script and stylesheet queries in `docs/index.html` when changing the site. Keep catalog ordering aligned with the firmware.
+Serve the static site from the repository root with `python3 -m http.server 8791 --bind 127.0.0.1 --directory docs`. Open [the preview](http://127.0.0.1:8791/). Update the release in `docs/sw.js`, the matching script and stylesheet queries in `docs/index.html` and the `assembly.js` import in `docs/app.js` when changing the site. Sky brightness files are read from `../sky-dot-light/`, beside the site. Keep catalog ordering aligned with the firmware.
 
 After publication, set the `kode-listing` meta tag in `docs/index.html` to the verified public listing URL and update the offline release. The install guide then links directly to the listing and skips the local file check. Keep it empty during testing and marketplace review.
 

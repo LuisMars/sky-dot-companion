@@ -14,7 +14,7 @@ The offline catalog contains 9,761 entries in Sky Dot index order. Coordinates u
 
 The optional site picker uses [Leaflet 1.9.4](https://leafletjs.com/), distributed under its [BSD 2-Clause license](leaflet/LICENSE). Online map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They are requested only when the map is open and are excluded from the offline application bundle.
 
-Sky brightness estimates and the **Light pollution** layer use files from the separate sky-dot-light data repository, derived from Falchi F. et al. (2016), Supplement to: The New World Atlas of Artificial Night Sky Brightness, GFZ Data Services, https://doi.org/10.5880/GFZ.1.4.2016.001, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (data year 2015, resampled and quantised). The data is not part of this GPL-3.0 application or its offline bundle.
+Sky brightness estimates and the **Light pollution** layer use files from the separate sky-dot-light data repository, derived from Falchi F. et al. (2016), Supplement to: The New World Atlas of Artificial Night Sky Brightness, GFZ Data Services, https://doi.org/10.5880/GFZ.1.4.2016.001, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (data year 2015, resampled and quantised). The tiles are hosted separately from this application, are not covered by its GPL license and are not part of its offline bundle. The browser keeps the tiles it has used, up to 60, for offline use. Noncommercial use only, under the data's license.
 
 ## 3D mount preview
 
