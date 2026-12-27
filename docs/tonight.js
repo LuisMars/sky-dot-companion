@@ -4,21 +4,23 @@
 {
     const full='Plan full. Remove an object to add another.';
     // key covers every input. base leaves out the plan and seen objects, which keep the pages open.
-    let key='',base='',place='',pages=1,hidden=0,pending=false,focus=-1;
+    let key='',base='',place='',pages=1,hidden=0,pending=false,focus=-1,addedAll=false;
     function inputs(){
         // Without saved gear, assume a telescope and say nothing about eyepieces.
         const scope=stored(gearKey,null) && Equipment.deviceScope(kit,kit.active);
-        return {site,start:session?.start??defaultStart(),duration:session?.duration??3,floor:session?.floor??20,
+        return {site,start:session?.start??tonightStart(),duration:session?.duration??3,floor:session?.floor??20,
             aperture:scope?scope[0]:150,sky:currentSky().value,gear:!!scope};
     }
-    const keys=context=>{
-        const same=JSON.stringify([context,!!session,hidesSeen()]);
-        return [same,JSON.stringify([same,context.gear && kit,[...saved],[...seen.ids()],busy])];
+    // Without saved hours the start follows the clock, so it is not part of base.
+    const keys=(context,ids)=>{
+        const {start,...rest}=context;
+        const same=JSON.stringify([rest,session && start,hidesSeen()]);
+        return [same,JSON.stringify([same,start,context.gear && kit,[...saved],[...ids],busy])];
     };
     const status=text=>$('tonightStatus').textContent=text;
     // Other saves announce themselves this way, and folder backups listen for it.
     function seenChanged(){
-        key=keys(inputs())[1];
+        key=keys(inputs(),seen.ids())[1];
         window.dispatchEvent(new Event('sky-save'));
     }
     function count(change){
@@ -38,7 +40,14 @@
             (saved.size===32?' Plan full at 32 targets.':''));
         updateSiteActions();
     }
-    function row(id,result,context){
+    // Focus on the first button from the nth row on, or on the heading of an empty list.
+    function land(n){
+        const rows=$('tonightList').children;
+        const button=rows[Math.min(n,rows.length-1)]?.querySelector('button:not(:disabled)');
+        (button || $('tonightTitle')).focus({preventScroll:true});
+    }
+    // known: seen by a mark or the logbook. logged: in the logbook.
+    function row(id,result,context,known,logged){
         const [name,aliases,kind,mag]=catalog[id];
         const element=document.createElement('div');
         element.className='object';
@@ -64,12 +73,16 @@
                 add([id]);
             });
             plan.disabled=busy || saved.size>=32;
-            const known=seen.ids().has(id);
+            if(logged && !hidesSeen()){
+                const text=document.createElement('small');
+                text.textContent='In your logbook';
+                element.replaceChildren(info,angle,plan,text);
+                return;
+            }
             const mark=addButton('Seen','Seen '+name,()=>{
                 if(!(known?seen.unmark(id):seen.mark(id)))return status('Could not save changes. Check browser storage.');
                 status('');
-                // A logbook entry keeps an object seen, with or without a mark.
-                if(known){seenChanged();show();return;}
+                if(known){known=false;seenChanged();show();return;}
                 const done=document.createElement('div'),text=document.createElement('small');
                 text.textContent='Marked as seen';
                 done.append(name,text);
@@ -96,13 +109,15 @@
     function render(){
         pending=false;
         if(view!=='site' || !site)return;
-        const context=inputs(),[same,all]=keys(context);
+        // The site's estimate is on its way: draw once, when it is known.
+        if(skyWait?.point===site && !skyWait.over && currentSky().from==='assumed')return;
+        const context=inputs(),ids=seen.ids(),[same,all]=keys(context,ids);
         if(all===key){$('tonight').hidden=false;return;}
         if(same!==base){pages=1;status('');}
         base=same;key=all;place=site.join();
-        const ids=hidesSeen()?seen.ids():new Set();
         const every=finder.suggest({...context,exclude:saved});
-        const list=ids.size?finder.suggest({...context,exclude:new Set([...saved,...ids])}):every;
+        const list=hidesSeen() && ids.size?finder.suggest({...context,exclude:new Set([...saved,...ids])}):every;
+        const logged=seen.logged();
         const shown=list.slice(0,list.first+8*(pages-1));
         const day=session?dayLabel(context.start):'Tonight';
         $('tonightTitle').textContent=day+(context.gear?' with your '+context.aperture+' mm':'');
@@ -110,21 +125,26 @@
         $('hideSeen').checked=hidesSeen();
         hidden=0;
         count(every.length-list.length);
-        $('tonightList').replaceChildren(...shown.map(({id,result})=>row(id,result,context)));
+        $('tonightList').replaceChildren(...shown.map(({id,result})=>row(id,result,context,ids.has(id),logged.has(id))));
         const empty=!list.length, allSeen=empty && every.length>0;
-        $('tonightEmpty').hidden=$('tonightAction').hidden=!empty;
-        $('tonightEmpty').textContent=allSeen?'You’ve seen everything we would suggest tonight.':'Nothing suitable in these hours.';
+        const planned=empty && !allSeen && saved.size>0 && finder.suggest(context).length>0;
+        $('tonightEmpty').hidden=!empty;
+        $('tonightAction').hidden=!empty || planned;
+        $('tonightEmpty').textContent=allSeen?'You’ve seen everything we would suggest tonight.':
+            planned?'Everything we would suggest is in your plan.':'Nothing suitable in these hours.';
         $('tonightAction').textContent=allSeen?'Show seen objects':'Set hours';
-        $('tonightAction').onclick=allSeen?()=>hide(false):()=>openHours();
+        $('tonightAction').onclick=allSeen?()=>{focus=0;hide(false);}:()=>openHours();
         $('moreTonight').hidden=shown.length>=list.length;
         $('addTonight').hidden=empty;
         $('addTonight').disabled=busy || saved.size>=32;
         $('tonight').hidden=false;
         if(focus>=0){
-            const rows=$('tonightList').children;
-            rows[Math.min(focus,rows.length-1)]?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+            land(focus);
             focus=-1;
         }
+        // Add all cannot keep focus once it is disabled or gone.
+        if(addedAll && (empty || saved.size>=32))land(0);
+        addedAll=false;
     }
     function hide(value){
         try{localStorage.setItem(hideKey,value?'1':'0');}
@@ -143,11 +163,14 @@
     $('moreTonight').onclick=()=>{
         const first=$('tonightList').children.length;
         pages++;key='';
+        focus=first;
         render();
-        $('tonightList').children[first]?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
     };
-    $('addTonight').onclick=()=>add([...$('tonightList').querySelectorAll('.object')]
-        .filter(element=>element.querySelector('.angle')).map(element=>Number(element.dataset.id)));
+    $('addTonight').onclick=()=>{
+        addedAll=true;
+        add([...$('tonightList').querySelectorAll('.object')]
+            .filter(element=>element.querySelector('.angle')).map(element=>Number(element.dataset.id)));
+    };
     $('toPlaces').onclick=()=>{
         $('places').scrollIntoView();
         $('placeList').querySelector('button')?.focus({preventScroll:true});

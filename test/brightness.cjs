@@ -204,6 +204,43 @@ async function colours(p,points){
             await context.close();
             console.log('Site estimates, saved sites, user values and late answers passed');
         }
+        // Suggestions wait a moment for the map's estimate, so rows do not jump.
+        {
+            const {p,context,state}=await open();
+            await p.click('nav [data-go=site]');
+            const watch=()=>p.evaluate(()=>{
+                window.builds=[];
+                new MutationObserver(()=>window.builds.push(currentSky().from))
+                    .observe(document.querySelector('#tonightList'),{childList:true});
+            });
+            await watch();
+            let release;
+            state.hold={id:expected(40.42,-3.70).name,wait:new Promise(done=>release=done)};
+            await once(p,'40.42, -3.70');
+            await p.waitForTimeout(400);
+            assert.equal(await p.textContent('#position'),'40.42° N  3.70° W');
+            assert.equal(await line(p),'Sky brightness 20.0, suburban sky, assumed');
+            assert.deepEqual(await p.evaluate(()=>window.builds),[]);
+            release();
+            state.hold=null;
+            await p.waitForSelector('#tonightList .object');
+            await p.waitForTimeout(400);
+            assert.deepEqual(await p.evaluate(()=>window.builds),['map']);
+            // A slow answer is not waited for past 1.5 seconds.
+            state.hold={id:expected(10,10).name,wait:new Promise(done=>release=done)};
+            const began=Date.now();
+            await p.evaluate(()=>{window.builds=[];});
+            await once(p,'10, 10');
+            await p.waitForFunction(()=>window.builds.length,null,{timeout:4000});
+            const waited=Date.now()-began;
+            assert(waited>=1400 && waited<3500,waited+' ms');
+            assert.deepEqual(await p.evaluate(()=>window.builds),['assumed']);
+            release();
+            state.hold=null;
+            await p.waitForFunction(()=>currentSky().from==='map');
+            await context.close();
+            console.log('Suggestions waiting for the estimate passed');
+        }
         // Tiles are kept, at most 60, and survive a reload without the data host.
         {
             const {p,context,state,tileRequests}=await open();

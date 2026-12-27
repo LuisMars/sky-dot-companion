@@ -82,6 +82,19 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     await p.fill('#incoming','1. M 42\n2. Pleiades');
     await tap('#checkPlan');
     assert.equal(await p.locator('#reviewTargets li').count(),2);
+    // The review shows the highest altitude in the hours of the prompt, as the suggestions do.
+    const peaks=await p.evaluate(()=>['M42','M45'].map(name=>{
+        const id=planner.resolve([name])[0];
+        let peak=-90;
+        for(let m=0;m<=180;m+=5)peak=Math.max(peak,planner.horizontal(tonightStart()+m*60000,site)(id).alt);
+        return Math.round(peak)+'° peak';
+    }));
+    const notes=await p.locator('#reviewTargets small').allTextContents();
+    assert(notes.every((note,i)=>note.includes(peaks[i]) && !note.includes('preview')),notes+' / '+peaks);
+    // Explore's preview does not move tonight.
+    const tonight=await p.evaluate(()=>{renderAssist();return $('prompt').value;});
+    const previewed=await p.evaluate(()=>{hours.value='2';renderAssist();const text=$('prompt').value;hours.value='0';return text;});
+    assert.equal(previewed,tonight);
     await tap('#appendPlan');
     assert.deepEqual(await p.evaluate(()=>[...saved].map(i=>catalog[i][0])),['M42','M45']);
     await tap('#listAction');

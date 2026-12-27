@@ -15,16 +15,18 @@ function makeSuggest(rows,sizes,night,Equipment){
         star:-2, // A named star is a single point, with little to look at.
         ending:1, // Last chance: fewer than endingDays of good evenings are left.
         endingDays:30,
-        // NGC and IC nebulae wider than diffuseSize arcminutes: the catalog magnitude flatters them,
-        // and most need long exposures or a filter. Small ones are planetary nebulae, which show well.
+        // NGC and IC nebulae wider than diffuseSize arcminutes, such as NGC7000: the catalog magnitude
+        // flatters them, and most need a filter. Small ones are planetary nebulae, which show well.
         diffuse:-3,
         diffuseSize:5,
         seasons:60 // Only this many of the best by the other terms get a season, which is slow to work out.
     };
     const firstPage=8, perKind=3, stars=2;
-    const candidate=([name,,kind,mag])=>!/^(HIP|Star )/.test(name) && (
+    const commonName=aliases=>aliases.split('|').some(alias=>alias && !/^(NGC|IC)\d/.test(alias));
+    // NGC and IC nebulae need a common name: some catalog magnitudes of the rest are wrong.
+    const candidate=([name,aliases,kind,mag])=>!/^(HIP|Star )/.test(name) && (
         /^M\d/.test(name) && kind>=2 && kind<=7 ||
-        /^(NGC|IC)\d/.test(name) && kind>=2 && kind<=5 && mag<=10 ||
+        /^(NGC|IC)\d/.test(name) && kind>=2 && kind<=5 && mag<=10 && (kind!==5 || commonName(aliases)) ||
         kind===6 || kind===0 && mag<2.5);
     const ids=rows.flatMap((row,id)=>candidate(row)?[id]:[]);
     // Some objects have two catalog entries which share a name: they count as one.
@@ -40,8 +42,7 @@ function makeSuggest(rows,sizes,night,Equipment){
     }
     const famous=new Set(ids.filter(id=>{
         const [name,aliases,kind,mag]=rows[id];
-        return kind!==0 && (/^M\d/.test(name) || mag<=weights.namedMagnitude) &&
-            aliases.split('|').some(alias=>alias && !/^(NGC|IC)\d/.test(alias));
+        return kind!==0 && (/^M\d/.test(name) || mag<=weights.namedMagnitude) && commonName(aliases);
     }));
     const order=(a,b)=>b.score-a.score || a.id-b.id;
 
@@ -106,8 +107,12 @@ function makeSuggest(rows,sizes,night,Equipment){
         if(!kit || !size || rows[id][2]===2 && size>=15)return '';
         const views=Equipment.compare(kit,'find');
         if(!views.length)return '';
-        const off=view=>Math.abs(view.angle*60-1.5*size);
-        const best=views.filter(view=>view.angle*60>=size).sort((a,b)=>off(a)-off(b))[0];
+        const fits=views.filter(view=>view.angle*60>=size);
+        // Nearest twice the size, without more power than a small target or this aperture takes well.
+        const most=(size<=3?1:0.7)*kit.scopes[kit.active][0];
+        const off=view=>Math.abs(view.angle*60-2*size);
+        const best=fits.filter(view=>view.mag<=most).sort((a,b)=>off(a)-off(b))[0] ||
+            fits.sort((a,b)=>a.mag-b.mag)[0];
         if(!best)return 'Wider than the view, use your lowest power';
         return 'Fits your '+kit.lenses[best.index][0]+' mm eyepiece'+
             (best.multiplier>1?' with your '+best.multiplier+'x Barlow':'');

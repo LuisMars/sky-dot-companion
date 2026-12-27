@@ -1168,3 +1168,4 @@ main h1[tabindex="-1"]:focus{outline:none}
 #site:has(#places[hidden]) #toPlaces{display:none}
 @media(min-width:1050px){#toPlaces{display:none}}
 #lists #listLibrary h2,#lists #saveBox h2{margin-top:26px}
+#tonightList .object>small{max-width:4.5em;text-align:center}

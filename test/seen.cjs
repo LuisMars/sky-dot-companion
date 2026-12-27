@@ -40,6 +40,11 @@ assert.deepEqual(ids(f),[]);
 assert.equal(f.seen.mark(rows.length),false);
 assert.deepEqual(f.seen.marks(),[]);
 
+// The logbook's objects are known apart from the marks.
+f=fixture([entry('Orion Nebula'),entry('gnome')]);
+f.seen.mark(m31);
+assert.deepEqual([...f.seen.logged()],[m42]);
+
 // Unmarking a logged object leaves it seen.
 f=fixture([entry('M42')]);
 f.seen.mark(m42);

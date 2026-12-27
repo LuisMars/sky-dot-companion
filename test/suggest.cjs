@@ -58,6 +58,21 @@ const few=makeSuggest(
 assert.equal(few.first,4);
 assert.equal(few.length,7);
 
+// NGC and IC nebulae need a common name: some catalog magnitudes of the rest are wrong.
+// The wide named ones, such as NGC7000, never lead.
+for(const sky of [18.5,21.3,21.8])for(const date of ['2026-12-27','2027-01-07','2027-07-10','2027-09-01','2027-11-05']){
+    for(const clock of ['18:30','21:00']){
+    const found=suggest({...evening,sky,start:Date.parse(date+'T'+clock+'Z')});
+    for(const {id:i} of found){
+        const [name,aliases,kind]=rows[i];
+        assert(kind!==5 || !/^(NGC|IC)/.test(name) || aliases.split('|').some(a=>a && !/^(NGC|IC)\d/.test(a)),name);
+    }
+    const lead=names(found).slice(0,found.first);
+    for(const name of ['NGC7000','IC5146','NGC6888','NGC1788'])assert(!lead.includes(name),date+' '+sky+' '+lead);
+    }
+}
+assert(names(suggest({...evening,start:Date.parse('2027-09-01T20:00Z')})).includes('NGC7000'),'NGC7000 is still offered');
+
 // Excluded ids never appear, under either of an object's catalog entries.
 const excluded=new Set(list.slice(0,5).map(o=>o.id));
 assert(suggest({...evening,exclude:excluded}).every(o=>!excluded.has(o.id)));
@@ -100,7 +115,7 @@ assert.equal(framing(id('M31'),null),'');
 const two=kit([[25,50,0],[10,50,0]]);
 assert.equal(framing(id('M42'),two),'Fits your 25 mm eyepiece');
 assert.equal(framing(id('M13'),two),'Fits your 10 mm eyepiece');
-// Nearest 1.5 times M57's size is the highest power.
+// M57 is small enough for one power per millimetre of aperture.
 assert.equal(framing(id('M57'),kit([[25,50,0],[10,50,0]],[{slot:1,factor:2}])),'Fits your 10 mm eyepiece with your 2x Barlow');
 // Stars have no size. Large open cluster sizes are too unsure to say anything.
 assert.equal(framing(id('Vega'),two),'');
@@ -109,6 +124,15 @@ assert.equal(framing(id('M7'),two),'');
 assert(sizes[id('M36')]<15);
 assert.match(framing(id('M36'),two),/^Fits your/);
 assert.equal(framing(id('M31'),{...two,active:-1}),'');
+// Nearest twice the size, at most 0.7 per mm of aperture: the example kit is 200 mm.
+const sample={active:0,ring:false,scopes:[[200,1200,0],[80,480,1],[150,750,0]],lenses:[[25,50,0],[32,50,0],[12.5,60,0],[6,68,0]]};
+const example=Equipment.merge(sample,Equipment.backup(sample));
+const advice=Object.fromEntries(['M81','M42','M57','NGC869'].map(name=>[name,framing(id(name),example)]));
+console.log('Example kit:',JSON.stringify(advice));
+assert.deepEqual(advice,{M81:'Fits your 12.5 mm eyepiece',M42:'Fits your 32 mm eyepiece',
+    M57:'Fits your 6 mm eyepiece',NGC869:'Fits your 12.5 mm eyepiece'});
+// When every view which fits is over the cap, the lowest power still serves.
+assert.equal(framing(id('M13'),kit([[5,68,0],[6,68,0]])),'Fits your 6 mm eyepiece');
 
 for(const date of ['2026-12-27','2027-01-07'])for(const sky of [18.5,21.3]){
     const start=night.start(date,[19,30],0);

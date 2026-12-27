@@ -34,13 +34,16 @@ function makeSeen(planner,readJournal,storage,key){
     }
     // An unknown id would match every name which does not resolve.
     const unmark=id=>!!nameOf(id) && change(list=>list.filter(name=>resolve(name)!==id));
-    function ids(){
-        let log=[];
-        try{log=readJournal();}catch{}
-        const found=new Set([...marks(),...log.map(e=>e.name)].map(resolve));
+    function known(names){
+        const found=new Set(names.map(resolve));
         found.delete(null);
         return found;
     }
-    return {ids,mark,unmark,marks};
+    // Objects with a logbook entry, which no unmark can hide.
+    function logged(){
+        try{return known(readJournal().map(e=>e.name));}catch{return new Set();}
+    }
+    const ids=()=>new Set([...known(marks()),...logged()]);
+    return {ids,mark,unmark,marks,logged};
 }
 if(typeof module!=='undefined')module.exports=makeSeen;

@@ -267,11 +267,18 @@ function showSky(){
 }
 // Ask the map tiles about a site that has no brightness yet. The site is shown
 // first, and a late answer is dropped if another site has been chosen since.
-let unestimated=null;
+// Suggestions wait up to 1.5 seconds for the answer, so that rows do not jump.
+let unestimated=null,skyWait=null;
 async function estimateSky(){
     const point=site;
     if(currentSky().from!=='assumed')return;
-    const found=await Brightness.lookup(point.map(n=>n/100));
+    const lookup=Brightness.lookup(point.map(n=>n/100));
+    const wait=skyWait={point,over:false};
+    Promise.race([lookup,new Promise(done=>setTimeout(done,1500))]).finally(()=>{
+        wait.over=true;
+        window.showTonight?.();
+    });
+    const found=await lookup;
     if(site!==point || currentSky().from!=='assumed')return;
     if(found)setSky(found.value,'map');
     else {unestimated=point;showSky();}
@@ -1062,13 +1069,15 @@ function showPlanDetail(id){
     detail.showModal();
     detail.scrollTop=0;
 }
-// Without saved hours: tonight's nightfall, or now when it is already dark or does
-// not get fully dark within a day. A time previewed in Explore is kept.
-function defaultStart(){
-    const light=hours.value==='0' && planner.sunlight(Date.now(),site);
-    if(light && light.phase!=='Night' && light.transition)return light.transition;
-    return Math.ceil(previewTime()/(15*minute))*15*minute;
+// Tonight: nightfall, or now when it is already dark or does not get fully dark
+// within a day.
+const quarterHour=time=>Math.ceil(time/(15*minute))*15*minute;
+function tonightStart(){
+    const light=planner.sunlight(Date.now(),site);
+    return light && light.phase!=='Night' && light.transition || quarterHour(Date.now());
 }
+// The hours dialog keeps a time previewed in Explore.
+const defaultStart=()=>hours.value==='0'?tonightStart():quarterHour(previewTime());
 function openHours(start=localInput(session?.start??defaultStart())){
     $('sessionStart').value=start;
     $('sessionHours').value=String(session?.duration??3);
@@ -2516,11 +2525,26 @@ function assistCandidates(start,duration,floor,aperture,full){
             return {...candidate,peak:Math.round(result.peak),windows};
         });
 }
+// The hours of the prompt and of the review of its reply.
+function plannedHours(){
+    return {start:session?.start??tonightStart(),duration:session?.duration??(site?3:0)};
+}
+// Highest altitude in those hours, or null for a moving object or without a site.
+function plannedPeak(id){
+    const {start,duration}=plannedHours();
+    let peak=null;
+    for(let time=start;time<=start+duration*60*minute;time+=5*minute){
+        const at=horizontal(time)(id);
+        if(!at)return null;
+        peak=Math.max(peak??at.alt,at.alt);
+    }
+    return peak;
+}
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
     const scope=Equipment.deviceScope(kit,kit.active) || [150];
     // Without hours, a site gets tonight: the same three hours as the suggestions.
-    const start=session?.start??defaultStart(),duration=session?.duration??(site?3:0),floor=session?.floor??20;
+    const {start,duration}=plannedHours(),floor=session?.floor??20;
     const full=saved.size===32;
     const picks=assistCandidates(start,duration,floor,scope[0],full);
     const limit=Math.min(8,picks.length,full?8:32-saved.size);
@@ -2592,11 +2616,10 @@ function reviewAI(){
         $('importStatus').textContent=error instanceof SyntaxError?'Check the list format or use one name per line.':error.message;
         return;
     }
-    const at=horizontal(session?.start??previewTime());
     for(const id of reviewed){
         const li=document.createElement('li'),note=document.createElement('small');
-        const pos=at(id);
-        note.textContent=types[catalog[id][2]]+(pos?' · '+Math.round(pos.alt)+'° '+(session?'at start':'in preview'):site?' · Check on Kode Dot':'')+
+        const peak=site?plannedPeak(id):null;
+        note.textContent=types[catalog[id][2]]+(peak!==null?' · '+(peak<0?'Below the horizon':Math.round(peak)+'° peak'):site?' · Check on Kode Dot':'')+
             (saved.has(id)?' · In plan':'');
         li.append(catalog[id][0],note);
         $('reviewTargets').append(li);

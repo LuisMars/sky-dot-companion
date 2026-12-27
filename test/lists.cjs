@@ -205,5 +205,115 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
             await ctx.close();
             console.log(width+' px · suggestions, seen, saved lists, offline reopen, storage and cache failure checks passed');
         }
+        {
+            // A clock which the test can move, from a winter midday.
+            const ctx=await browser.newContext({viewport:{width:320,height:844},timezoneId:'Europe/Madrid',serviceWorkers:'block'});
+            await ctx.addInitScript(()=>{window.now=Date.parse('2027-01-07T12:00:00Z');Date.now=()=>window.now;});
+            const p=await ctx.newPage(), errors=[];
+            p.setDefaultTimeout(6000);
+            p.on('pageerror',e=>errors.push(e.message));
+            await p.goto(new URL('?map=1',url).href);
+            const tap=sel=>p.locator(sel).first().click();
+            const rows=p.locator('#tonightList .object');
+            const names=()=>p.locator('#tonightList .object>div').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
+            // The list is drawn after the next paint.
+            const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>setTimeout(done))));
+            const again=async()=>{await p.evaluate(()=>updateSiteActions());await drawn();};
+            const focused=()=>p.evaluate(()=>document.activeElement.ariaLabel || document.activeElement.id);
+            await tap('nav [data-go=site]');
+            await p.fill('#pair','40.42, -3.70');
+            await tap('#set');
+            await rows.first().waitFor();
+            const midday=await names();
+            // An hour previewed in Explore does not move tonight.
+            await tap('nav [data-go=sky]');
+            await tap('#later');
+            await tap('nav [data-go=site]');
+            await drawn();
+            assert.deepEqual(await names(),midday);
+            await p.evaluate(()=>applyHours(null));
+
+            // After dark the start follows the clock: the pages and messages stay.
+            await p.evaluate(()=>{window.now=Date.parse('2027-01-07T20:01:00Z');});
+            await again();
+            const first=await rows.count();
+            await tap('#moreTonight');
+            await tap('#tonightList [aria-label^="Add "]');
+            await drawn();
+            const message=await p.innerText('#tonightStatus');
+            assert.match(message,/^Added /);
+            const open=await rows.count();
+            await p.evaluate(()=>{
+                window.reads=0;
+                const ids=seen.ids;
+                seen.ids=()=>(window.reads++,ids());
+                window.now+=16*60000;
+            });
+            await again();
+            assert.equal(await p.evaluate(()=>window.reads),1,'seen objects are read once per render');
+            assert.equal(await rows.count(),open);
+            assert.equal(await p.innerText('#tonightStatus'),message);
+            await tap('#moreTonight');
+            assert.equal(await rows.count(),open+8);
+            assert(open>first);
+
+            // With hidden objects shown, one in the logbook says so.
+            const [logged]=await names();
+            await p.evaluate(name=>{
+                localStorage.setItem(logKey,JSON.stringify([{name,note:'',utc:'2027-01-01T20:00:00Z'}]));
+                localStorage.setItem(hideKey,'0');
+                dispatchEvent(new Event('sky-save'));
+            },logged);
+            await p.locator('#tonightList .object',{hasText:'In your logbook'}).first().waitFor();
+            assert.equal(await p.locator('#tonightList [aria-label="Seen '+logged+'"]').count(),0);
+            assert.equal(await p.locator('#tonightList .object',{hasText:'In your logbook'}).count(),1);
+            assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            await p.locator('#tonightList .object',{hasText:'In your logbook'}).evaluate(row=>row.scrollIntoView({block:'center'}));
+            await p.screenshot({path:'build-sim/web-logbook-320.png'});
+
+            // Everything seen: Show seen objects hands focus to the list.
+            await p.evaluate(()=>{
+                localStorage.removeItem(logKey);localStorage.removeItem(hideKey);
+                localStorage.setItem(storageKey+':seen',JSON.stringify(catalog.map(o=>o[0])));
+                dispatchEvent(new Event('sky-save'));
+            });
+            await p.locator('#tonightEmpty').filter({hasText:'seen everything'}).waitFor();
+            await p.focus('#tonightAction');
+            await p.keyboard.press('Enter');
+            await rows.first().waitFor();
+            assert.match(await focused(),/^(Add|Seen) /);
+            // Add all, disabled at 32, hands focus to the list too.
+            await p.evaluate(()=>{saved.clear();for(let i=9000;saved.size<31;i++)saved.add(i);});
+            await again();
+            await p.focus('#addTonight');
+            await p.keyboard.press('Enter');
+            await p.waitForFunction(()=>document.querySelector('#addTonight').disabled);
+            await drawn();
+            assert.match(await focused(),/^Seen /);
+
+            // Everything suggested is in the plan.
+            await p.evaluate(()=>{
+                localStorage.removeItem(storageKey+':seen');
+                const all=finder.suggest, few=['M45','M42'].map(n=>planner.resolve([n])[0]);
+                finder.suggest=inputs=>{
+                    const list=all(inputs).filter(o=>few.includes(o.id));
+                    list.first=list.length;
+                    return list;
+                };
+                saved.clear();
+                dispatchEvent(new Event('sky-save'));
+            });
+            await p.waitForFunction(()=>document.querySelectorAll('#tonightList .object').length===2);
+            await p.focus('#addTonight');
+            await p.keyboard.press('Enter');
+            await p.locator('#tonightEmpty').filter({hasText:'Everything we would suggest is in your plan.'}).waitFor();
+            assert(await p.isHidden('#tonightAction'));
+            assert(await p.isHidden('#addTonight'));
+            assert.equal(await focused(),'tonightTitle');
+            await p.screenshot({path:'build-sim/web-in-plan-320.png'});
+            assert.deepEqual(errors,[]);
+            await ctx.close();
+            console.log('Tonight against Explore and the clock, logbook, plan and focus passed');
+        }
     } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
