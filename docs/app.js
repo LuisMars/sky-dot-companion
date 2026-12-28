@@ -1144,7 +1144,7 @@ function renderSequence(){
         const {good,total}=night.tally(assessed?[...assessed.values()]:[]);
         $('sessionSummary').textContent=!site?'Set a site to check target heights.':
             !total?'Minimum altitude '+session.floor+'°':
-            good+' of '+total+(total===1?' target ':' targets ')+(good===1?'suits':'suit')+' these hours';
+            good+' of '+total+(total===1?' target ':' targets ')+(good===1 || total===1?'suits':'suit')+' these hours';
         $('planSite').textContent=sessionDay(start)+' · '+localClock(start)+'–'+localClock(end);
         $('planSite').title=localStamp(start)+' to '+localStamp(end)+' local';
         $('planSite').dataset.end=localInput(end);
@@ -1186,9 +1186,9 @@ function renderSequence(){
             fragment.append(verdict);
         }
         // A verdict about height or darkness already says why it is never high enough, and a
-        // target without a verdict is up: "Not yet" would deny it.
+        // target without a verdict is up: "Not yet" or "Never" would deny it.
         const state=seasonOf(id)?.state;
-        const season=found && (found.reason==='low' && state==='never' || !found.reason && state==='later')?null:seasonLine(id);
+        const season=found && (found.reason==='low'?state==='never':!found.reason && (state==='later' || state==='never'))?null:seasonLine(id);
         if(season)fragment.append(season);
         if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
         if(editingOrder && saved.size>1){
