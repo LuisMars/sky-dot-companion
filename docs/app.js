@@ -242,7 +242,80 @@ function updateSiteActions(){
         $('manualPlan').textContent=saved.size?'Review plan':'Start a new plan';
     }
     $('siteNextSteps').hidden=!sending && !manual;
+    showSky();
 }
+function currentSky(){
+    return {...(site && places.details().sky || {value:20,from:'assumed'})};
+}
+// A map estimate never replaces a value the observer chose.
+function setSky(value,from){
+    if(!site || !isSky({value,from}) || (from==='map' && currentSky().from==='user'))return;
+    // A typed meter reading keeps two decimals. The map is not that precise.
+    const step=from==='user'?100:10;
+    if(!places.setDetails({sky:{value:Math.round(value*step)/step,from}}))return;
+    showSky();
+    if(view==='assist')renderAssist();
+    return true;
+}
+function skyText(){
+    const {value,from}=currentSky();
+    return skyLabel(value)+({map:', estimated',assumed:', assumed'}[from] || '');
+}
+function showSky(){
+    $('skyValue').textContent=site?skyText():'';
+    $('skyEstimate').textContent=site && site===unestimated && currentSky().from==='assumed'?noEstimate:'';
+    // Suggestions load after this script.
+    window.showTonight?.();
+}
+// Ask the map tiles about a site that has no brightness yet. The site is shown
+// first, and a late answer is dropped if another site has been chosen since.
+// Suggestions wait up to 1.5 seconds for the answer, so that rows do not jump.
+let unestimated=null,skyWait=null;
+async function estimateSky(){
+    const point=site;
+    if(currentSky().from!=='assumed')return;
+    const lookup=Brightness.lookup(point.map(n=>n/100));
+    const wait=skyWait={point,over:false};
+    Promise.race([lookup,new Promise(done=>setTimeout(done,1500))]).finally(()=>{
+        wait.over=true;
+        window.showTonight?.();
+    });
+    const found=await lookup;
+    if(site!==point || currentSky().from!=='assumed')return;
+    if(found)setSky(found.value,'map');
+    else {unestimated=point;showSky();}
+}
+window.addEventListener('storage',showSky);
+$('changeSky').onclick=()=>{
+    const {value,from}=currentSky();
+    for(const button of $('skyChoices').children)
+        button.setAttribute('aria-pressed',String(from!=='assumed' && Number(button.dataset.sky)===value));
+    $('skyReading').value='';
+    $('bortle').value=places.details().bortle ?? '';
+    $('skyProblem').textContent=$('bortleProblem').textContent='';
+    $('skyDialog').showModal();
+};
+// The dialog stays open when the browser cannot store the choice.
+function chooseSky(value){
+    if(setSky(value,'user'))$('skyDialog').close();
+    else $('skyProblem').textContent=saveFailed;
+}
+for(const button of $('skyChoices').children)button.onclick=()=>chooseSky(Number(button.dataset.sky));
+$('skyForm').onsubmit=e=>{
+    e.preventDefault();
+    const value=Number($('skyReading').value);
+    if(!isSky({value,from:'user'})){
+        $('skyProblem').textContent='Enter a reading from 15 to 22.1.';
+        return;
+    }
+    chooseSky(value);
+};
+$('bortle').onchange=()=>{
+    const field=$('bortle'), empty=!field.value && !field.validity.badInput;
+    const bortle=empty?undefined:Number(field.value);
+    const ok=empty || isBortle(bortle);
+    $('bortleProblem').textContent=!ok?'Enter a whole number from 1 to 9.':places.setDetails({bortle})?'':saveFailed;
+};
 function siteReady(){
     $('firstHop').hidden=false;
     $('siteToPlan').textContent=saved.size?'Review plan':'Start a new plan';
@@ -338,6 +411,7 @@ function markTool(){
     }
 }
 function go(next) {
+    $('listOptions').open=false;
     for(const dialog of document.querySelectorAll('dialog:modal'))dialog.close();
     if (next!=='site' && (locating || $('recover'))) stopLocation(locating?'Location cancelled.':'');
     view=next;
@@ -375,7 +449,7 @@ for (const el of document.querySelectorAll('[data-go]')) el.onclick=()=>{
     if(busy)return;
     if(el.id==='homeNext' && awaitingLog)remindImport(false);
     if(el.dataset.go==='site')siteTask=el.id;
-    if(el.dataset.go==='lists') savingList=el.id==='listAction' && listStatus().draft;
+    if(el.dataset.go==='lists') savingList=(el.id==='listAction' || el.id==='saveNow') && listStatus().draft;
     go(el.dataset.go);
     if(el.id==='homeSiteSend' && site)$('siteTransfer').scrollIntoView({block:'center'});
     if(el.dataset.detail)showPlanDetail(el.dataset.detail);
@@ -393,6 +467,7 @@ function setSite(lat,lon,source='',savedName='') {
         return;
     }
     citySearch.clear();
+    $('skyDialog').close();
     siteName=savedName;
     site=[Math.round(lat*100),Math.round(lon*100)];
     const label=site.map((n,i)=>(Math.abs(n)/100).toFixed(2)+'° '+(i?(n<0?'W':'E'):(n<0?'S':'N'))).join('  ');
@@ -406,8 +481,8 @@ function setSite(lat,lon,source='',savedName='') {
     updateSiteActions();
     $('feedback').textContent='';
     if (view==='sky') renderSky();
-    if (view==='lists') renderPicks();
     if (view==='plan') renderPlan();
+    estimateSky();
 }
 function chooseSite(point,source,savedName){
     stopLocation('');
@@ -644,7 +719,8 @@ function objectRow(i,at,plan) {
     info.append(name,subtitle);
     row.append(info);
     const p=at(i);
-    if (p) {
+    if (p && !(plan && session && kind!==1)) {
+        // With hours set, a fixed target shows its highest point instead.
         const angle=document.createElement('span');
         angle.className='angle';
         angle.textContent=Math.round(p.alt)+'°'+(!plan?'':session?' at start':Number(hours.value)?'':' now');
@@ -670,10 +746,17 @@ function objectRow(i,at,plan) {
         } else if(saved.size<32) saved.add(i);
         else { $('summary').textContent='Plan full. Remove an object to add another.'; return; }
         $('feedback').textContent='';
+        const editing=editingOrder,place=[...$('saved').querySelectorAll('[aria-label^="Remove "]')].indexOf(toggle);
         resetSequence();
         $('planLabel').textContent='Plan'+(saved.size?' ('+saved.size+')':'');
         $('reviewPlan').hidden=!saved.size;
-        if(plan) renderPlan();
+        if(plan){
+            // Removing keeps editing, with the keyboard on the next target.
+            editingOrder=editing && !!saved.size;
+            renderPlan();
+            const left=$('saved').querySelectorAll('[aria-label^="Remove "]');
+            (left[Math.min(place,left.length-1)] || $('add')).focus({preventScroll:true});
+        }
         else if($('chartChoice').contains(row)) renderSky();
         else {
             row.replaceWith(objectRow(i,at,false));
@@ -682,7 +765,8 @@ function objectRow(i,at,plan) {
     });
     if(!plan) toggle.setAttribute('aria-pressed',selected);
     toggle.disabled=busy;
-    row.append(toggle);
+    // A plan removes targets only while it is being edited.
+    if(!plan || editingOrder)row.append(toggle);
     return row;
 }
 function suggested(name,kind,mag){
@@ -706,6 +790,11 @@ const localClock=t=>localInput(t).slice(11);
 const dayFormat=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const dayLabel=t=>dayFormat.format(t).replace(',','');
 const localStamp=t=>localInput(t).replace('T',' ');
+// A start which belongs to the evening before, such as 00:30, is named after that evening.
+function sessionDay(start){
+    const evening=night.evening(start,siteShift());
+    return evening===localInput(start).slice(0,10)?dayLabel(start):'Night of '+dayLabel(Date.parse(evening+'T12:00'));
+}
 function validSession(s){
     return !!s && Number.isSafeInteger(s.start) && s.start>=946598400000 && s.start<4102531200000 &&
         [1,2,3,4,6,8,12].includes(s.duration) && [10,20,30,45].includes(s.floor);
@@ -722,6 +811,7 @@ function setSchedule(value){
     $('sessionProblem').textContent='';
     if($('sessionPanel').open)$('sessionPanel').close();
     resetSequence();
+    window.showTonight?.();
 }
 function lightAt(start){
     const light=planner.sunlight(start,site);
@@ -731,19 +821,107 @@ function lightAt(start){
     const nextDay=localInput(start).slice(0,10)!==localInput(transition).slice(0,10);
     return phase+(phase==='Night'?' · dawn ~':' · night ~')+localClock(transition)+(nextDay?' '+dayLabel(transition).slice(0,3):'');
 }
+const night=makeNight(catalog,sizes,planner);
+const siteShift=()=>night.shift(site,Date.now());
+const finder=makeSuggest(catalog,sizes,night,Equipment);
+// The active saved telescope, or null. Example gear is not the observer's.
+const observingScope=()=>stored(gearKey,null) && Equipment.deviceScope(kit,kit.active) || null;
+// The aperture which every rating, suggestion and prompt assumes, mm.
+const observingAperture=()=>observingScope()?.[0] || 150;
 function updateHourHint(){
     const t=new Date($('sessionStart').value).getTime();
     const light=Number.isFinite(t) && planner.sunlight(t,site);
     $('hoursHint').textContent=!site?'Choose a site to check daylight.':light?lightAt(t):'';
     $('startAtNight').hidden=!light || !light.transition || light.phase==='Night';
-    $('zoneNote').textContent='Times use '+Intl.DateTimeFormat().resolvedOptions().timeZone+'. Night starts when the Sun is 18° below the horizon. Moonlight and terrain can affect visibility.';
+    const shift=siteShift();
+    $('zoneNote').textContent='Times use '+Intl.DateTimeFormat().resolvedOptions().timeZone+'.'+
+        (shift?' This site is about '+Math.abs(shift)+' hours '+(shift<0?'behind':'ahead of')+' your clock.':'');
 }
 $('startAtNight').onclick=()=>{
     const light=planner.sunlight(new Date($('sessionStart').value).getTime(),site);
     if(light?.transition)$('sessionStart').value=localInput(light.transition);
     updateHourHint();
+    renderNights();
 };
-$('sessionForm').oninput=()=>{$('sessionProblem').textContent='';updateHourHint();};
+// Nights listed under the hours. A row is the evening of its date at the site,
+// so a start before the site's noon belongs to the row of the day before.
+let nightFirst='',nightCount=14;
+function addDays(date,n){
+    const d=new Date(date+'T12:00');
+    d.setDate(d.getDate()+n);
+    return localInput(d.getTime()).slice(0,10);
+}
+function nightRow(){
+    const row=document.createElement('label');
+    row.className='nightRow';
+    const input=document.createElement('input');
+    input.type='radio';input.name='night';
+    const bar=document.createElement('span');
+    bar.className='nightBar';
+    bar.setAttribute('aria-hidden','true');
+    row.append(input,document.createElement('span'),bar,document.createElement('span'),document.createElement('small'));
+    return row;
+}
+// Rows are updated in place so that the focused radio stays.
+function renderNights(){
+    const input=$('sessionStart'),valid=!!input.value && input.validity.valid;
+    $('noNights').hidden=!!site && valid;
+    $('noNights').textContent=site?'Enter a valid date to compare nights.':'Choose a site to compare nights.';
+    $('nightList').hidden=!site || !valid;
+    if(!site){$('nightRows').replaceChildren();return;}
+    if(!valid){
+        for(const radio of $('nightRows').querySelectorAll('input'))radio.checked=false;
+        return;
+    }
+    const shift=siteShift(),clock=input.value.split('T')[1].split(':').map(Number);
+    const chosen=night.evening(new Date(input.value).getTime(),shift);
+    [...document.querySelector('.nightAxis div').children].forEach((label,i)=>{
+        label.textContent=localClock(new Date(2000,0,1,[18,24,31][i]-shift,i===1?30:0).getTime());
+    });
+    if(!nightFirst || chosen<nightFirst || chosen>=addDays(nightFirst,nightCount)){
+        const today=localInput(Date.now()+shift*3600000).slice(0,10);
+        nightFirst=chosen>=today && chosen<addDays(today,14)?today:chosen;
+        nightCount=14;
+    }
+    const list=$('nightRows');
+    const results=night.nights({ids:[...saved],site,shift,first:nightFirst,count:nightCount,
+        clock,duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10),
+        aperture:observingAperture(),sky:currentSky().value});
+    while(list.children.length>results.length)list.lastChild.remove();
+    $('nightTargets').hidden=!results[0].total;
+    results.forEach(({date,bar,good,total,fullDark,newMoon,darkHours,moonHours},i)=>{
+        const row=list.children[i] || list.appendChild(nightRow());
+        const [radio,day,track,count,note]=row.children;
+        radio.value=date;
+        radio.checked=date===chosen;
+        day.textContent=dayLabel(Date.parse(date+'T12:00'));
+        track.replaceChildren(...bar.map(({from,to,moon})=>{
+            const part=document.createElement('i');
+            if(moon)part.className='moon';
+            part.style.left=from*100+'%';
+            part.style.right=(1-to)*100+'%';
+            return part;
+        }));
+        count.textContent=total?good+' of '+total:'';
+        note.textContent=!fullDark?'No full darkness':newMoon?'New Moon':'';
+        note.hidden=!note.textContent;
+        radio.setAttribute('aria-label',[day.textContent,total?count.textContent+' targets':'',note.textContent,
+            darkHours?'Moon up for '+moonHours+' of '+darkHours+' dark hour'+(darkHours===1?'':'s'):''].filter(Boolean).join(', '));
+    });
+}
+$('moreNights').onclick=()=>{nightCount+=14;renderNights();};
+$('sessionForm').oninput=event=>{
+    $('sessionProblem').textContent='';
+    // Choosing a night changes the date only, so the rows stay. Nothing applies until Set hours.
+    const choosing=event.target.name==='night';
+    if(choosing){
+        const time=$('sessionStart').value.split('T')[1];
+        const start=night.start(event.target.value,time.split(':').map(Number),siteShift());
+        $('sessionStart').value=localInput(start).slice(0,10)+'T'+time;
+    }
+    updateHourHint();
+    if(!choosing)renderNights();
+};
 $('setSession').onclick=()=>{
     const raw=$('sessionStart').value;
     const value={start:new Date(raw).getTime(),duration:Number($('sessionHours').value),floor:parseInt($('floorAlt').value,10)};
@@ -771,56 +949,93 @@ function resetSequence(){
     $('orderStatus').textContent='';
     $('aimFeedback').textContent='';
 }
-// A sample every five minutes. Keep distinct windows if a target dips below
-// the cutoff and returns. Positions for moving bodies are computed on the Kode Dot.
-function planWindows(){
+// The verdict and usable spans of each target in the planned hours, or null without
+// hours or a site. Moving bodies get null: the Kode Dot computes their positions.
+function assessPlan(){
     if(!session || !site)return null;
-    const samples=[];
-    for(let i=0;i<=session.duration*12;i++){
-        const time=session.start+i*5*minute;
-        samples.push({time,at:horizontal(time)});
+    const aperture=observingAperture(),sky=currentSky().value;
+    return new Map([...saved].map(id=>[id,night.assess(id,{...session,site,aperture,sky})]));
+}
+// Season lines count from the planned evening, or from today's date at the site when the
+// hours are not in the future. drawnDate is the date Plan last drew.
+const siteDate=()=>localInput(Date.now()+siteShift()*3600000).slice(0,10);
+let drawnDate='';
+// The season line of each target, worked out again only when its inputs change.
+let seasonKey='';
+const seasons=new Map();
+function seasonOf(id){
+    if(!session || !site)return null;
+    const shift=siteShift();
+    // Never from a date which has passed: after midnight, that includes last night's.
+    const today=siteDate(),planned=night.evening(session.start,shift),ahead=planned>today;
+    const inputs={site,from:ahead?planned:today,clock:localClock(session.start).split(':').map(Number),
+        duration:session.duration,floor:session.floor,shift};
+    const key=JSON.stringify(inputs);
+    if(key!==seasonKey){seasonKey=key;seasons.clear();}
+    if(!seasons.has(id))seasons.set(id,night.season(id,inputs));
+    const season=seasons.get(id);
+    return season && {...season,ahead};
+}
+const seasonDay=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long'});
+// Empty when there is nothing worth saying.
+function seasonText(season){
+    const day=season?.date && seasonDay.format(new Date(season.date+'T12:00'));
+    return {now:season?.ahead?`Best until ${day}`:`Best from now to ${day}`,ending:`Last good evenings, until ${day}`,
+        later:`Not yet, from ${day} in your hours`,never:'Never high enough in your hours'}[season?.state]||'';
+}
+// A line with a date opens Set hours on that evening. Nothing applies until Set hours.
+function seasonLine(id){
+    const season=seasonOf(id),text=seasonText(season);
+    if(!text)return null;
+    const line=document.createElement(season.date?'button':'p');
+    line.className='note season';
+    line.textContent=text;
+    if(season.date){
+        line.type='button';
+        line.id='season'+id;
+        line.ariaLabel=catalog[id][0]+': '+text;
+        line.onclick=()=>{
+            const time=localClock(session.start);
+            const begins=night.start(season.date,time.split(':').map(Number),siteShift());
+            openHours(localInput(begins).slice(0,10)+'T'+time);
+            const radio=$('nightRows').querySelector('input:checked');
+            radio?.focus({preventScroll:true});
+            radio?.parentNode.scrollIntoView({block:'nearest'});
+        };
     }
-    return new Map([...saved].map(id=>{
-        const spans=[];
-        let last=null,peak=-Infinity,best=0;
-        for(const {time,at} of samples){
-            const pos=at(id);
-            if(!pos)return [id,null];
-            if(pos.alt<session.floor){last=null;continue;}
-            if(!last){last={start:time,end:time};spans.push(last);}
-            last.end=time;
-            if(pos.alt>peak){peak=pos.alt;best=time;}
-        }
-        return [id,{spans,peak,best}];
-    }));
+    return line;
 }
-function windowLabel(win){
-    if(!win)return 'Moving object. Check its position on the Kode Dot.';
-    if(!win.spans.length)return 'Below '+session.floor+'° at every sample';
-    const nextDay=t=>localInput(t).slice(0,10)!==localInput(session.start).slice(0,10);
-    const spans=win.spans.map(({start,end})=>{
-        const prefix=nextDay(start)?dayLabel(start).slice(0,3)+' ':'';
-        const overnight=nextDay(end) && !nextDay(start);
-        return prefix+localClock(start)+(end===start?'':'–'+localClock(end))+(overnight?' (+1d)':'');
-    }).join(', ');
-    return spans+' · Peak '+Math.round(win.peak)+'° at '+localClock(win.best);
-}
+// The session as a bar: dark with the Moon out of the way, moonlit, and the rest.
 // Horizontal distance represents elapsed time, including on DST change nights.
-function timeBar(win){
-    const track=document.createElement('span');
-    track.className='timeBar';
-    track.setAttribute('aria-hidden','true');
+function targetBar({spans}){
+    const bar=document.createElement('span');
+    bar.className='nightBar';
+    bar.setAttribute('role','img');
+    bar.ariaLabel=spans.map(({start,end,moon})=>localClock(start)+' to '+localClock(end)+(moon?' moonlit':' dark')).join(', ') ||
+        'No usable time in these hours';
     const scale=100/(session.duration*60*minute);
-    for(const span of win.spans){
-        const segment=document.createElement('span');
-        segment.style.left=(span.start-session.start)*scale+'%';
-        segment.style.right=Math.max(0,100-(span.end-session.start)*scale)+'%';
-        track.append(segment);
+    for(const {start,end,moon} of spans){
+        const part=document.createElement('i');
+        if(moon)part.className='moon';
+        part.style.left=(start-session.start)*scale+'%';
+        part.style.right=Math.max(0,100-(end-session.start)*scale)+'%';
+        bar.append(part);
     }
-    const peak=document.createElement('i');
-    peak.style.left=(win.best-session.start)*scale+'%';
-    track.append(peak);
-    return track;
+    return bar;
+}
+// The Moon over the session. Times are the browser's, as elsewhere.
+function moonText(){
+    const end=session.start+session.duration*60*minute;
+    const lit=Math.round(night.moon(session.start,site).lit);
+    const up=time=>night.moon(time,site).alt>=night.moonUp;
+    let above=up(session.start);
+    const changes=[];
+    for(let time=session.start+5*minute;time<=end;time+=5*minute){
+        if(up(time)===above)continue;
+        above=!above;
+        changes.push((above?'rises ':'sets ')+localClock(time));
+    }
+    return 'Moon '+lit+'% lit, '+(changes.join(', ') || (above?'up':'down')+' throughout');
 }
 function reorder(ids,announcement){
     saved.clear();
@@ -840,23 +1055,45 @@ function move(id,step,keyboard){
     (focus.disabled?buttons[step<0?1:0]:focus).focus({preventScroll:true});
     if(keyboard)$('move'+id).scrollIntoView({block:'nearest'});
 }
-$('reorder').onclick=()=>{editingOrder=!editingOrder;renderPlan();};
+$('reorder').onclick=()=>{editingOrder=true;renderPlan();$('doneOrder').focus({preventScroll:true});};
+$('doneOrder').onclick=()=>{editingOrder=false;renderPlan();$('listSummary').focus({preventScroll:true});};
+// Choosing an action closes the menu first, so that dialogs return the keyboard to it.
+$('listMenu').addEventListener('click',event=>{
+    if(!event.target.closest('button'))return;
+    $('listOptions').open=false;
+    $('listSummary').focus({preventScroll:true});
+},true);
+// A click on a button which takes no focus leaves no related target.
+$('listOptions').addEventListener('focusout',event=>{
+    if(event.relatedTarget && !$('listOptions').contains(event.relatedTarget))$('listOptions').open=false;
+});
+document.addEventListener('click',event=>{
+    if(!$('listOptions').contains(event.target))$('listOptions').open=false;
+});
+document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || !$('listOptions').open)return;
+    event.preventDefault();
+    $('listOptions').open=false;
+    $('listSummary').focus();
+});
 $('settingFirst').onclick=()=>{
-    const windows=planWindows();
-    if(!windows || busy)return;
+    const found=assessPlan();
+    if(!found || busy)return;
     const ids=[...saved];
-    const end=id=>windows.get(id)?.spans[0]?.end??Infinity;
-    const start=id=>windows.get(id)?.spans[0]?.start??Infinity;
+    const end=id=>found.get(id)?.spans.at(-1)?.end??Infinity;
+    const start=id=>found.get(id)?.spans[0]?.start??Infinity;
     const sorted=ids.slice().sort((a,b)=>end(a)-end(b)||start(a)-start(b));
-    if(samePlan(sorted)){$('orderStatus').textContent='Already in order by first window end.';return;}
+    if(samePlan(sorted)){$('orderStatus').textContent='Already in order by the end of usable time.';return;}
     previousOrder=ids;
-    reorder(sorted,'Earliest window ends first. Unavailable objects follow.');
+    reorder(sorted,'Usable time ending soonest comes first. Other objects follow.');
+    $('undoSort').focus({preventScroll:true});
 };
 $('undoSort').onclick=()=>{
     if(!previousOrder || busy)return;
     const ids=previousOrder;
     previousOrder=null;
     reorder(ids,'Original order restored.');
+    $('listSummary').focus({preventScroll:true});
 };
 function showPlanDetail(id){
     const detail=$(id);
@@ -870,18 +1107,27 @@ function showPlanDetail(id){
     detail.showModal();
     detail.scrollTop=0;
 }
-$('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>{
-    $('sessionStart').value=localInput(session?.start??Math.ceil(previewTime()/(15*minute))*15*minute);
+const quarterHour=time=>Math.ceil(time/(15*minute))*15*minute;
+// The start of suggestions, of the hours dialog and of Plan with AI without saved hours.
+const tonightStart=()=>night.tonight(Date.now(),site);
+// The hours dialog keeps a time previewed in Explore.
+const defaultStart=()=>hours.value==='0'?tonightStart():quarterHour(previewTime());
+function openHours(start=localInput(session?.start??defaultStart())){
+    $('sessionStart').value=start;
     $('sessionHours').value=String(session?.duration??3);
     $('floorAlt').value=(session?.floor??20)+'°';
     $('sessionProblem').textContent='';
     window.syncChoices?.();
     updateHourHint();
+    nightFirst='';
+    renderNights();
     showPlanDetail('sessionPanel');
-};
+}
+$('sessionLabel').onclick=$('skyHours').onclick=$('saveHours').onclick=()=>openHours();
 $('jumpSend').onclick=()=>showPlanDetail('planTransfer');
 function renderSequence(){
-    const at=horizontal(session?.start??previewTime()),windows=planWindows();
+    drawnDate=siteDate();
+    const at=horizontal(session?.start??previewTime()),assessed=assessPlan();
     const start=session?.start??previewTime();
     $('sessionLabel').textContent=session?'Edit hours':'Set hours';
     $('planSite').hidden=false;
@@ -889,40 +1135,61 @@ function renderSequence(){
     $('planPlace').textContent=site?(siteName || $('position').textContent):'';
     $('planLight').hidden=!site;
     $('planLight').textContent=lightAt(start);
+    $('planMoon').hidden=!session || !site;
+    $('planMoon').textContent=session && site?moonText():'';
     $('sessionForm').disabled=busy;
     $('sessionSummary').hidden=!session;
     if(session){
         const end=session.start+session.duration*60*minute;
-        const eligible=windows?[...windows.values()].filter(w=>w?.spans.length).length:0;
+        const {good,total}=night.tally(assessed?[...assessed.values()]:[]);
         $('sessionSummary').textContent=!site?'Set a site to check target heights.':
-            !saved.size?'Minimum altitude '+session.floor+'°':
-            eligible+' of '+saved.size+' above '+session.floor+'° during the session';
-        $('planSite').textContent=dayLabel(start)+' · '+localClock(start)+'–'+localClock(end);
+            !total?'Minimum altitude '+session.floor+'°':
+            good+' of '+total+(total===1?' target ':' targets ')+(good===1 || total===1?'suits':'suit')+' these hours';
+        $('planSite').textContent=sessionDay(start)+' · '+localClock(start)+'–'+localClock(end);
         $('planSite').title=localStamp(start)+' to '+localStamp(end)+' local';
         $('planSite').dataset.end=localInput(end);
     }else{
         $('planSite').removeAttribute('title');
         delete $('planSite').dataset.end;
     }
-    $('sequence').hidden=saved.size<2;
-    $('reorder').textContent=editingOrder?'Done':'Reorder';
-    $('reorder').setAttribute('aria-pressed',String(editingOrder));
-    $('settingFirst').hidden=!windows || !!previousOrder;
+    editingOrder=editingOrder && !!saved.size;
+    $('reorder').hidden=editingOrder || !saved.size;
+    $('settingFirst').hidden=!assessed || saved.size<2 || !!previousOrder;
+    $('doneOrder').hidden=!editingOrder;
     $('undoSort').hidden=!previousOrder;
-    for(const id of ['settingFirst','reorder','undoSort']) $(id).disabled=busy;
+    $('sequence').hidden=!editingOrder && !previousOrder;
+    for(const id of ['settingFirst','reorder','doneOrder','undoSort']) $(id).disabled=busy;
     $('jumpSend').hidden=!saved.size;
     const fragment=document.createDocumentFragment();
     const warning=$('visibilityNow'),aim=$('sendAim'),reply=$('aimFeedback'),compare=$('compareAim');
+    // Rebuilding the list must not drop the keyboard.
+    const active=document.activeElement,held=$('saved').contains(active)?active:null;
+    const name=held?.ariaLabel;
     let index=0;
     for(const id of saved){
         fragment.append(objectRow(id,at,true));
-        if(windows){
-            const win=windows.get(id),line=document.createElement('p');
-            line.className='window'+(win?.spans.length?'':' low');
-            line.textContent=windowLabel(win);
-            if(win?.spans.length)line.prepend(timeBar(win));
+        const found=assessed?.get(id);
+        if(assessed){
+            const line=document.createElement('p');
+            line.className='window';
+            if(!found)line.textContent='Moving object. Check its position on the Kode Dot.';
+            else{
+                line.textContent=found.peakTime===null?'':'Highest '+Math.round(found.peak)+'° at '+localClock(found.peakTime);
+                line.prepend(targetBar(found));
+            }
             fragment.append(line);
         }
+        if(found?.reason){
+            const verdict=document.createElement('p');
+            verdict.className='verdict';
+            verdict.textContent=found.text;
+            fragment.append(verdict);
+        }
+        // A verdict about height or darkness already says why it is never high enough, and a
+        // target without a verdict is up: "Not yet" or "Never" would deny it.
+        const state=seasonOf(id)?.state;
+        const season=found && (found.reason==='low'?state==='never':!found.reason && (state==='later' || state==='never'))?null:seasonLine(id);
+        if(season)fragment.append(season);
         if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
         if(editingOrder && saved.size>1){
             const box=document.createElement('div'),name=catalog[id][0];
@@ -944,15 +1211,20 @@ function renderSequence(){
     $('sendAim').hidden=editingOrder || !bluetooth || target<0;
     $('sendAim').disabled=busy;
     if(target>=0)$('sendAim').textContent='Send '+catalog[target][0]+' only';
+    // The same element, or the one rebuilt with its id or label.
+    if(held){
+        const again=held.isConnected?held:held.id?$(held.id):
+            [...$('saved').querySelectorAll('button')].find(button=>button.ariaLabel===name);
+        again?.focus({preventScroll:true});
+    }
 }
 
 setSchedule(null);
 const followsSession=()=>session && hours.value.startsWith('session');
 const previewTime=()=>followsSession()?session.start+Number(hours.value.slice(7))*3600000:Date.now()+Number(hours.value)*3600000;
 const previewFloor=()=>followsSession()?session.floor:20;
-function showPreview(anchor){
-    const future=hours.value!=='0',time=previewTime();
-    if($(anchor).nextElementSibling!==$('preview')) $(anchor).after($('preview'));
+function showPreview(){
+    const time=previewTime();
     $('preview').hidden=!site;
     $('skyLight').textContent=lightAt(time);
     $('skyPlace').textContent=siteName || '';
@@ -962,9 +1234,8 @@ function showPreview(anchor){
     $('skyHours').hidden=!site;
     $('skyHours').textContent=session?'Edit hours':'Set hours';
     $('skyHeading').textContent='Explore the sky';
-    $('pickHeading').textContent='Above '+previewFloor()+'°'+(site && future?' in preview':' now');
 }
-hours.onchange=()=>{if(view==='lists') renderPicks();else renderSky();};
+hours.onchange=()=>renderSky();
 const skyTypes={suggest:'Picks',all:'All types',messier:'Messier',stars:'Stars',deep:'Deep sky',
     solar:'Solar system',clusters:'Clusters',galaxies:'Galaxies',nebulae:'Nebulae'};
 const directions={any:'Any',N:'North',E:'East',S:'South',W:'West'};
@@ -1069,7 +1340,7 @@ function updateChartToggle(){
     $('toggleChart').setAttribute('aria-expanded',String(!collapsed));
 }
 function renderSky(){
-    showPreview('skyTitle');
+    showPreview();
     const at=horizontal(previewTime()), q=normalize($('query').value);
     $('clearQuery').hidden=!$('query').value;
     $('sky').classList.toggle('searching',!!$('query').value);
@@ -1108,8 +1379,15 @@ $('clearQuery').onclick=()=>{
 $('more').onclick=()=>{limit+=30;renderSky();};
 // Observing lists never contain coordinates. Named sites require a separate save.
 const storageKey='astrohopper:lists:'+new URL('./',location.href).pathname;
-const {render:renderPlaces,restore:restorePlace}=setupPlaces(storageKey+':sites',chooseSite);
+const places=setupPlaces(storageKey+':sites',chooseSite);
+const {render:renderPlaces,restore:restorePlace}=places;
 restorePlace();
+const seen=makeSeen(planner,readJournal,
+    {getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},storageKey+':seen');
+const hideKey=storageKey+':hideSeen';
+function hidesSeen(){
+    try{return localStorage.getItem(hideKey)!=='0';}catch{return true;}
+}
 function readLists(){
     const raw=localStorage.getItem(storageKey);
     const lists=raw===null?[]:JSON.parse(raw);
@@ -1200,7 +1478,7 @@ $('browseLists').onclick=()=>{savingList=false;renderLists();focusPage();};
 function renderLists(){
     if(!saved.size)savingList=false;
     $('lists').classList.toggle('naming',savingList);
-    $('listLibrary').hidden=$('listSuggestions').hidden=savingList;
+    $('listLibrary').hidden=savingList;
     $('browseLists').hidden=!savingList;
     document.querySelector("#lists [data-go=assist]").hidden=savingList;
     $('listsHeading').textContent=savingList?'Save list':'Observing lists';
@@ -1219,7 +1497,6 @@ function renderLists(){
     $('storeList').disabled=false;
     try {
         const lists=readLists();
-        $('browseLists').textContent=lists.length?'Browse saved lists':'Browse suggestions';
         const update=(next,message)=>{
             try {
                 if(JSON.stringify(readLists())!==JSON.stringify(lists)){
@@ -1257,36 +1534,6 @@ function renderLists(){
         $('library').textContent='Cannot read local lists. Check browser storage. You can still plan in this tab.';
         $('storeList').disabled=true;
     }
-    renderPicks();
-}
-function renderPicks(){
-    showPreview('pickHeading');
-    $('picks').replaceChildren();
-    $('pickSite').hidden=!!site;
-    $('lightChoices').hidden=!site;
-    $('lightLabel').hidden=!site;
-    const aperture=kit.scopes[kit.active]?.[0] || 150, light=$('light').value;
-    const cutoff=Math.min(9,Math.max(4,(light==='city'?5:light==='dark'?9:8)+2*Math.log10(aperture/150)));
-    $('pickNote').textContent=site?(kit.active<0?'Estimate for':'Scope '+(kit.active+1)+' ·')+' '+aperture+' mm. Messier cutoff '+cutoff.toFixed(1)+' mag. Approximate shortlist by brightness and altitude. Check twilight and local conditions.':
-        'Set a site for bright stars and Messier objects above your horizon.';
-    if(!site) return;
-    const at=horizontal(previewTime());
-    for(const [label,isStar] of [['Bright stars',true],['Messier objects',false]]){
-        const picks=[];
-        catalog.forEach(([name,,kind,mag],i)=>{
-            if(isStar ? kind!==0 || !suggested(name,kind,mag) :
-                kind<2 || kind>7 || !/^M\d/.test(name) || mag>cutoff || (light==='city' && kind===4)) return;
-            const alt=at(i).alt;
-            if(alt>=previewFloor()) picks.push({i,score:mag-alt/12});
-        });
-        const ids=picks.sort((a,b)=>a.score-b.score).slice(0,8).map(o=>o.i);
-        if(ids.length) $('picks').append(listRow(label,ids));
-        else {
-            const empty=document.createElement('p');
-            empty.textContent=label+' · None match above '+previewFloor()+'°.';
-            $('picks').append(empty);
-        }
-    }
 }
 $('listName').oninput=()=>{$('saveBox').querySelector('.confirm')?.remove();$('listMessage').textContent='';};
 $('listName').onkeydown=e=>{if(e.key==='Enter') $('storeList').click();};
@@ -1315,7 +1562,6 @@ function siteCoordinates(){
 }
 function renderPlan(){
     resumeShortcut($('planResume'));
-    $('planScope').hidden=!saved.size;
     $('planWifiHint').textContent=bluetooth?'Wi-Fi works too.':
         'This browser sends plans over Wi-Fi.';
     $('checkSite').textContent=site?(siteName?siteName+' · ':'')+siteCoordinates():
@@ -1326,16 +1572,13 @@ function renderPlan(){
     const draft=state.draft;
     $('listState').textContent=state.label;
     $('add').classList.toggle('primary',!saved.size);
-    $('listAction').classList.toggle('primary',draft);
-    $('jumpSend').classList.toggle('primary',!draft);
+    $('listAction').hidden=$('saveNow').hidden=!draft;
     $('previewWarning').hidden=!!session || !site || !saved.size || !Number(hours.value);
     $('previewWarning').textContent='Preview from Explore. Set hours to keep this time.';
     $('emptyPlan').hidden=!!saved.size;
-    $('planActions').hidden=!saved.size;
     $('returnLog').hidden=!awaitingLog;
     $('transferObjects').textContent=[...saved].map(i=>catalog[i][0]).join(', ');
     $('transferHeading').textContent=$('planMethods').hidden?'Plan sent':'Send '+saved.size+' object'+(saved.size===1?'':'s');
-    $('listAction').textContent=draft?'Save list':saved.size?'Saved lists':'Open a list';
     renderSequence();
     const name=target>=0?catalog[target][0]:'';
     $('visibilityNow').hidden=target<0 || !(horizontal(Date.now())(target)?.alt<0);
@@ -1366,7 +1609,7 @@ function planDelivered(wifi){
         $('planTransfer').close();
     }else{
         $('planMethods').hidden=true;
-        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=true;
+        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('planScope').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=true;
         $('closeTransfer').focus();
     }
     dialog.append($('planSent'));
@@ -1376,7 +1619,7 @@ function planDelivered(wifi){
         $('planSent').hidden=true;
         $('wifiOutcome').hidden=false;
         $('planMethods').hidden=false;
-        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=false;
+        $('transferObjects').hidden=$('activeTarget').hidden=$('mergeNote').hidden=$('planScope').hidden=$('clockCheck').hidden=$('planWifiHint').hidden=false;
     },{once:true});
 }
 
@@ -1522,8 +1765,16 @@ function refresh(){
     if(view==='sky' && !followsSession()) renderSky();
     if(view==='custom' && !busy) customPosition();
     if(view==='plan' && !busy && !editingOrder && !$('sessionPanel').open && !session) renderPlan();
-    if(view==='lists' && !followsSession() && !$('picks').querySelector('.confirm')) renderPicks();
+    else catchUp();
 }
+// With hours set, Plan is redrawn only for a new date, and not under the observer's hands.
+function catchUp(){
+    if(view==='plan' && session && drawnDate!==siteDate() && !busy && !editingOrder &&
+        !$('listOptions').open && !document.querySelector('dialog[open]')) renderPlan();
+}
+$('listOptions').addEventListener('toggle',catchUp);
+// The close event does not bubble.
+document.addEventListener('close',catchUp,true);
 setInterval(refresh,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
 // Ask the controlling worker to check its own complete, versioned cache.
@@ -1585,7 +1836,7 @@ let kit=loadKit();
 let gearDirty=false, adviceFor=null;
 function loadMount(){
     // The local diagrams and STL export work without WebGL.
-    import('./assembly.js?v=029-5').catch(()=>{
+    import('./assembly.js?v=029-6').catch(()=>{
         $('mount-viewer').hidden=true;
         $('mount-inspect').hidden=true;
         $('mount-openDiagram').hidden=true;
@@ -2088,9 +2339,12 @@ $('confirmSync').onclick=()=>{
     }
     catch(error){$('syncStatus').textContent=error.message;}
 };
-$('light').value=stored(gearKey+':light','mixed');
-if(!$('light').value) $('light').value='mixed';
-$('light').onchange=()=>{remember(gearKey+':light',$('light').value);renderPicks();};
+// Move the old Urban, Suburban or Dark setting to the restored site, once.
+const oldLight={city:18.5,mixed:20,dark:21.8}[stored(gearKey+':light')];
+if(oldLight && site){
+    if(currentSky().from==='assumed')setSky(oldLight,'user');
+    if(currentSky().from!=='assumed')localStorage.removeItem(gearKey+':light');
+}
 showGear();
 
 function customPosition(){
@@ -2312,48 +2566,82 @@ $('exportLog').onclick=()=>{
     try{downloadJSON('sky-dot-log.json',readJournal());}catch{logReadError();}
 };
 
+// Up to 10 stars and 22 other targets from the suggestions, with minutes from the start.
+function assistCandidates(start,duration,floor,aperture,full){
+    const exclude=new Set([...(full?[]:saved),...(hidesSeen()?seen.ids():[])]);
+    let stars=0,others=0;
+    return finder.suggest({site,start,duration,floor,aperture,sky:currentSky().value,exclude})
+        .filter(({id})=>catalog[id][2]===0?stars++<10:others++<22)
+        .map(({id,result})=>{
+            const [name,,kind,mag]=catalog[id];
+            const candidate={name,type:types[kind],mag};
+            if(!result)return candidate;
+            // Spans split where the Moon changes: join the ones which touch.
+            const windows=[];
+            for(const span of result.spans){
+                const from=Math.round((span.start-start)/minute),to=Math.round((span.end-start)/minute);
+                const last=windows.at(-1);
+                if(last && last[1]===from)last[1]=to;
+                else windows.push([from,to]);
+            }
+            return {...candidate,peak:Math.round(result.peak),windows};
+        });
+}
+// The hours of the prompt and of the review of its reply.
+function plannedHours(){
+    return {start:session?.start??tonightStart(),duration:session?.duration??(site?3:0)};
+}
+// The highest usable altitude, as the suggestions count it. Without usable time, the
+// highest of all. Null for a moving object or without a site.
+function reviewPeak(id){
+    if(!site)return null;
+    const {start,duration}=plannedHours();
+    const found=night.assess(id,{site,start,duration,floor:session?.floor??20,aperture:observingAperture(),sky:currentSky().value});
+    // No assessment means a moving object.
+    if(!found || found.peak!==null)return found?.peak??null;
+    let peak=-90;
+    for(let time=start;time<=start+duration*60*minute;time+=5*minute)peak=Math.max(peak,horizontal(time)(id).alt);
+    return peak;
+}
 // The only outgoing AI action is copying a prompt at the observer's request.
 function renderAssist(){
-    const scope=Equipment.deviceScope(kit,kit.active) || [150],light=$('light').value;
-    const start=session?.start??previewTime(),duration=session?.duration??0,floor=session?.floor??20;
+    const scope=observingScope(),aperture=observingAperture();
+    // Without hours, a site gets tonight: the same three hours as the suggestions.
+    const {start,duration}=plannedHours(),floor=session?.floor??20;
     const full=saved.size===32;
-    const picks=planner.candidates({site,start,duration,floor,aperture:scope[0],light,
-        exclude:full?null:saved,includeWindows:!!session});
+    const picks=assistCandidates(start,duration,floor,aperture,full);
     const limit=Math.min(8,picks.length,full?8:32-saved.size);
     const setup=Equipment.backup(kit,false).telescopes.find(s=>s.slot===kit.active+1);
-    const lens=kit.lenses[scope[2]];
+    const lens=scope && kit.lenses[scope[2]];
     const optics=lens && Equipment.view(scope[0],scope[1],lens,scope[4]?scope[3]:1);
-    const example=!stored(gearKey,null);
     const slots=[...saved].map(i=>catalog[i][0]);
-    const timing=session?localStamp(start)+' to '+localStamp(start+duration*60*minute)+' local':
-        site?localStamp(start)+' local snapshot':'No observing time selected';
-    const eligible=Equipment.compare(kit,'find').map(p=>'EP '+(p.index+1)+' at '+kit.lenses[p.index][0]+' mm'+
+    const timing=duration?localStamp(start)+' to '+localStamp(start+duration*60*minute)+' local':'No observing time selected';
+    const eligible=(scope?Equipment.compare(kit,'find'):[]).map(p=>'EP '+(p.index+1)+' at '+kit.lenses[p.index][0]+' mm'+
         (p.multiplier>1?' + '+p.multiplier+'× Barlow':' alone')+' ('+p.mag.toFixed(1)+'×, '+
         (p.estimated?'~':'')+p.angle.toFixed(2)+'° field, '+(p.fit==='match'?'sizes match':'check fit')+')');
     $('aiSite').hidden=!!site;
     $('copyStatus').textContent='';
     $('aiSummary').textContent=picks.length+' candidates · '+timing+'. '+
         (full?'Plan full. Request a replacement for review. ':saved.size?'Up to '+limit+' additions. ':'')+
-        'Shares '+(example?'example':'saved')+' optics, sky estimates'+(slots.length?' and draft targets':'')+
+        'Shares '+(scope?'saved optics':'an assumed '+aperture+' mm aperture')+', sky estimates'+(slots.length?' and draft targets':'')+
         '. Site names, coordinates and logs stay private.';
     $('prompt').value=[
         'Plan a visual observing session in Sky Dot. My goal is '+$('interest').value.toLowerCase()+'.',
-        timing+'. Sky brightness — '+$('light').selectedOptions[0].text+'.',
-        !lens?'Incomplete setup. Avoid assuming a usable field of view.':(example?'Example optics, unconfirmed':'Saved optics')+' — '+scope[0]+' mm aperture, '+scope[1]+
+        timing+'. '+skyText()+'.',
+        !scope?'No saved telescope. A '+aperture+' mm aperture is assumed. Avoid assuming a focal length or field of view.':
+            !lens?'Incomplete setup. Avoid assuming a usable field of view.':'Saved optics — '+aperture+' mm aperture, '+scope[1]+
             ' mm native focal length, '+lens[0]+' mm eyepiece. '+barlowLabel(setup)+'. Current view '+optics.mag.toFixed(1)+'×.',
-        eligible.length?'Favor objects suited to these combinations. '+eligible.join(' / ')+'.':'No eyepiece pairing passed the comparison filters. Avoid assuming a usable field of view.',
+        !scope?'':eligible.length?'Favor objects suited to these combinations. '+eligible.join(' / ')+'.':'No eyepiece pairing passed the comparison filters. Avoid assuming a usable field of view.',
         full?'My 32-target draft is full. Propose a separate replacement for review.':
             slots.length?'Suggest additions only. Keep the existing order and avoid repeating any draft object.':'Build a short observing sequence.',
         slots.length?'Current draft in order — '+slots.join(', ')+'.':'',
-        site?'Minimum altitude '+floor+'°. '+(duration?
-            'Windows give minutes from the start, sampled every 5 minutes. Respect gaps and prioritize targets whose window closes soon.':
-            'Altitudes are for one instant. No rise or set times are available.') :
+        site?'Minimum altitude '+floor+'°. Windows give minutes from the start, sampled every 5 minutes. Respect gaps and prioritize targets whose window closes soon.':
             'No site selected. Use general suitability only. I will check local visibility.',
         'Prefer short hops where practical. I will check darkness, Moon, weather and obstructions separately.',
         'Return only '+(limit===1?'one catalog name':'up to '+limit+' unique catalog names')+
             ' in observing order, one per line. Copy the first field of each chosen candidate exactly. Omit numbering, commentary and formatting.',
         'Candidates',
-        ...picks.map(p=>[p.name,p.type,'mag '+p.mag,site?(duration?'peak ':'altitude ')+p.peak+'°':'',
+        ...picks.map(p=>[p.name,p.type,'mag '+p.mag,site?'peak '+p.peak+'°':'',
             p.windows?'minutes '+p.windows.map(([a,b])=>a===b?a:a+'–'+b).join(' or '):''].filter(Boolean).join(' | '))
     ].filter(Boolean).join('\n');
     $('copyPrompt').disabled=$('open-promptPanel').disabled=!limit;
@@ -2391,11 +2679,10 @@ function reviewAI(){
         $('importStatus').textContent=error instanceof SyntaxError?'Check the list format or use one name per line.':error.message;
         return;
     }
-    const at=horizontal(session?.start??previewTime());
     for(const id of reviewed){
         const li=document.createElement('li'),note=document.createElement('small');
-        const pos=at(id);
-        note.textContent=types[catalog[id][2]]+(pos?' · '+Math.round(pos.alt)+'° '+(session?'at start':'in preview'):site?' · Check on Kode Dot':'')+
+        const peak=reviewPeak(id);
+        note.textContent=types[catalog[id][2]]+(peak!==null?' · '+(peak<0?'Below the horizon':Math.round(peak)+'° peak'):site?' · Check on Kode Dot':'')+
             (saved.has(id)?' · In plan':'');
         li.append(catalog[id][0],note);
         $('reviewTargets').append(li);

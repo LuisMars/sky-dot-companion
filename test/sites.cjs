@@ -3,6 +3,231 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
+// Each saved site keeps its own sky brightness. Nothing carries over between sites.
+async function skyBrightness(browser){
+    const errors=[];
+    async function open(seed){
+        const p=await browser.newPage({viewport:{width:320,height:720}});
+        p.setDefaultTimeout(7500);
+        p.on('pageerror',err=>errors.push(err.message));
+        await p.addInitScript(seed=>{
+            if(sessionStorage.seeded)return;
+            sessionStorage.seeded='yes';
+            for(const [key,value] of seed)localStorage.setItem(key,value);
+        },seed);
+        await p.goto(new URL('?map=1',url).href);
+        await p.waitForSelector('#changeSky',{state:'attached'});
+        return p;
+    }
+    const probe=await open([]);
+    const [sitesKey,lightKey]=await probe.evaluate(()=>[storageKey+':sites',gearKey+':light']);
+    await probe.close();
+    const old={name:'Old',point:[4042,-370],current:true}, other={name:'Other',point:[5150,2]};
+    const p=await open([[sitesKey,JSON.stringify([old,other])]]);
+    const line=()=>p.textContent('#skyValue');
+    const current=()=>p.evaluate(()=>currentSky());
+    const set=(value,from='user')=>p.evaluate(([v,f])=>setSky(v,f),[value,from]);
+    const rows=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),sitesKey);
+    const use=name=>p.click('[aria-label="Use '+name+'"]');
+    const once=async value=>{await p.fill('#pair',value);await p.click('#set');};
+    const pick=async value=>{await p.click('#changeSky');await p.click('#skyChoices [data-sky="'+value+'"]');};
+    assert.deepEqual(await current(),{value:20,from:'assumed'});
+    assert.equal(await line(),'Sky brightness 20.0, suburban sky, assumed');
+    await pick('18.5');
+    assert(await p.isHidden('#skyDialog'));
+    assert.equal(await line(),'Sky brightness 18.5, city sky');
+    await use('Other');
+    assert.equal((await current()).from,'assumed');
+    await p.click('#changeSky');
+    await p.fill('#skyReading','23');
+    await p.press('#skyReading','Enter');
+    assert(await p.isVisible('#skyDialog'));
+    assert.match(await p.textContent('#skyProblem'),/15 to 22\.1/);
+    assert.equal((await current()).from,'assumed');
+    await p.fill('#skyReading','21.37');
+    await p.press('#skyReading','Enter');
+    assert.equal(await line(),'Sky brightness 21.4, rural sky');
+    await use('Old');
+    assert.equal((await current()).value,18.5);
+    await p.reload();
+    assert.deepEqual(await current(),{value:18.5,from:'user'});
+    assert.deepEqual((await rows()).map(s=>s.sky),[{value:18.5,from:'user'},{value:21.37,from:'user'}]);
+    for(const [value,word] of [[18.9,'city'],[19,'suburban'],[20.4,'suburban'],[20.5,'rural'],[21.4,'rural'],[21.5,'dark'],[15,'city'],[22.1,'dark']]){
+        await set(value);
+        assert.equal(await line(),'Sky brightness '+value.toFixed(1)+', '+word+' sky');
+    }
+    for(const bad of [14.9,22.2,NaN,'21',null]){
+        await set(bad);
+        assert.equal((await current()).value,22.1,String(bad));
+    }
+    await set(20,'guess');
+    assert.equal((await current()).value,22.1);
+    // A map estimate never overwrites the user's own value.
+    await set(19.2,'map');
+    assert.deepEqual(await current(),{value:22.1,from:'user'});
+    // A typed site starts from nothing, and keeps its value for this session.
+    await once('10, 10');
+    assert.equal((await current()).from,'assumed');
+    await set(19.2,'map');
+    assert.equal(await line(),'Sky brightness 19.2, suburban sky, estimated');
+    await set(19.4,'map');
+    assert.equal((await current()).value,19.4);
+    await pick('21.8');
+    await once('11, 11');
+    assert.equal((await current()).from,'assumed');
+    await once('10, 10');
+    assert.deepEqual(await current(),{value:21.8,from:'user'});
+    await p.fill('#pair','11');
+    assert(await p.isHidden('#skyValue'));
+    await once('10, 10');
+    await p.fill('#placeName','Peak');
+    await p.click('#storePlace');
+    assert.deepEqual((await rows()).find(s=>s.name==='Peak').sky,{value:21.8,from:'user'});
+    // Bortle is a note only.
+    await p.click('#changeSky');
+    await p.fill('#bortle','4');
+    await p.press('#bortle','Enter');
+    assert.equal((await rows()).find(s=>s.name==='Peak').bortle,4);
+    await p.fill('#bortle','12');
+    await p.press('#bortle','Enter');
+    assert.match(await p.textContent('#bortleProblem'),/1 to 9/);
+    assert.equal((await rows()).find(s=>s.name==='Peak').bortle,4);
+    assert.deepEqual(await current(),{value:21.8,from:'user'});
+    assert(await p.evaluate(()=>$('skyDialog').scrollWidth<=$('skyDialog').clientWidth));
+    await p.click('#skyDialog [data-close]');
+    await use('Other');
+    await p.click('#changeSky');
+    assert.equal(await p.inputValue('#bortle'),'');
+    await p.click('#skyDialog [data-close]');
+    await use('Peak');
+    await p.click('#changeSky');
+    assert.equal(await p.inputValue('#bortle'),'4');
+    assert.equal(await p.getAttribute('#skyChoices [data-sky="21.8"]','aria-pressed'),'true');
+    await p.fill('#bortle','');
+    await p.press('#bortle','Enter');
+    assert.equal((await rows()).find(s=>s.name==='Peak').bortle,undefined);
+    await p.keyboard.press('Escape');
+    // Keyboard only.
+    await p.focus('#changeSky');
+    await p.keyboard.press('Enter');
+    await p.focus('#skyChoices [data-sky="21.3"]');
+    await p.keyboard.press('Enter');
+    assert.equal((await current()).value,21.3);
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'changeSky');
+    // Deleting the site in use keeps what is known about it for this session.
+    await p.click('[aria-label="Delete Peak"]');
+    await p.click('[aria-label="Delete site"]');
+    assert.equal((await current()).value,21.3);
+    // Lists and the AI prompt follow the site.
+    await use('Other');
+    await p.click('nav [data-go=site]');
+    assert.equal(await p.locator('#light,#lightChoices').count(),0);
+    // Suggestions are worked out after the next paint.
+    const suggestions=async()=>{
+        await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>setTimeout(done))));
+        return p.textContent('#tonightList');
+    };
+    await set(21.8);
+    const dark=await suggestions();
+    await set(15);
+    assert.notEqual(await suggestions(),dark,'A bright sky changes the suggestions');
+    await set(21.8);
+    assert.equal(await suggestions(),dark);
+    await p.click('nav [data-go=plan]');
+    await p.click('#plan [data-go=assist]');
+    assert.match(await p.inputValue('#prompt'),/Sky brightness 21\.8, dark sky\./);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    // Screens for review.
+    await p.click('nav [data-go=site]');
+    await use('Old');
+    for(const theme of ['day','night'])for(const width of [320,900]){
+        await p.setViewportSize({width,height:720});
+        await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+        await p.locator('#activeSite').scrollIntoViewIfNeeded();
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await p.screenshot({path:'build-sim/sky-site-'+theme+'-'+width+'.png'});
+        await p.click('#changeSky');
+        await p.screenshot({path:'build-sim/sky-dialog-'+theme+'-'+width+'.png'});
+        await p.click('#skyDialog [data-close]');
+    }
+    // A broken stored value is ignored and the sites still load.
+    await p.evaluate(([key,site])=>localStorage.setItem(key,JSON.stringify([{...site,sky:{value:30,from:'user'},bortle:40}])),[sitesKey,old]);
+    await p.reload();
+    assert.equal(await p.locator('#placeList .object').count(),1);
+    assert.equal((await current()).from,'assumed');
+    await p.close();
+    // The old setting moves to the current site once.
+    for(const [stored,value] of [['city',18.5],['mixed',20],['dark',21.8]]){
+        const q=await open([[sitesKey,JSON.stringify([old,other])],[lightKey,JSON.stringify(stored)]]);
+        assert.deepEqual(await q.evaluate(()=>currentSky()),{value,from:'user'},stored);
+        assert.equal(await q.evaluate(key=>localStorage.getItem(key),lightKey),null);
+        await q.click('[aria-label="Use Other"]');
+        assert.equal((await q.evaluate(()=>currentSky())).from,'assumed');
+        await q.close();
+    }
+    const kept=await open([[sitesKey,JSON.stringify([{...old,sky:{value:21,from:'map'}}])],[lightKey,'"city"']]);
+    assert.deepEqual(await kept.evaluate(()=>currentSky()),{value:21,from:'map'});
+    assert.equal(await kept.evaluate(key=>localStorage.getItem(key),lightKey),null);
+    await kept.close();
+    const none=await open([[lightKey,'"city"']]);
+    assert.equal(await none.evaluate(key=>localStorage.getItem(key),lightKey),'"city"');
+    await none.close();
+    // Deleting a site that is not in use leaves an unsaved site at the same coordinates alone.
+    const twin={name:'B',point:[1000,1000],sky:{value:21,from:'user'},bortle:3};
+    const remove=async page=>{
+        await page.click('[aria-label="Delete B"]');
+        await page.click('[aria-label="Delete site"]');
+    };
+    for(const typed of [false,true]){
+        const q=await open([[sitesKey,JSON.stringify([twin,old])]]);
+        const enter=async()=>{await q.fill('#pair','10, 10');await q.click('#set');};
+        if(typed){
+            await enter();
+            await q.evaluate(()=>setSky(19,'user'));
+        }
+        await remove(q);
+        if(!typed)await enter();
+        assert.deepEqual(await q.evaluate(()=>currentSky()),typed?{value:19,from:'user'}:{value:20,from:'assumed'});
+        assert.equal(await q.textContent('#skyValue'),
+            typed?'Sky brightness 19.0, suburban sky':'Sky brightness 20.0, suburban sky, assumed');
+        await q.click('#changeSky');
+        assert.equal(await q.inputValue('#bortle'),'');
+        await q.close();
+    }
+    // A delete which cannot be written stashes nothing for the same coordinates.
+    const stuck=await open([[sitesKey,JSON.stringify([{...old,sky:{value:21,from:'user'}}])]]);
+    await stuck.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});
+    await stuck.click('[aria-label="Delete Old"]');
+    await stuck.click('[aria-label="Delete site"]');
+    assert.equal(await stuck.locator('#placeList .object').count(),1);
+    await stuck.fill('#pair','40.42, -3.70');
+    await stuck.click('#set');
+    assert.deepEqual(await stuck.evaluate(()=>currentSky()),{value:20,from:'assumed'});
+    await stuck.close();
+    // A failed write keeps the dialog open and says so.
+    const full=await open([[sitesKey,JSON.stringify([old])]]);
+    await full.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});
+    const failed='Could not save changes. Check browser storage.';
+    await full.click('#changeSky');
+    const unchanged=async problem=>{
+        assert(await full.isVisible('#skyDialog'));
+        assert.equal(await full.textContent(problem),failed);
+        assert.deepEqual(await full.evaluate(()=>currentSky()),{value:20,from:'assumed'});
+    };
+    await full.click('#skyChoices [data-sky="18.5"]');
+    await unchanged('#skyProblem');
+    await full.click('#skyDialog [data-close]');
+    await full.click('#changeSky');
+    await full.fill('#skyReading','21.4');
+    await full.press('#skyReading','Enter');
+    await unchanged('#skyProblem');
+    await full.fill('#bortle','4');
+    await full.press('#bortle','Enter');
+    await unchanged('#bortleProblem');
+    await full.close();
+    assert.deepEqual(errors,[]);
+    console.log('Sky brightness per site, session values, Bortle note, migration and layout passed');
+}
 (async()=>{
     const browser=await chromium.launch({executablePath:process.env.CHROME});
     try{
@@ -101,6 +326,10 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             assert(tiles.length && tiles.every(t=>t===new URL(url).origin+'/'));
             assert(await fits());
             await p.waitForFunction(()=>!document.querySelector('#usePin').disabled);
+            // The light layer is off until asked for, and the notice says where its data comes from.
+            assert(!await p.isChecked('#lightLayer'));
+            assert.equal(await p.locator('#landMap canvas.leaflet-tile').count(),0);
+            assert.match(await p.textContent('#mapNotice'),/own host, only by 5 degree area/);
             await click('closeMap');
             assert.equal(await pair(),'40.42, -3.70');
             await click('openMap');
@@ -163,5 +392,6 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
             await p.close();
             console.log(width+' px · map links, GPS race, pin choice, local saves, offline reuse and removal passed');
         }
+        await skyBrightness(browser);
     } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

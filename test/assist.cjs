@@ -57,6 +57,21 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     assert.match(text,/M45/);
     assert(!/40\.42|-3\.70|4042|latitude|longitude/.test(text));
     await shot('prompt');
+    // Candidates are tonight's suggestions, without seen objects unless they are shown.
+    assert.match(text,/minutes \d/);
+    const candidates=()=>p.evaluate(()=>$('prompt').value.split('\nCandidates\n')[1].split('\n').map(line=>line.split(' | ')[0]));
+    const offered=await candidates();
+    assert.deepEqual(offered,await p.evaluate(()=>{
+        const {value:sky}=currentSky();
+        const list=finder.suggest({site,start:defaultStart(),duration:3,floor:20,aperture:150,sky,exclude:seen.ids()});
+        let stars=0,others=0;
+        return list.filter(o=>catalog[o.id][2]===0?stars++<10:others++<22).map(o=>catalog[o.id][0]);
+    }));
+    await p.evaluate(name=>{seen.mark(planner.resolve([name])[0]);renderAssist();},offered[0]);
+    assert(!(await candidates()).includes(offered[0]));
+    await p.evaluate(()=>{localStorage.setItem(storageKey+':hideSeen','0');renderAssist();});
+    assert((await candidates()).includes(offered[0]));
+    await p.evaluate(()=>{localStorage.removeItem(storageKey+':hideSeen');localStorage.removeItem(storageKey+':seen');renderAssist();});
     const reply=await p.locator('#incoming').boundingBox();
     assert(reply.y>=0 && reply.y+reply.height<await p.evaluate(()=>innerHeight-60));
     for(const bad of ['M42, NGC 1976','M42, <img onerror=alert()>','HIP55203','M42, something unknown',Array(33).fill('M42').join(',')]){
@@ -67,8 +82,48 @@ const link=url+'#plan='+encodeURIComponent(JSON.stringify(['M45','M42','Sirius']
     await p.fill('#incoming','1. M 42\n2. Pleiades');
     await tap('#checkPlan');
     assert.equal(await p.locator('#reviewTargets li').count(),2);
+    // The review shows the highest altitude in the hours of the prompt, as the suggestions do.
+    const peaks=await p.evaluate(()=>['M42','M45'].map(name=>{
+        const id=planner.resolve([name])[0];
+        let peak=-90;
+        for(let m=0;m<=180;m+=5)peak=Math.max(peak,planner.horizontal(tonightStart()+m*60000,site)(id).alt);
+        return Math.round(peak)+'° peak';
+    }));
+    const notes=await p.locator('#reviewTargets small').allTextContents();
+    assert(notes.every((note,i)=>note.includes(peaks[i]) && !note.includes('preview')),notes+' / '+peaks);
+    // Both count usable time only: Vega is highest before dark, M13 is never usable.
+    if(width===390){
+        const found=await p.evaluate(()=>{
+            applyHours({start:new Date(2026,11,23,17).getTime(),duration:3,floor:20});
+            go('assist');
+            $('incoming').value='Vega, M13';
+            $('checkPlan').click();
+            const hourly=name=>{
+                const id=planner.resolve([name])[0];
+                let peak=-90;
+                for(let m=0;m<=180;m+=5)peak=Math.max(peak,planner.horizontal(session.start+m*60000,site)(id).alt);
+                return Math.round(peak);
+            };
+            const usable=night.assess(planner.resolve(['Vega'])[0],{...session,site,aperture:150,sky:currentSky().value}).peak;
+            const notes=[...document.querySelectorAll('#reviewTargets small')].map(e=>e.textContent);
+            const result={notes,usable:Math.round(usable),vega:hourly('Vega'),m13:hourly('M13')};
+            applyHours(null);
+            return result;
+        });
+        assert(found.usable<found.vega,JSON.stringify(found));
+        assert(found.notes[0].includes(' · '+found.usable+'° peak'),JSON.stringify(found));
+        assert(found.notes[1].includes(' · '+found.m13+'° peak'),JSON.stringify(found));
+        await p.evaluate(()=>{go('assist');});
+        await p.fill('#incoming','1. M 42\n2. Pleiades');
+        await tap('#checkPlan');
+    }
+    // Explore's preview does not move tonight.
+    const tonight=await p.evaluate(()=>{renderAssist();return $('prompt').value;});
+    const previewed=await p.evaluate(()=>{hours.value='2';renderAssist();const text=$('prompt').value;hours.value='0';return text;});
+    assert.equal(previewed,tonight);
     await tap('#appendPlan');
     assert.deepEqual(await p.evaluate(()=>[...saved].map(i=>catalog[i][0])),['M42','M45']);
+    await tap('#listOptions summary');
     await tap('#listAction');
     await tap('#browseLists');
     await tap('#lists [data-go=assist]');

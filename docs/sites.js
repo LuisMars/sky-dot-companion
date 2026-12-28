@@ -95,9 +95,11 @@ function openSiteMap(current,apply){
         update();
     });
     tiles.addTo(map);
+    const stopShading=showLightPollution(map);
     const size=new ResizeObserver(()=>map.invalidateSize());
     size.observe($('landMap'));
     panel.onclose=()=>{
+        stopShading();
         size.disconnect();
         map.remove();
         accept.onclick=null;
@@ -113,6 +115,80 @@ function openSiteMap(current,apply){
     };
 }
 
+// The light pollution overlay, its credit and the estimate for the crosshair.
+function showLightPollution(map){
+    const box=$('lightLayer'), line=$('mapSky'), credit=$('skyCredit'), link=credit.querySelector('a');
+    const key=storageKey+':lightLayer';
+    let layer=null, run=0;
+    async function estimate(){
+        const mine=++run;
+        if(!layer || map.getZoom()<6){
+            line.style.visibility='';
+            line.textContent=layer?'Zoom in to see light pollution':'';
+            return;
+        }
+        const center=map.getCenter();
+        const found=await Brightness.lookup([center.lat,center.lng]);
+        if(mine!==run)return;
+        line.style.visibility='';
+        line.textContent=found?skyLabel(found.value)+', estimated':noEstimate;
+    }
+    async function cite(){
+        const info=await Brightness.source();
+        if(!layer || !info)return;
+        link.textContent=['Light pollution: '+info.name,info.license,info.year && 'data from '+info.year]
+            .filter(Boolean).join(', ');
+        link.title=String(info.credit || '');
+        if(/^https:\/\//i.test(info.url))link.href=info.url;
+        else link.removeAttribute('href');
+        credit.hidden=false;
+    }
+    function show(){
+        $('mapPanel').classList.toggle('shaded',box.checked);
+        $('lightLegend').hidden=!box.checked;
+        $('lightLegend').textContent=Brightness.readable()?'Darker areas have darker skies.':
+            'Light pollution needs a newer browser.';
+        credit.hidden=true;
+        if(box.checked && Brightness.readable()){
+            layer=Brightness.layer().addTo(map);
+            cite();
+        } else if(layer){
+            layer.remove();
+            layer=null;
+        }
+        estimate();
+    }
+    try{box.checked=localStorage.getItem(key)==='on';}catch{box.checked=false;}
+    box.onchange=()=>{
+        try{localStorage.setItem(key,box.checked?'on':'off');}catch{ /* Kept until the page closes. */ }
+        show();
+    };
+    // The last point's estimate goes as soon as the map moves. Its space stays.
+    const forget=()=>{run++;line.style.visibility='hidden';};
+    map.on('movestart',forget);
+    map.on('moveend',estimate);
+    show();
+    return ()=>{
+        run++;
+        box.onchange=null;
+        layer=null;
+    };
+}
+
+const noEstimate='No estimate here. Set it yourself.';
+function skyLabel(value){
+    // The word follows the number shown.
+    const shown=value.toFixed(1);
+    const word=shown<19?'city':shown<20.5?'suburban':shown<21.5?'rural':'dark';
+    return 'Sky brightness '+shown+', '+word+' sky';
+}
+
+// Sky brightness is in mag/arcsec² at the zenith. Bortle is only the observer's own note.
+const isSky=sky=>Number.isFinite(sky?.value) && sky.value>=15 && sky.value<=22.1 && ['map','user'].includes(sky.from);
+const isBortle=n=>Number.isInteger(n) && n>=1 && n<=9;
+
+const saveFailed='Could not save changes. Check browser storage.';
+
 function setupPlaces(key,apply){
     const list=$('placeList'),reply=$('placeReply'),name=$('placeName');
     function read(){
@@ -122,13 +198,45 @@ function setupPlaces(key,apply){
             item.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000)))) throw Error();
         return sites;
     }
+    // Sites in use but not saved keep their sky details until the page closes.
+    const unsaved=new Map();
+    // Map estimates which storage refused to keep with a saved site.
+    const held=new Map();
+    const samePoint=(item,point)=>item.point.every((v,i)=>v===point[i]);
+    const inUse=item=>item.name===siteName && samePoint(item,site);
+    const skyDetails=row=>({...(isSky(row?.sky) && {sky:row.sky}),...(isBortle(row?.bortle) && {bortle:row.bortle})});
+    function savedInUse(){
+        if(!siteName)return;
+        try{return read().find(inUse);}catch{return;}
+    }
+    function details(){
+        if(!site)return {};
+        const row=savedInUse();
+        return row?{...held.get(site.join()),...skyDetails(row)}:skyDetails(unsaved.get(site.join()));
+    }
+    function setDetails(patch){
+        const change=row=>{
+            Object.assign(row,patch);
+            if(row.bortle===undefined)delete row.bortle;
+            return row;
+        };
+        if(savedInUse()){
+            // The observer did nothing to save a map estimate: a failure stays quiet.
+            const estimate=patch.sky?.from==='map';
+            if(modify(sites=>change(sites.find(inUse)),estimate))return true;
+            if(estimate)held.set(site.join(),patch);
+            return estimate;
+        }
+        unsaved.set(site.join(),change({...unsaved.get(site.join())}));
+        return true;
+    }
     function restore(){
         let sites;
         try{sites=read();}catch{return;}
         const last=sites.find(s=>s.current===true) || sites.at(-1);
         if(last)apply(last.point.map(n=>n/100),last.name,last.name);
     }
-    function modify(fn){
+    function modify(fn,quiet){
         try {
             const sites=read();
             if(!fn(sites))return false;
@@ -136,7 +244,7 @@ function setupPlaces(key,apply){
             window.dispatchEvent(new Event("sky-save"));
             render();
             return true;
-        } catch {reply.textContent='Could not save changes. Check browser storage.';return false;}
+        } catch {if(!quiet)reply.textContent=saveFailed;return false;}
     }
     function render(){
         let sites;
@@ -164,12 +272,15 @@ function setupPlaces(key,apply){
             if(current)coords.textContent='In use · '+coords.textContent;
             const remove=addButton('Delete','Delete '+item.name,()=>{
                 confirmChange(list,'Delete '+item.name+' from this browser?','Delete site',()=>{
+                    let kept;
                     if(modify(sites=>{
                         const i=sites.findIndex(s=>s.name===item.name && s.point.every((v,j)=>v===item.point[j]));
                         if(i<0)return false;
+                        if(site && inUse(item))kept={...held.get(item.point.join()),...skyDetails(sites[i])};
                         sites.splice(i,1);
                         return true;
                     })){
+                        if(kept)unsaved.set(item.point.join(),kept);
                         if(current)apply(item.point.map(n=>n/100));
                         reply.textContent='Removed '+item.name+' from saved sites.';
                     }
@@ -196,6 +307,8 @@ function setupPlaces(key,apply){
             $('pair').focus();
             return;
         }
+        const rounded=point.map(v=>Math.round(v*100));
+        const known=site && samePoint({point:rounded},site)?details():unsaved.get(rounded.join());
         if(!modify(sites=>{
             if(sites.some(s=>s.name.toLowerCase()===title.toLowerCase())){
                 reply.textContent='That name is in use. Choose another name.';
@@ -203,9 +316,10 @@ function setupPlaces(key,apply){
                 return false;
             }
             for(const row of sites)delete row.current;
-            sites.push({name:title,current:true,point:point.map(v=>Math.round(v*100))});
+            sites.push({name:title,current:true,point:rounded,...known});
             return true;
         }))return;
+        unsaved.delete(rounded.join());
         name.value='';
         apply(point,title,title);
         reply.textContent='Saved '+title+' in this browser.'+
@@ -213,7 +327,7 @@ function setupPlaces(key,apply){
     };
     window.addEventListener('storage',e=>{if(e.key===key || !e.key)render();});
     render();
-    return {render,restore};
+    return {render,restore,details,setDetails};
 }
 
 // Search a bundled gazetteer. No typed location leaves the page.

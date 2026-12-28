@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Only saved observing data crosses the file boundary. Never export browser or pairing state.
 (()=>{
-    const sitesKey=storageKey+':sites',keys=[logKey,storageKey,gearKey,sitesKey];
+    const sitesKey=storageKey+':sites',seenKey=storageKey+':seen',keys=[logKey,storageKey,gearKey,sitesKey,seenKey];
     const raw=()=>keys.map(key=>localStorage.getItem(key));
     const maxBytes=16*1024*1024;
     function check(ok){if(!ok)throw Error('Invalid backup');}
+    // Seen marks are catalog names. Unreadable or invalid stored entries are left out.
+    const isMark=n=>typeof n==='string' && !!n.trim() && n.length<=80;
+    function readSeen(){
+        const raw=localStorage.getItem(seenKey);
+        try{
+            const value=JSON.parse(raw);
+            return Array.isArray(value)?value.filter(isMark):[];
+        }catch{return [];}
+    }
     function validate(data){
         check(data?.format==='sky-dot' && data.version===1 && typeof data.created==='string' && Number.isFinite(Date.parse(data.created)));
         check(Array.isArray(data.log) && data.log.every(e=>typeof e?.name==='string' && e.name.trim() &&
@@ -15,7 +24,9 @@
             typeof s?.name==='string' && s.name.trim() && s.name.length<=40 &&
             (s.current===undefined || typeof s.current==='boolean') &&
             Array.isArray(s.point) && s.point.length===2 &&
-            s.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000))));
+            s.point.every((v,i)=>Number.isInteger(v) && Math.abs(v)<=(i?18000:9000)) &&
+            (s.sky===undefined || isSky(s.sky)) && (s.bortle===undefined || isBortle(s.bortle))));
+        if(data.seen!==undefined)check(Array.isArray(data.seen) && data.seen.length<=10000 && data.seen.every(isMark));
         if(data.gear!==null){
             Equipment.validate(data.gear);
             for(const [group,clear,size] of [['telescopes','clearTelescopes',3],['eyepieces','clearEyepieces',4]]){
@@ -28,7 +39,7 @@
     function snapshot(includeSites){
         const gear=JSON.parse(localStorage.getItem(gearKey));
         const doc=validate({format:'sky-dot',version:1,created:new Date().toISOString(),
-            log:readJournal(),plans:readLists(),gear:gear?Equipment.backup(gear):null,
+            log:readJournal(),plans:readLists(),seen:readSeen(),gear:gear?Equipment.backup(gear):null,
             ...(includeSites?{sites:JSON.parse(localStorage.getItem(sitesKey)??'[]')}:{})});
         check(new Blob([JSON.stringify(doc)]).size<=maxBytes);
         return doc;
@@ -64,17 +75,20 @@
         const plans=additions(local.plans,doc.plans,byName);
         const sites=additions(local.sites || [],doc.sites || [],byName);
         if(local.sites?.length)for(const site of sites)delete site.current;
+        const seen=additions(local.seen,doc.seen || [],name=>name);
+        check(local.seen.length+seen.length<=10000);
         const gear=doc.gear && !local.gear && !gearDirty?Equipment.merge(defaults,doc.gear):null;
         const changes=new Map();
         if(log.length)changes.set(logKey,[...log,...local.log]);
         if(plans.length)changes.set(storageKey,[...local.plans,...plans]);
         if(gear)changes.set(gearKey,gear);
+        if(seen.length)changes.set(seenKey,[...local.seen,...seen]);
         if(sites.length)changes.set(sitesKey,[...local.sites,...sites]);
         const count=(items,label)=>items.length+' '+label+(items.length===1?'':'s');
         pending={before,changes};
         $('confirmRestore').hidden=!changes.size;
         message(new Date(doc.created).toLocaleString()+' · '+(changes.size?
-            'Add '+count(log,'observation')+', '+count(plans,'plan')+', '+count(sites,'site')+(gear?' and saved gear':'')+'.':
+            'Add '+count(log,'observation')+', '+count(plans,'plan')+', '+count(sites,'site')+(seen.length?', '+count(seen,'seen object'):'')+(gear?' and saved gear':'')+'.':
             'Nothing new to add.')+' Existing entries and gear stay unchanged.'+
             (doc.gear && !gear?' Skipped gear because this browser already has equipment or edits.':''));
     }

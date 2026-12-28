@@ -108,6 +108,6 @@ function makePlanner(rows){
         const top=(a,n)=>a.sort((x,y)=>(x.mag-(x.peak??0)/12)-(y.mag-(y.peak??0)/12)).slice(0,n);
         return [...top(stars,10),...top(dso,22)];
     }
-    return {resolve,search,horizontal,sunlight,candidates,types};
+    return {resolve,search,horizontal,solarAltitude,sunlight,candidates,types};
 }
 if(typeof module!=='undefined')module.exports=makePlanner;

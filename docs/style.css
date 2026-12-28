@@ -66,7 +66,7 @@ h2{font-size:1.16rem;margin:26px 0 12px}
 .confirm{background:var(--panel);padding:12px;scroll-margin-block:14px 100px}
 .confirm p{margin:8px 0}
 #listMessage,#listState{overflow-wrap:anywhere}
-#library,#picks{font-size:.96rem}
+#library{font-size:.96rem}
 
 .tools{margin:10px 0}
 #gearForm label,#customForm label,#journal label{display:block;border:0;min-height:0;margin:16px 0 6px}
@@ -82,7 +82,7 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 
 
 #history h2{overflow-wrap:anywhere}
-#hours,#light{margin:5px 0 12px}
+#hours{margin:5px 0 12px}
 
 #sessionForm label{display:block;min-height:0;border:0;margin-bottom:8px}
 #sessionForm input{display:block;-webkit-appearance:none}
@@ -90,11 +90,9 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #plan #saved{margin-top:12px}
 #plan .object{padding-bottom:8px}
 #plan .window{margin:0 0 14px;line-height:1.55;font-size:.91rem;font-variant-numeric:tabular-nums}
-#plan .window.low{color:var(--muted)}
 .moves{display:flex;gap:8px;margin:6px 0 14px}
 .moves button{flex:1;min-height:46px}
 #plan .tools button{min-width:0;padding:9px 5px}
-#sequence{margin:12px 0 16px}
 #sessionSummary{white-space:pre-line}
 #sendAim,#aimFeedback,#saved .object{scroll-margin-bottom:95px}
 #saved:empty{margin:0}
@@ -138,6 +136,14 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #siteActions button{font-size:1rem;padding:8px 3px}
 #siteError,#position,#placeReply{overflow-wrap:anywhere}
 #siteError:not(:empty),#placeReply:not(:empty){margin:12px 0;font-weight:600}
+#skyRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+#skyRow button{min-height:44px;flex-shrink:0}
+#skyChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#skyDialog label{display:block;font-weight:600;margin:16px 0 7px}
+#skyDialog .field{align-items:stretch}
+#skyDialog .field button{flex-shrink:0}
+#skyProblem:not(:empty),#bortleProblem:not(:empty){margin:10px 0 0;font-weight:600}
+#skyProblem:empty,#bortleProblem:empty{margin:0}
 #mapNotice{margin:6px 0 16px}
 #savePlace{margin:14px 0 16px}
 #savePlace label{font-weight:600}
@@ -159,10 +165,18 @@ select,textarea{width:100%;font:inherit;color:inherit;background:#080000;min-hei
 #mapPanel .field{align-items:center;justify-content:space-between;margin-bottom:10px}
 #mapTitle{margin:0}
 #mapFrame{position:relative}
-#landMap{height:clamp(150px,calc(92dvh - 255px),36rem);background:var(--line)}
+#landMap{height:clamp(150px,calc(92dvh - 310px),36rem);background:var(--line)}
+#mapPanel.shaded #landMap{height:clamp(150px,calc(92dvh - 385px),36rem)}
 #mapFrame:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:20px;border:3px solid #c12a13;border-radius:50%;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;pointer-events:none;z-index:500;background:radial-gradient(circle,#c12a13 2px,transparent 3px)}
 #mapCredit{text-align:right;font-size:.81rem;margin:4px 0}
-#mapHelp{margin:8px 0 12px;font-size:.95rem;min-height:2.9em;font-variant-numeric:tabular-nums}
+#mapText{margin:8px 0;min-height:2.9em;font-size:.95rem;font-variant-numeric:tabular-nums}
+#mapPanel.shaded #mapText{min-height:4.4em}
+#mapHelp,#mapSky{margin:0}
+#skyCredit{text-align:right;font-size:.81rem;margin:0 0 4px}
+#skyCredit a{color:inherit;text-underline-offset:3px}
+#mapLight{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;margin-bottom:8px}
+#mapLight .check{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
+#mapLight input{margin:0}
 #site #landMap a{width:44px;height:44px;line-height:44px;color:#192c43}
 #mapPanel>svg{position:absolute}
 [data-theme=night] #landMap{filter:url(#nightMap)}
@@ -327,7 +341,8 @@ nav{z-index:5}
   #site #siteTransfer{border-block-start:1px solid var(--line);margin-top:20px}
   #site #siteActions button{min-height:44px}
   #mapPanel{width:min(80vw,900px);padding:24px}
-  #landMap{height:min(55vh,520px)}
+  #landMap{height:clamp(150px,calc(96dvh - 350px),min(55vh,520px))}
+  #mapPanel.shaded #landMap{height:clamp(150px,calc(96dvh - 420px),min(55vh,520px))}
   #sky .columns{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
   #sky .columns>div:first-child{position:sticky;top:24px}
   #sky #chart{width:min(100%,54vh,536px);margin:16px auto}
@@ -723,12 +738,6 @@ main h1[tabindex="-1"]:focus{outline:none}
 #emptyPlan{margin:0 0 20px;color:var(--muted)}
 .planHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .planHeading h1{margin-bottom:0}
-#planActions{display:flex;gap:10px;flex-wrap:wrap}
-#plan #planActions button{min-height:44px;width:auto;margin:0;font-size:.95rem}
-@media(max-width:899px){
-  #planActions{width:100%}
-  #planActions button{flex:1 1 auto;padding-inline:8px}
-}
 #planTransfer #transferObjects{max-height:7em;overflow:auto;font-weight:640;overflow-wrap:anywhere}
 #planTransfer .pairHelp{width:100%}
 #planTransfer label{gap:10px}
@@ -919,7 +928,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #previewControls button{white-space:nowrap;overflow-wrap:normal;padding:6px 2px}
 #previewControls #scheduled{grid-column:1/-1}
 #hourLabel{width:auto;font-size:1.28rem;font-weight:650}
-#sky #when,#lists #when{font-size:.84rem;margin:6px 0 12px;color:var(--muted)}
+#sky #when{font-size:.84rem;margin:6px 0 12px;color:var(--muted)}
 .lightLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 #skyPlace{color:var(--muted);overflow-wrap:anywhere}
 #skyPlace:empty{display:none}
@@ -931,10 +940,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #planTiming #planLight{margin-top:4px}
 #plan #sessionLabel{flex:none;padding-inline:12px;min-height:44px}
 #plan .planHeading{margin-bottom:14px}
-#plan #planActions{margin:18px 0}
-#plan #planActions button{flex:none}
 #plan #listState:empty{display:none}
-#planTools button{min-width:0}
 #gearForm .columns{row-gap:14px}
 #gearForm #accessoryStep{margin-top:0}
 #hoursHint{margin-bottom:8px}
@@ -943,16 +949,15 @@ main h1[tabindex="-1"]:focus{outline:none}
   #astroCredit{margin-top:10px}
   #sky .skyTitle{margin-top:0}
   #sky .skyTitle h1{font-size:1.55rem}
-  #planTools button{font-size:.93rem;padding-inline:5px}
 }
 #planPlace{overflow-wrap:anywhere}
 #plan #jumpSend{width:auto;min-height:44px;font-size:.95rem;margin:0}
-#plan #sessionSummary{margin:16px 0 0}
 #plan .window{font-size:.87rem}
-#plan .timeBar{display:block;position:relative;height:6px;border-radius:4px;background:var(--line);margin:7px 5px 10px}
-.timeBar span,.timeBar i{position:absolute;background:var(--control-accent)}
-.timeBar span{inset-block:0;min-width:2px;border-radius:4px}
-.timeBar i{height:13px;width:13px;top:50%;border:2px solid var(--paper);border-radius:50%;transform:translate(-50%,-50%)}
+/* Seasons: quiet text. With a date it is a button, tall enough to tap and drawn close to its window line. */
+#plan .window:has(+.season){margin-bottom:0}
+#plan .season{margin:0 0 14px;font-size:.87rem}
+#plan button.season{display:block;min-height:44px;margin:-6px 0 2px;padding:0;border:0;background:none;text-align:left;font-weight:400;color:var(--muted);text-underline-offset:3px}
+#plan button.season:is(:hover,:focus-visible){text-decoration:underline}
 #sky .skyTitle{padding-top:8px}
 @media(max-width:480px){
   #plan .planHeading h1,#sky .skyTitle h1{font-size:clamp(1.3rem,6.1vw,1.56rem)}
@@ -960,9 +965,6 @@ main h1[tabindex="-1"]:focus{outline:none}
   #planTiming #planSite{font-size:.96rem}
   #plan #sessionLabel{font-size:.91rem;padding-inline:8px}
   #plan .planHeading{gap:6px}
-}
-@media(max-width:640px){
-  #plan #planActions{display:none}
 }
 
 .skySearch{display:flex;align-items:center;gap:6px;margin-top:12px}
@@ -1081,13 +1083,11 @@ main h1[tabindex="-1"]:focus{outline:none}
 
 #clockCheck{border-block:1px solid var(--line);padding-block:12px;overflow-wrap:anywhere}
 #clockCheck p{margin:5px 0 0;font-variant-numeric:tabular-nums}
-#planScope{margin:0 0 16px}
 #cityChoices{display:grid;gap:6px}
 #cityChoices button{text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:9px 12px}
 #cityChoices small{display:block;color:var(--muted);font-size:.86rem}
 #cityResults{margin-bottom:16px}
 #lists.naming{max-width:560px;margin-inline:auto}
-#lists.naming .columns{display:block}
 #lists.naming #saveBox h2{display:none}
 #lists.naming #listTargets{font-size:1.2rem;overflow-wrap:anywhere}
 #lists.naming #saveBox{margin-block:20px}
@@ -1097,3 +1097,81 @@ main h1[tabindex="-1"]:focus{outline:none}
 #mount-materialNote.warning{color:var(--main);font-weight:650;border:1px solid currentColor;border-radius:6px;padding:9px 11px}
 #mount-fitRow{margin-bottom:14px}
 #mountPanel .mountOutput #mount-download{flex-basis:100%}
+
+/* Observing hours: nights to compare, and actions that stay in reach below them. */
+:root{--night-moon:#800000;--night-track:#260000;--night-pick:#300000}
+[data-theme=day]{--night-moon:#8fb9c8;--night-track:#dfe6ec;--night-pick:#d9ecf2}
+#sessionPanel{scroll-padding-block:70px 130px}
+#sessionForm #nights{margin-top:12px}
+#sessionPanel .dotHeading{margin-bottom:0}
+#sessionPanel #sessionForm,#sessionForm>label:first-of-type{margin-top:0}
+#sessionHoursChoices{gap:4px}
+#sessionForm #zoneNote{margin:10px 0}
+#nights legend{padding:0;font-weight:600;margin-bottom:4px}
+#nights span{margin:0;font-size:inherit}
+.nightAxis,#sessionForm .nightRow{display:grid;grid-template-columns:6.1em minmax(0,1fr) 4.4em;column-gap:8px;align-content:center;align-items:center;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nightAxis{font-size:.82rem;color:var(--muted)}
+.nightAxis div{display:flex;justify-content:space-between}
+.nightAxis>span:last-child,.nightRow>span:last-of-type{text-align:right}
+#sessionForm .nightRow{position:relative;min-height:46px;padding-block:6px;margin:0;border:0;border-radius:6px}
+#sessionForm .nightRow:has(:checked){background:var(--night-pick);font-weight:650}
+.nightRow:has(:focus-visible){outline:2px solid var(--control-ring);outline-offset:-2px}
+#sessionForm .nightRow input{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;opacity:0;pointer-events:none}
+.nightBar,.nightKey span:before{background:var(--night-track)}
+.nightBar{position:relative;height:12px;border-radius:3px;overflow:hidden}
+.nightBar i{position:absolute;inset-block:0;background:var(--control-accent)}
+.nightBar i.moon,.nightKey span+span:before{background:var(--night-moon)}
+.nightRow small{grid-column:2/-1;font-weight:400}
+.nightKey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0}
+.nightKey span:before{content:"";display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px}
+.nightKey span:first-child:before{background:var(--control-accent)}
+@media(max-width:480px){.nightAxis div span:nth-child(2){display:none}}
+.sessionActions{position:sticky;bottom:calc(-1 * clamp(16px,4vw,28px));z-index:1;background:var(--paper);padding-block:10px;margin-top:6px}
+.sessionActions .pair{margin:0}
+#sessionProblem{margin:8px 0 0}
+[data-theme=night] dialog::backdrop{background:#000000ad}
+#lists{max-width:586px;margin-inline:auto}
+.tonightHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 4px}
+.tonightHead h2{margin:0;font-size:1.12rem;text-wrap:balance}
+.tonightHead button,#tonightGear button{min-height:44px;flex-shrink:0;font-size:.94rem}
+#tonightGear{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:6px 0}
+.hideSeen{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer}
+#hiddenCount{margin-left:auto;white-space:nowrap}
+#tonightList .object{min-height:67px;scroll-margin-block:14px 100px}
+#tonightList .angle{text-align:right}
+#tonightList .angle small{font-size:.78rem}
+#tonightAction{margin-bottom:12px}
+#tonight .pair button{min-width:0;padding-inline:6px}
+#tonightStatus{margin:0}
+#tonightStatus:empty,#tonight .pair:not(:has(button:not([hidden]))){display:none}
+#site:has(#places[hidden]) #toPlaces{display:none}
+@media(min-width:1050px){#toPlaces{display:none}}
+#lists #listLibrary h2,#lists #saveBox h2{margin-top:26px}
+#tonightList .object>small{max-width:4.5em;text-align:center}
+
+/* Plan: targets first. Occasional list actions sit under one menu. */
+#planTools{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#plan #planTools button{min-height:46px}
+#plan #add{width:auto}
+#plan #add.primary{flex:1}
+#listOptions{position:relative}
+#listSummary{list-style:none;cursor:pointer;border:1px solid #770000;border-radius:6px;background:var(--panel);min-height:46px;display:flex;align-items:center;padding:8px 12px;font-weight:550}
+#listSummary::-webkit-details-marker{display:none}
+[data-theme=day] #listSummary{background:#fff;border-color:#a9bac9}
+#listMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;width:max-content;min-width:230px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid #770000;border-radius:6px;padding:6px}
+[data-theme=day] #listMenu{background:#fff;border-color:#a9bac9}
+#plan #listMenu button{border:0;background:transparent;text-align:left}
+#plan #listMenu button:hover:not(:disabled){background:var(--night-pick)}
+#unsaved{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+#unsaved:has(#listState:empty){display:none}
+#unsaved p{margin:0;min-width:0}
+#plan #saveNow{flex:none;min-height:44px;background:transparent;border:1px solid var(--line);font-size:.95rem}
+#sequence{display:flex;gap:8px;margin-top:10px}
+#sequence button{flex:1}
+#plan .window .nightBar{display:block;height:6px;margin:4px 0 7px}
+#plan .verdict{margin:0 0 14px;font-size:.87rem;color:var(--main);font-weight:400}
+#plan .window:has(+.verdict){margin-bottom:0}
+#plan .verdict:has(+.season){margin-bottom:0}
+#plan #sessionSummary{margin:12px 0}
+#planMoon{font-variant-numeric:tabular-nums}
+@media(max-width:899px){#plan .planHeading{padding-top:8px}}
