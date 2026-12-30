@@ -1479,7 +1479,7 @@ function openPlan(ids,schedule=null){
     go('plan');
 }
 $('newPlan').onclick=()=>{
-    confirmChange($('newBox'),'Clear the active plan and Aim? Saved lists will stay in this browser.','Clear plan',()=>openPlan([]));
+    confirmChange($('newBox'),'Clear the active plan and the chosen target? Saved lists will stay in this browser.','Clear plan',()=>openPlan([]));
 };
 function listRow(name,ids,remove,schedule=session){
     const row=document.createElement('div'), title=document.createElement('strong');
@@ -1493,7 +1493,7 @@ function listRow(name,ids,remove,schedule=session){
         const open=()=>openPlan(ids,schedule);
         row.append(addButton('Open','Open '+name,()=>{
             if(saved.size && (!samePlan(ids) || !sameSchedule(schedule)))
-                confirmChange(row,'Replace the plan and observing hours and clear Aim? Saved lists will stay in this browser.','Replace',open);
+                confirmChange(row,'Replace the plan and observing hours and clear the chosen target? Saved lists will stay in this browser.','Replace',open);
             else open();
         }));
     }
@@ -1670,7 +1670,7 @@ const outcomes={
     applied:'Applied on the Kode Dot.',
     declined:'Declined on the Kode Dot. Nothing changed.',
     expired:'The review expired. Send again when ready.',
-    full:'Your Dot holds 32 favorites. Free some space or choose Aim to send one target.',
+    full:'Your Dot holds 32 favorites. Free some space or open a target in Plan to send it alone.',
     setup:'Open Site and send your site and time before the first plan.',
     invalid:'The Kode Dot could not read this request. Check the app version.',
     closed:'Open Menu → Sync on your Kode Dot and try again.',
@@ -2750,7 +2750,7 @@ function useReview(replace){
     openPlan(ids,session);
 }
 $('appendPlan').onclick=()=>useReview(false);
-$('replacePlan').onclick=()=>confirmChange($('replacePrompt'),'Replace the current draft and clear Aim? Saved lists will stay in this browser.','Replace',()=>useReview(true));
+$('replacePlan').onclick=()=>confirmChange($('replacePrompt'),'Replace the current draft and clear the chosen target? Saved lists will stay in this browser.','Replace',()=>useReview(true));
 // A shared link can open a review only. Never apply changes or contact a Kode Dot from a URL.
 function openSharedPlan(){
     if(!location.hash.startsWith('#plan='))return;
