@@ -93,7 +93,7 @@ function makeEvents(Astronomy){
         return {observer,position,look,midnight,noonBefore};
     }
     const lit=(body,time)=>Math.round(Astronomy.Illumination(body,new Date(time)).phase_fraction*100);
-    const magnitude=(body,time)=>Astronomy.Illumination(body,new Date(time)).mag.toFixed(1);
+    const magnitude=(body,time)=>Astronomy.Illumination(body,new Date(time)).mag.toFixed(1).replace('-','−');
     const event=(type,time,start,end,title,detail,bodies)=>({type,time:Math.round(time),
         start:Math.round(start),end:Math.round(end),title,detail,bodies});
 

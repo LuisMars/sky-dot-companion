@@ -19,7 +19,9 @@
         const when=document.createElement('span'),what=document.createElement('span'),more=document.createElement('small');
         const start=Math.floor(event.start/(15*minute))*15*minute;
         when.className='when';
-        when.textContent=dayFormat.format(event.time).replace(',','');
+        when.textContent=dayLabel(event.time);
+        when.append(document.createElement('small'));
+        when.lastChild.textContent=localClock(event.time);
         what.textContent=event.title;
         more.textContent=event.detail;
         what.append(more);

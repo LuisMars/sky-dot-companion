@@ -1183,7 +1183,7 @@ main h1[tabindex="-1"]:focus{outline:none}
   --curve:#6485a0;--curve-usable:#a9d3e6;--curve-chosen:#ffce80;--chart-text:#dbe8f1;--chart-line:#5b7690;--moon-line:#c3ccd4}
 #nightChart{position:relative;height:216px;margin:0;border-radius:6px;overflow:hidden;background:var(--sky-dark)}
 [data-theme=night] #nightChart{outline:1px solid var(--line);outline-offset:-1px}
-#nightCurves{display:block;width:100%;height:100%}
+#nightCurves{display:block;width:100%;height:100%;stroke:none}
 #nightCurves .day{fill:var(--sky-day)}
 #nightCurves .civil{fill:var(--sky-civil)}
 #nightCurves .nautical{fill:var(--sky-nautical)}
@@ -1210,8 +1210,8 @@ main h1[tabindex="-1"]:focus{outline:none}
 #nightCurves circle.chosen{fill:var(--curve-chosen);stroke:none}
 /* The range covers the chart, so a drag, a tap and the arrow keys all move the time. */
 #nightTime{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
-#nightTime::-webkit-slider-thumb{appearance:none;width:1px;height:216px}
-#nightTime::-moz-range-thumb{width:1px;height:216px;border:0}
+#nightTime::-webkit-slider-thumb{appearance:none;width:1px;height:440px}
+#nightTime::-moz-range-thumb{width:1px;height:440px;border:0}
 #nightChart:has(:focus-visible){outline:2px solid var(--control-ring,red);outline-offset:3px}
 #planCaption{margin:8px 0 16px;font-size:.87rem;font-variant-numeric:tabular-nums}
 
@@ -1227,7 +1227,8 @@ main h1[tabindex="-1"]:focus{outline:none}
 .facts div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--line)}
 .facts dt{color:var(--muted);white-space:nowrap}
 .facts dd{margin:0;text-align:right}
-@media(min-width:600px){.facts{grid-template-columns:1fr 1fr}#nightChart{height:270px}}
+@media(min-width:600px){#nightChart{height:270px}}
+@media(min-width:600px) and (max-width:1199px){.facts{grid-template-columns:1fr 1fr}}
 
 /* Events. */
 #plan #planEvent{display:block;width:100%;min-height:44px;margin:0 0 8px;padding:0;border:0;background:none;text-align:left;font-weight:600}
@@ -1239,3 +1240,21 @@ main h1[tabindex="-1"]:focus{outline:none}
 #comingList .when{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
 #comingList small{display:block;font-weight:400}
 #comingList button:hover,#plan #planEvent:hover{color:var(--control-accent,red)}
+
+/* The sky line opens its dialog. */
+#plan #planSky{display:block;min-height:32px;margin:0;padding:2px 0;border:0;background:none;text-align:left;font-size:.91rem;font-weight:400;color:var(--muted);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+#plan #planTiming{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0}
+#plan #planSky{grid-column:1/-1;justify-self:start}
+#plan .pick:before{content:"";position:absolute;right:2px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid var(--muted);border-width:0 1.75px 1.75px 0;transform:rotate(45deg)}
+#plan .pick[aria-expanded=true]:before{margin-top:-2px;transform:rotate(225deg)}
+#plan .pick:disabled:before{display:none}
+#plan .object:has(.pick:enabled){padding-right:24px}
+/* Wide screens keep the night in view beside the targets it describes. */
+@media(min-width:1200px){
+  #plan:not([hidden]){max-width:1100px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:44px;align-items:start}
+  #plan>.planHeading{grid-column:1/-1}
+  #planNight{grid-row:2/4;position:sticky;top:16px}
+  #plan>:is(#planTargets,#coming){grid-column:2}
+  #nightChart{height:min(440px,56vh)}
+  #planTiming{margin-top:0}
+}

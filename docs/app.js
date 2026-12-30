@@ -269,6 +269,7 @@ function bortleText(){
 function showSky(){
     $('skyValue').textContent=site?[skyText(),bortleText()].filter(Boolean).join(', '):'';
     $('skyEstimate').textContent=site && site===unestimated && currentSky().from==='assumed'?noEstimate:'';
+    if(view==='plan')renderPlan();
     // Suggestions load after this script.
     window.showTonight?.();
 }
@@ -291,7 +292,7 @@ async function estimateSky(){
     else {unestimated=point;showSky();}
 }
 window.addEventListener('storage',showSky);
-$('changeSky').onclick=()=>{
+$('changeSky').onclick=$('planSky').onclick=()=>{
     const {value,from}=currentSky();
     for(const button of $('skyChoices').children)
         button.setAttribute('aria-pressed',String(from!=='assumed' && Number(button.dataset.sky)===value));
@@ -722,6 +723,7 @@ function objectRow(i,at,plan) {
     const subtitle=document.createElement('small');
     const alias=aliases.split('|')[0];
     subtitle.textContent=(alias?alias+' · ':'')+types[kind]+(kind===1||kind===8?'':' · '+mag.toFixed(1)+' mag');
+    if(plan && kind===1 && site && window.nightView)subtitle.textContent=(name==='Moon'?'':'Planet · ')+nightView.look(i);
     info.append(name,subtitle);
     row.append(info);
     const p=plan?null:at(i);
@@ -1209,7 +1211,8 @@ function renderSequence(){
         // target without a verdict is up: "Not yet" or "Never" would deny it.
         const state=seasonOf(id)?.state;
         const season=found && (found.reason==='low'?state==='never':!found.reason && (state==='later' || state==='never'))?null:seasonLine(id);
-        if(season)fragment.append(season);
+        // A season which has time left is a detail. One about to end, or still to come, is news.
+        if(season && (state!=='now' || id===target && !editingOrder))fragment.append(season);
         if(id===target && !editingOrder){
             if(site && window.nightView)fragment.append(nightView.facts(id));
             fragment.append(compare,$('targetNote'),warning,aim,reply);

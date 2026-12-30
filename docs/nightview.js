@@ -60,7 +60,7 @@
         const night=!dark.length?'No full darkness.':dark[0].from===from && dark[0].to===to?'Full dark throughout.':
             'Full dark '+localClock(dark[0].from)+' to '+localClock(dark[dark.length-1].to)+'.';
         $('planDark').textContent=night;
-        $('planMoon').textContent=moonText(session?.start??from,session?session.start+session.duration*60*minute:to)+'.';
+        $('planMoon').textContent=moonText(from,to)+'.';
     }
 
     function render(assessed){
@@ -129,7 +129,8 @@
         };
         for(const id of [...order].reverse())name(catalog[id][0],tracks.get(id),id===target?' chosen':'');
         name('Moon',moon,' moonName');
-        parts.push(...labels);
+        const hand=draw('g',{class:'hand'});
+        parts.push(hand,...labels);
         // Whole hours, as many as fit.
         const every=[1,2,3,4,6].find(n=>width/((to-from)/(n*60*minute))>=44) || 6;
         const hour=new Date(from);
@@ -140,9 +141,8 @@
             parts.push(draw('line',{class:'tick',x1:x(time),x2:x(time),y1:bottom,y2:bottom+4}),
                 draw('text',{class:'hour',x:x(time),y:height-5},String(clock).padStart(2,'0')));
         }
-        const hand=draw('g',{class:'hand'});
         svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
-        svg.replaceChildren(...parts,hand);
+        svg.replaceChildren(...parts);
         drawn={x,y,width,bottom,tracks,hand,from};
         const range=$('nightTime');
         range.min=0;
@@ -188,7 +188,7 @@
 
     const sexagesimal=(value,units,digits)=>{
         const total=Math.round(Math.abs(value)*60*10**digits)/10**digits;
-        return String(Math.floor(total/60)).padStart(2,'0')+units[0]+' '+(total%60).toFixed(digits).padStart(digits?3+digits:2,'0')+units[1];
+        return Math.floor(total/60)+units[0]+' '+(total%60).toFixed(digits).padStart(digits?3+digits:2,'0')+units[1];
     };
     const signed=(value,text)=>(value<0?'−':'+')+text;
     const arc=arcminutes=>arcminutes>=60?(arcminutes/60).toFixed(1)+'°':Number(arcminutes.toFixed(1))+'′';
@@ -217,25 +217,19 @@
             const {az}=night.track(id,{site,from:pass.transit,to:pass.transit,step})[0];
             add('Transit',localClock(pass.transit)+', '+Math.round(pass.transitAlt)+'° '+(Math.cos(az*rad)>0?'N':'S'));
         }
-        add('Rises',pass.rise && localClock(pass.rise));
-        add('Sets',pass.set && localClock(pass.set));
-        if(!pass.rise && !pass.set)add('Horizon',pass.transitAlt>0?'Never sets':'Never rises');
+        add('Rises, sets',!pass.rise && !pass.set?(pass.transitAlt>0?'Never sets':'Never rises'):
+            [pass.rise,pass.set].map(at=>at?localClock(at):'none').join(', '));
+        if(now.alt>0)add('Airmass at '+localClock(time),(1/(Math.sin(now.alt*rad)+0.50572*(now.alt+6.07995)**-1.6364)).toFixed(2));
         if(pass.transit){
             const hours=((time-pass.transit)/3600000*1.0027+36)%24-12;
-            add('Hour angle',signed(hours,sexagesimal(hours,['h','m'],0)));
+            add('Hour angle at '+localClock(time),signed(hours,sexagesimal(hours,['h','m'],0)));
         }
-        if(now.alt>0)add('Airmass',(1/(Math.sin(now.alt*rad)+0.50572*(now.alt+6.07995)**-1.6364)).toFixed(2));
         const place=kind===1?bodies.position(id,time,site):{ra:catalog[id][4],dec:catalog[id][5]};
         const moon=night.moon(time,site);
         if(catalog[id][0]!=='Moon')add('From the Moon',Math.round(night.separation(place.ra,place.dec,moon.ra,moon.dec))+'°');
-        add('RA, J2000',sexagesimal(place.ra/15,['h','m'],1));
-        add('Dec, J2000',signed(place.dec,sexagesimal(place.dec,['°','′'],0)));
+        add('RA, Dec J2000',sexagesimal(place.ra/15,['h','m'],1)+', '+signed(place.dec,sexagesimal(place.dec,['°','′'],0)));
         add('Constellation',Astronomy.Constellation(place.ra/15,place.dec).name);
         if(kind===1){
-            const {mag:bright,diameter,lit}=bodies.info(id,time);
-            add('Magnitude',bright.toFixed(1).replace('-','−'));
-            add('Apparent size',diameter>=120?arc(diameter/60):diameter.toFixed(1)+'″');
-            add('Sunlit',Math.round(lit)+'%');
             if(catalog[id][0]==='Jupiter')for(const {moon,kind,start,end} of jupiter())
                 add(moon+(kind==='shadow'?' shadow':' transit'),localClock(start)+' to '+localClock(end));
         }else if(sizes[id]){
@@ -249,7 +243,13 @@
         return list;
     }
 
-    window.nightView={render,facts,frame,cursor,
+    // Magnitude, apparent size and phase of a moving body, for its row.
+    function look(id){
+        const {mag,diameter,lit}=bodies.info(id,cursor());
+        return [mag.toFixed(1).replace('-','−')+' mag',diameter>=120?arc(diameter/60):diameter.toFixed(1)+'″',
+            lit<99.5 && Math.round(lit)+'% lit'].filter(Boolean).join(' · ');
+    }
+    window.nightView={render,look,facts,frame,cursor,
         angle:id=>angleText(angles(id)),
         // Moves the cursor to a time of this night. False when the chart does not show it.
         show(time){

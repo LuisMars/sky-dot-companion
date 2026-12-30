@@ -294,22 +294,6 @@
     <div id="skyRow"><span id="skyValue"></span><button id="changeSky" aria-haspopup="dialog">Change</button></div>
     <p class="note" id="skyEstimate" role="status"></p>
   </div>
-  <dialog class="taskDialog" id="skyDialog" aria-labelledby="skyDialogTitle">
-    <div class="dotHeading"><h2 id="skyDialogTitle">Sky brightness</h2><button data-close autofocus>Close</button></div>
-    <div class="choices" id="skyChoices" role="group" aria-label="Typical skies">
-      <button data-sky="18.5">City 18.5</button><button data-sky="20.0">Suburb 20.0</button>
-      <button data-sky="21.3">Rural 21.3</button><button data-sky="21.8">Dark 21.8</button>
-    </div>
-    <form id="skyForm" novalidate>
-      <label for="skyReading">Meter reading, mag/arcsec²</label>
-      <div class="field"><input id="skyReading" type="number" inputmode="decimal" min="15" max="22.1" step="0.01" placeholder="e.g. 21.35"><button>Use reading</button></div>
-      <p id="skyProblem" role="status"></p>
-    </form>
-    <label for="bortle">Your Bortle class</label>
-    <input id="bortle" type="number" inputmode="numeric" min="1" max="9" step="1" aria-describedby="bortleHint">
-    <p class="note" id="bortleHint">Optional note, 1 (darkest) to 9. It does not change suggestions.</p>
-    <p id="bortleProblem" role="status"></p>
-  </dialog>
   <div id="manualSetup" hidden>
     <h2>On your Dot</h2>
     <p>Open <b>Menu → Site &amp; time</b>. Check these values before aligning.</p>
@@ -437,9 +421,11 @@
     <h1 id="planTitle">Observing plan</h1>
     <button id="jumpSend" class="primary" aria-haspopup="dialog" hidden>Send plan</button>
   </div>
+  <div id="planNight">
   <div id="planTiming">
-    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planSky" class="note" hidden></p></div>
+    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p></div>
     <button id="sessionLabel" aria-haspopup="dialog">Set hours</button>
+    <button id="planSky" aria-haspopup="dialog" hidden></button>
   </div>
   <button id="planEvent" hidden></button>
   <div id="nightChart" hidden>
@@ -447,6 +433,8 @@
     <input id="nightTime" type="range" step="1" aria-label="Time of night" aria-describedby="planCaption">
   </div>
   <p id="planCaption" class="note" hidden><span id="planDark"></span> <span id="planMoon"></span></p>
+  </div>
+  <div id="planTargets">
   <p id="previewWarning" class="note" hidden></p>
   <button id="returnLog" class="wide" hidden>Import observations from Dot</button>
   <div id="planTools">
@@ -470,14 +458,14 @@
       <button id="planResume" hidden></button>
     </div>
   </div>
-      <div id="unsaved"><p class="note" id="listState"></p><button id="saveNow" data-go="lists" hidden>Save list</button></div>
+      <p id="sessionSummary" class="note" hidden></p>
       <div id="sequence" hidden>
         <button id="doneOrder" hidden>Done</button>
         <button id="undoSort" hidden>Undo sort</button>
       </div>
       <p id="orderStatus" role="status" class="note"></p>
       <div id="saved"></div>
-      <p id="sessionSummary" class="note" hidden></p>
+      <div id="unsaved"><p class="note" id="listState"></p><button id="saveNow" data-go="lists" hidden>Save list</button></div>
       <p id="targetNote" class="note"></p>
       <p class="note" id="visibilityNow" hidden></p>
       <button id="sendAim" class="primary" hidden>Send target only</button>
@@ -508,12 +496,29 @@
           <p class="note">On .23 and .24, use Log &amp; next for sightings.</p>
         </div>
       </dialog>
+  </div>
   <div id="coming" hidden>
     <h2>Coming up</h2>
     <ol id="comingList"></ol>
     <button id="allComing">Show 12 months</button>
   </div>
 </section>
+  <dialog class="taskDialog" id="skyDialog" aria-labelledby="skyDialogTitle">
+    <div class="dotHeading"><h2 id="skyDialogTitle">Sky brightness</h2><button data-close autofocus>Close</button></div>
+    <div class="choices" id="skyChoices" role="group" aria-label="Typical skies">
+      <button data-sky="18.5">City 18.5</button><button data-sky="20.0">Suburb 20.0</button>
+      <button data-sky="21.3">Rural 21.3</button><button data-sky="21.8">Dark 21.8</button>
+    </div>
+    <form id="skyForm" novalidate>
+      <label for="skyReading">Meter reading, mag/arcsec²</label>
+      <div class="field"><input id="skyReading" type="number" inputmode="decimal" min="15" max="22.1" step="0.01" placeholder="e.g. 21.35"><button>Use reading</button></div>
+      <p id="skyProblem" role="status"></p>
+    </form>
+    <label for="bortle">Your Bortle class</label>
+    <input id="bortle" type="number" inputmode="numeric" min="1" max="9" step="1" aria-describedby="bortleHint">
+    <p class="note" id="bortleHint">Optional note, 1 (darkest) to 9. It does not change suggestions.</p>
+    <p id="bortleProblem" role="status"></p>
+  </dialog>
 <section id="lists" hidden>
   <h1 id="listsHeading">Observing lists</h1>
   <div id="saveBox">
