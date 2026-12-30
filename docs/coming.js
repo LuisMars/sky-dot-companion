@@ -13,11 +13,11 @@
         if(at>=from && at<from+365*day)return list;
         return [...list,...calendar.year({site,from:at-day,days:3})];
     }
-    // The best time opens Set hours there, for the length chosen before.
+    // Hours with the best time in the middle, for the length chosen before, but not before the event starts.
+    const opening=event=>localInput(Math.floor(Math.max(event.start,event.time-(session?.duration??3)*30*minute)/(15*minute))*15*minute);
     function row(event){
         const item=document.createElement('li'),button=document.createElement('button');
         const when=document.createElement('span'),what=document.createElement('span'),more=document.createElement('small');
-        const start=Math.floor(event.start/(15*minute))*15*minute;
         when.className='when';
         when.textContent=dayLabel(event.time);
         when.append(document.createElement('small'));
@@ -26,7 +26,7 @@
         more.textContent=event.detail;
         what.append(more);
         button.append(when,what);
-        button.onclick=()=>openHours(localInput(start));
+        button.onclick=()=>openHours(opening(event));
         item.append(button);
         return item;
     }
@@ -57,7 +57,7 @@
         if(!found)return;
         line.textContent=found.title+', best at '+localClock(found.time);
         line.onclick=()=>{
-            if(!nightView.show(found.time))openHours(localInput(Math.floor(found.start/(15*minute))*15*minute));
+            if(!nightView.show(found.time))openHours(opening(found));
         };
     }
     // The plan shows first: a year of events takes a moment to work out.

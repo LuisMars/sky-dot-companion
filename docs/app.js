@@ -321,6 +321,7 @@ $('bortle').onchange=()=>{
     const bortle=empty?undefined:Number(field.value);
     const ok=empty || isBortle(bortle);
     $('bortleProblem').textContent=!ok?'Enter a whole number from 1 to 9.':places.setDetails({bortle})?'':saveFailed;
+    if(ok)showSky();
 };
 function siteReady(){
     $('firstHop').hidden=false;
