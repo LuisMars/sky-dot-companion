@@ -1175,3 +1175,67 @@ main h1[tabindex="-1"]:focus{outline:none}
 #plan #sessionSummary{margin:12px 0}
 #planMoon{font-variant-numeric:tabular-nums}
 @media(max-width:899px){#plan .planHeading{padding-top:8px}}
+
+/* The night: altitude from sunset to sunrise. The shades are the sky getting dark, in day and Night colors. */
+:root{--sky-day:#3d0000;--sky-civil:#2c0000;--sky-nautical:#1d0000;--sky-astronomical:#0f0000;--sky-dark:#000;
+  --curve:#6b0000;--curve-usable:#b80000;--curve-chosen:#ff2a2a;--chart-text:#d50000;--chart-line:#4a0000;--moon-line:#8f0000}
+[data-theme=day]{--sky-day:#54809f;--sky-civil:#3a617f;--sky-nautical:#274865;--sky-astronomical:#19334f;--sky-dark:#102039;
+  --curve:#6485a0;--curve-usable:#a9d3e6;--curve-chosen:#ffce80;--chart-text:#dbe8f1;--chart-line:#5b7690;--moon-line:#c3ccd4}
+#nightChart{position:relative;height:216px;margin:0;border-radius:6px;overflow:hidden;background:var(--sky-dark)}
+[data-theme=night] #nightChart{outline:1px solid var(--line);outline-offset:-1px}
+#nightCurves{display:block;width:100%;height:100%}
+#nightCurves .day{fill:var(--sky-day)}
+#nightCurves .civil{fill:var(--sky-civil)}
+#nightCurves .nautical{fill:var(--sky-nautical)}
+#nightCurves .astronomical{fill:var(--sky-astronomical)}
+#nightCurves .dark{fill:var(--sky-dark)}
+#nightCurves path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+#nightCurves .curve{stroke:var(--curve);stroke-width:1.25}
+#nightCurves .usable{stroke:var(--curve-usable);stroke-width:2.5}
+#nightCurves .chosen{stroke:var(--curve-chosen)}
+#nightCurves .usable.chosen{stroke-width:3.5}
+#nightCurves .moon{stroke:var(--moon-line);stroke-width:1.5;stroke-dasharray:1 5}
+#nightCurves line{stroke:var(--chart-line);stroke-width:1}
+#nightCurves .grid{opacity:.45}
+#nightCurves .floor{stroke-dasharray:4 4}
+#nightCurves .outside{fill:var(--sky-dark);opacity:.5}
+#nightCurves text{fill:var(--chart-text);font-size:12px;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--sky-dark);stroke-width:3px;stroke-linejoin:round}
+#nightCurves .scale{font-size:11px}
+#nightCurves :is(.name,.hour,.hand text){text-anchor:middle}
+#nightCurves .hour{stroke:none}
+#nightCurves text.chosen{fill:var(--curve-chosen);stroke:var(--sky-dark);font-weight:650}
+#nightCurves .hand line{stroke:var(--chart-text)}
+#nightCurves .hand text{font-size:13px;font-weight:650}
+#nightCurves circle{fill:var(--curve-usable)}
+#nightCurves circle.chosen{fill:var(--curve-chosen);stroke:none}
+/* The range covers the chart, so a drag, a tap and the arrow keys all move the time. */
+#nightTime{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#nightTime::-webkit-slider-thumb{appearance:none;width:1px;height:216px}
+#nightTime::-moz-range-thumb{width:1px;height:216px;border:0}
+#nightChart:has(:focus-visible){outline:2px solid var(--control-ring,red);outline-offset:3px}
+#planCaption{margin:8px 0 16px;font-size:.87rem;font-variant-numeric:tabular-nums}
+
+/* A plan row opens its details. The button covers the row; the angle follows the time on the chart. */
+#plan .object{position:relative}
+#plan .object .pick{flex:1;min-width:0;padding:4px 0;border:0;background:none;color:inherit;text-align:left;font-size:inherit;font-weight:600;overflow-wrap:anywhere}
+#plan .pick:after{content:"";position:absolute;inset:0}
+#plan .pick:disabled{opacity:1}
+#plan .pick[aria-expanded=true]{color:var(--control-accent,red)}
+#plan .object>button:not(.pick){position:relative;z-index:1}
+#plan .angle{text-align:right;white-space:nowrap}
+.facts{display:grid;gap:0 32px;margin:0 0 14px;font-size:.91rem;font-variant-numeric:tabular-nums}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--line)}
+.facts dt{color:var(--muted);white-space:nowrap}
+.facts dd{margin:0;text-align:right}
+@media(min-width:600px){.facts{grid-template-columns:1fr 1fr}#nightChart{height:270px}}
+
+/* Events. */
+#plan #planEvent{display:block;width:100%;min-height:44px;margin:0 0 8px;padding:0;border:0;background:none;text-align:left;font-weight:600}
+#coming{margin-top:34px}
+#coming h2{margin:0 0 6px}
+#comingList{list-style:none;margin:0 0 14px;padding:0}
+#comingList .month{padding:20px 0 6px;font-weight:600}
+#comingList button{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left}
+#comingList .when{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+#comingList small{display:block;font-weight:400}
+#comingList button:hover,#plan #planEvent:hover{color:var(--control-accent,red)}

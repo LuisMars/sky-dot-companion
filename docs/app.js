@@ -261,8 +261,13 @@ function skyText(){
     const {value,from}=currentSky();
     return skyLabel(value)+({map:', estimated',assumed:', assumed'}[from] || '');
 }
+// The observer's own class, or an estimate from a known brightness.
+function bortleText(){
+    const own=places.details().bortle,{value,from}=currentSky();
+    return own?'Bortle '+own:from==='assumed'?'':'about Bortle '+bortleFor(value);
+}
 function showSky(){
-    $('skyValue').textContent=site?skyText():'';
+    $('skyValue').textContent=site?[skyText(),bortleText()].filter(Boolean).join(', '):'';
     $('skyEstimate').textContent=site && site===unestimated && currentSky().from==='assumed'?noEstimate:'';
     // Suggestions load after this script.
     window.showTonight?.();
@@ -713,30 +718,41 @@ function objectRow(i,at,plan) {
     const [name,aliases,kind,mag]=catalog[i];
     const row=document.createElement('div'), info=document.createElement('div');
     row.className='object';
+    row.dataset.id=i;
     const subtitle=document.createElement('small');
     const alias=aliases.split('|')[0];
     subtitle.textContent=(alias?alias+' · ':'')+types[kind]+(kind===1||kind===8?'':' · '+mag.toFixed(1)+' mag');
     info.append(name,subtitle);
     row.append(info);
-    const p=at(i);
-    if (p && !(plan && session && kind!==1)) {
-        // With hours set, a fixed target shows its highest point instead.
+    const p=plan?null:at(i);
+    if(p){
         const angle=document.createElement('span');
         angle.className='angle';
-        angle.textContent=Math.round(p.alt)+'°'+(!plan?'':session?' at start':Number(hours.value)?'':' now');
-        if(!plan && skyFilters)angle.textContent+=' '+['N','NE','E','SE','S','SW','W','NW'][Math.floor((p.az/rad+382.5)/45)%8];
+        angle.textContent=Math.round(p.alt)+'°';
+        if(skyFilters)angle.textContent+=' '+['N','NE','E','SE','S','SW','W','NW'][Math.floor((p.az/rad+382.5)/45)%8];
         row.append(angle);
     }
-    if (plan) {
-        const select=addButton(target===i?'Target':'Aim','Set '+name+' as target',()=>{
+    if(plan){
+        // The whole row chooses the target and opens its details.
+        const open=document.createElement('button');
+        open.className='pick';
+        open.id='pick'+i;
+        open.setAttribute('aria-expanded',target===i && !editingOrder);
+        open.append(...info.childNodes);
+        open.disabled=busy || editingOrder;
+        open.onclick=()=>{
             target=target===i?-1:i;
             $('aimFeedback').textContent='';
             $('feedback').textContent='';
             renderPlan();
-        });
-        select.setAttribute('aria-pressed',target===i);
-        select.disabled=busy;
-        row.append(select);
+        };
+        info.replaceWith(open);
+        if(site && window.nightView){
+            const angle=document.createElement('span');
+            angle.className='angle';
+            angle.textContent=nightView.angle(i);
+            row.append(angle);
+        }
     }
     const selected=saved.has(i);
     const toggle=addButton(plan?'×':selected?'Added':'Add',(selected?'Remove ':'Add ')+name,()=>{
@@ -821,7 +837,8 @@ function lightAt(start){
     const nextDay=localInput(start).slice(0,10)!==localInput(transition).slice(0,10);
     return phase+(phase==='Night'?' · dawn ~':' · night ~')+localClock(transition)+(nextDay?' '+dayLabel(transition).slice(0,3):'');
 }
-const night=makeNight(catalog,sizes,planner);
+const bodies=makeBodies(catalog,Astronomy);
+const night=makeNight(catalog,sizes,planner,bodies);
 const siteShift=()=>night.shift(site,Date.now());
 const finder=makeSuggest(catalog,sizes,night,Equipment);
 // The active saved telescope, or null. Example gear is not the observer's.
@@ -1024,13 +1041,12 @@ function targetBar({spans}){
     return bar;
 }
 // The Moon over the session. Times are the browser's, as elsewhere.
-function moonText(){
-    const end=session.start+session.duration*60*minute;
-    const lit=Math.round(night.moon(session.start,site).lit);
+function moonText(start,end){
+    const lit=Math.round(night.moon(start,site).lit);
     const up=time=>night.moon(time,site).alt>=night.moonUp;
-    let above=up(session.start);
+    let above=up(start);
     const changes=[];
-    for(let time=session.start+5*minute;time<=end;time+=5*minute){
+    for(let time=start+5*minute;time<=end;time+=5*minute){
         if(up(time)===above)continue;
         above=!above;
         changes.push((above?'rises ':'sets ')+localClock(time));
@@ -1133,10 +1149,9 @@ function renderSequence(){
     $('planSite').hidden=false;
     $('planSite').textContent=dayLabel(start)+' · '+localClock(start)+' local';
     $('planPlace').textContent=site?(siteName || $('position').textContent):'';
-    $('planLight').hidden=!site;
-    $('planLight').textContent=lightAt(start);
-    $('planMoon').hidden=!session || !site;
-    $('planMoon').textContent=session && site?moonText():'';
+    $('planSky').hidden=!site;
+    $('planSky').textContent=!site?'':['Sky '+currentSky().value.toFixed(1),bortleText(),
+        {map:'estimated',assumed:'assumed'}[currentSky().from]].filter(Boolean).join(', ');
     $('sessionForm').disabled=busy;
     $('sessionSummary').hidden=!session;
     if(session){
@@ -1172,12 +1187,11 @@ function renderSequence(){
         if(assessed){
             const line=document.createElement('p');
             line.className='window';
-            if(!found)line.textContent='Moving object. Check its position on the Kode Dot.';
-            else{
+            if(found){
                 line.textContent=found.peakTime===null?'':'Highest '+Math.round(found.peak)+'° at '+localClock(found.peakTime);
                 line.prepend(targetBar(found));
+                fragment.append(line);
             }
-            fragment.append(line);
         }
         if(found?.reason){
             const verdict=document.createElement('p');
@@ -1190,7 +1204,10 @@ function renderSequence(){
         const state=seasonOf(id)?.state;
         const season=found && (found.reason==='low'?state==='never':!found.reason && (state==='later' || state==='never'))?null:seasonLine(id);
         if(season)fragment.append(season);
-        if(id===target && !editingOrder)fragment.append($('targetNote'),compare,warning,aim,reply);
+        if(id===target && !editingOrder){
+            if(site && window.nightView)fragment.append(nightView.facts(id));
+            fragment.append(compare,$('targetNote'),warning,aim,reply);
+        }
         if(editingOrder && saved.size>1){
             const box=document.createElement('div'),name=catalog[id][0];
             box.className='moves';box.id='move'+id;
@@ -1205,6 +1222,8 @@ function renderSequence(){
     }
     if(!fragment.contains(aim))fragment.append($('targetNote'),compare,warning,aim,reply);
     $('saved').replaceChildren(fragment);
+    window.nightView?.render(assessed);
+    window.coming?.render();
     compare.hidden=editingOrder || target<0;
     compare.disabled=busy;
     if(target>=0)compare.textContent='Eyepieces for '+catalog[target][0];

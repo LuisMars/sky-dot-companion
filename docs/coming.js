@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Events on the Plan screen: the one that night, and those of the next year.
+'use strict';
+{
+    const calendar=makeEvents(Astronomy),day=24*60*minute;
+    const month=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'});
+    let key='',events=null,all=false;
+    const evening=time=>night.evening(time,siteShift());
+    // The planned evening can lie after the year which starts today: look there as well.
+    function find(){
+        const from=Date.parse(siteDate()+'T00:00'),at=session?.start??from;
+        const list=calendar.year({site,from,days:366});
+        if(at>=from && at<from+365*day)return list;
+        return [...list,...calendar.year({site,from:at-day,days:3})];
+    }
+    // The best time opens Set hours there, for the length chosen before.
+    function row(event){
+        const item=document.createElement('li'),button=document.createElement('button');
+        const when=document.createElement('span'),what=document.createElement('span'),more=document.createElement('small');
+        const start=Math.floor(event.start/(15*minute))*15*minute;
+        when.className='when';
+        when.textContent=dayFormat.format(event.time).replace(',','');
+        what.textContent=event.title;
+        more.textContent=event.detail;
+        what.append(more);
+        button.append(when,what);
+        button.onclick=()=>openHours(localInput(start));
+        item.append(button);
+        return item;
+    }
+    function list(){
+        const today=Date.now(),next=events.filter(event=>event.end>today);
+        const shown=all?next:next.slice(0,3),rows=[];
+        let current='';
+        for(const event of shown){
+            const name=month.format(event.time);
+            if(all && name!==current){
+                const heading=document.createElement('li');
+                heading.className='month';
+                heading.textContent=current=name;
+                rows.push(heading);
+            }
+            rows.push(row(event));
+        }
+        $('comingList').replaceChildren(...rows);
+        $('allComing').hidden=next.length<=3;
+        $('allComing').textContent=all?'Show fewer':'Show 12 months';
+        $('coming').hidden=!next.length;
+    }
+    function tonight(){
+        const planned=evening(session?.start??tonightStart());
+        const found=events.find(event=>evening(event.time)===planned);
+        const line=$('planEvent');
+        line.hidden=!found;
+        if(!found)return;
+        line.textContent=found.title+', best at '+localClock(found.time);
+        line.onclick=()=>{
+            if(!nightView.show(found.time))openHours(localInput(Math.floor(found.start/(15*minute))*15*minute));
+        };
+    }
+    // The plan shows first: a year of events takes a moment to work out.
+    let waiting=0;
+    function render(){
+        if(!site){$('coming').hidden=$('planEvent').hidden=true;return;}
+        const now=[...site,siteDate(),session && evening(session.start)].join();
+        if(now===key){list();tonight();return;}
+        $('planEvent').hidden=true;
+        clearTimeout(waiting);
+        waiting=setTimeout(()=>{
+            if(view!=='plan' || !site)return;
+            key=now;
+            events=find();
+            list();
+            tonight();
+        },50);
+    }
+    $('allComing').onclick=()=>{
+        all=!all;
+        list();
+        if(!all)$('coming').scrollIntoView({block:'nearest'});
+    };
+    window.coming={render,jupiter:range=>calendar.jupiter({site,...range})};
+}

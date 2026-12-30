@@ -183,7 +183,15 @@ function skyLabel(value){
     return 'Sky brightness '+shown+', '+word+' sky';
 }
 
-// Sky brightness is in mag/arcsec² at the zenith. Bortle is only the observer's own note.
+// The Bortle class which usually goes with a sky brightness, from the commonly published table.
+// It is a rough match: the scale describes what an observer sees.
+// ponytail: tied to World Atlas 2016. If the map data changes to David Lorenz's atlas, stop calling
+// this for map values: he asks that his maps are not mixed with the Bortle scale.
+function bortleFor(value){
+    return [21.76,21.6,21.3,20.3,19.25,18.5,18].findIndex(least=>value>=least)+1 || 8;
+}
+
+// Sky brightness is in mag/arcsec² at the zenith. The saved Bortle class is only the observer's own note.
 const isSky=sky=>Number.isFinite(sky?.value) && sky.value>=15 && sky.value<=22.1 && ['map','user'].includes(sky.from);
 const isBortle=n=>Number.isInteger(n) && n>=1 && n<=9;
 

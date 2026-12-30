@@ -100,23 +100,34 @@ function makeSuggest(rows,sizes,night,Equipment){
         return list;
     }
 
-    // One line about the saved eyepiece for this target, or '' when there is nothing sure to say.
-    function framing(id,kit){
+    // Catalog sizes of large open clusters are often far too small.
+    const sized=id=>sizes[id] && !(rows[id][2]===2 && sizes[id]>=15);
+    // The saved eyepiece which frames this target, or undefined when none is wide enough.
+    function framed(id,views,kit){
         const size=sizes[id];
-        // Catalog sizes of large open clusters are often far too small.
-        if(!kit || !size || rows[id][2]===2 && size>=15)return '';
-        const views=Equipment.compare(kit,'find');
-        if(!views.length)return '';
         const fits=views.filter(view=>view.angle*60>=size);
         // Nearest twice the size, without more power than a small target or this aperture takes well.
         const most=(size<=3?1:0.7)*kit.scopes[kit.active][0];
         const off=view=>Math.abs(view.angle*60-2*size);
-        const best=fits.filter(view=>view.mag<=most).sort((a,b)=>off(a)-off(b))[0] ||
+        return fits.filter(view=>view.mag<=most).sort((a,b)=>off(a)-off(b))[0] ||
             fits.sort((a,b)=>a.mag-b.mag)[0];
+    }
+    // The view to start with: framed when the size is known, high power for planets and double
+    // stars, and otherwise the widest.
+    function eyepiece(id,kit){
+        const views=Equipment.compare(kit,[1,6].includes(rows[id][2])?'detail':'find');
+        return sized(id) && framed(id,views,kit) || views[0];
+    }
+    // One line about the saved eyepiece for this target, or '' when there is nothing sure to say.
+    function framing(id,kit){
+        if(!kit || !sized(id))return '';
+        const views=Equipment.compare(kit,'find');
+        if(!views.length)return '';
+        const best=framed(id,views,kit);
         if(!best)return 'Wider than the view, use your lowest power';
         return 'Fits your '+kit.lenses[best.index][0]+' mm eyepiece'+
             (best.multiplier>1?' with your '+best.multiplier+'x Barlow':'');
     }
-    return {suggest,framing,weights};
+    return {suggest,framing,eyepiece,weights};
 }
 if(typeof module!=='undefined')module.exports=makeSuggest;

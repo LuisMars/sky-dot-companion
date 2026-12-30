@@ -21,6 +21,8 @@
 <script defer src="catalog.js"></script>
 <script defer src="planner.js?v=029-6"></script>
 <script defer src="sizes.js"></script>
+<script defer src="astronomy.browser.min.js"></script>
+<script defer src="bodies.js?v=029-6"></script>
 <script defer src="night.js?v=029-6"></script>
 <script defer src="seen.js?v=029-6"></script>
 <script defer src="suggest.js?v=029-6"></script>
@@ -34,6 +36,9 @@
 <script defer src="dot-link.js?v=029-6"></script>
 <script defer src="dot-host.js?v=029-6"></script>
 <script defer src="app.js?v=029-6"></script>
+<script defer src="events.js?v=029-6"></script>
+<script defer src="nightview.js?v=029-6"></script>
+<script defer src="coming.js?v=029-6"></script>
 <script defer src="tonight.js?v=029-6"></script>
 <script defer src="nearby.js?v=029-6"></script>
 <script defer src="backup.js?v=029-6"></script>
@@ -433,9 +438,15 @@
     <button id="jumpSend" class="primary" aria-haspopup="dialog" hidden>Send plan</button>
   </div>
   <div id="planTiming">
-    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planLight" class="note" hidden></p><p id="planMoon" class="note" hidden></p></div>
+    <div><p id="planPlace" class="note"></p><p id="planSite" hidden></p><p id="planSky" class="note" hidden></p></div>
     <button id="sessionLabel" aria-haspopup="dialog">Set hours</button>
   </div>
+  <button id="planEvent" hidden></button>
+  <div id="nightChart" hidden>
+    <svg id="nightCurves" aria-hidden="true"></svg>
+    <input id="nightTime" type="range" step="1" aria-label="Time of night" aria-describedby="planCaption">
+  </div>
+  <p id="planCaption" class="note" hidden><span id="planDark"></span> <span id="planMoon"></span></p>
   <p id="previewWarning" class="note" hidden></p>
   <button id="returnLog" class="wide" hidden>Import observations from Dot</button>
   <div id="planTools">
@@ -445,6 +456,7 @@
       <div id="listMenu">
         <button id="listAction" data-go="lists">Save list</button>
         <button id="openList" data-go="lists">Open a saved list</button>
+        <button id="bestFirst">Sort by best time</button>
         <button id="settingFirst">Sort by setting time</button>
         <button id="reorder">Reorder or remove</button>
         <button id="shareTargets" aria-haspopup="dialog" hidden>Share targets</button>
@@ -496,6 +508,11 @@
           <p class="note">On .23 and .24, use Log &amp; next for sightings.</p>
         </div>
       </dialog>
+  <div id="coming" hidden>
+    <h2>Coming up</h2>
+    <ol id="comingList"></ol>
+    <button id="allComing">Show 12 months</button>
+  </div>
 </section>
 <section id="lists" hidden>
   <h1 id="listsHeading">Observing lists</h1>
