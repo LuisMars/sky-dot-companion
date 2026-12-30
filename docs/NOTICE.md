@@ -10,6 +10,10 @@ The offline catalog contains 9,761 entries in Sky Dot index order. Coordinates u
 - The object sizes in `sizes.js` are adapted from OpenNGC at the same commit, under [CC BY-SA 4.0](licenses/OpenNGC.txt). `tools/sizes.py` takes the diameter of a circle with each object's area from the major and minor axes, or the major axis alone, in arcminutes rounded to 0.1.
 - Eleanor Lutz's [Western Constellations Atlas of Space](https://github.com/eleanorlutz/western_constellations_atlas_of_space/tree/f5258e29499a357ce132dacd312e46d9acf98f88) supplies David Nash's [HYG v3 star database](https://github.com/astronexus/HYG-Database) and [Stellarium](https://github.com/Stellarium/stellarium) western asterisms. See the [atlas references and data terms](https://github.com/eleanorlutz/western_constellations_atlas_of_space/blob/f5258e29499a357ce132dacd312e46d9acf98f88/README.md#license). Lutz's own data files are under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
+## Planets, Moon and events
+
+Positions of the Moon and planets, eclipses, constellations and other events are calculated with [Astronomy Engine 2.1.19](https://github.com/cosinekitty/astronomy/tree/v2.1.19), © 2019–2023 Don Cross, under the MIT license included at the top of `astronomy.browser.min.js`. The file is unmodified. Meteor shower dates, rates and radiants are from the [IMO Meteor Shower Calendar 2027](https://imo.net/files/meteor-shower/cal2027.pdf).
+
 ## Interactive map
 
 The optional site picker uses [Leaflet 1.9.4](https://leafletjs.com/), distributed under its [BSD 2-Clause license](leaflet/LICENSE). Online map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They are requested only when the map is open and are excluded from the offline application bundle.

@@ -26,7 +26,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     page.setDefaultTimeout(15000);
     const tap=s=>page.locator(s).first().click();
     const option=async id=>{await page.click('#listOptions summary');await page.click('#'+id);};
-    const names=()=>page.locator('#saved .object>div').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
+    const names=()=>page.locator('#saved .pick').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
     const shot=async label=>{
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
         await page.screenshot({path:'build-sim/session-'+label+'-'+width+'.png'});
@@ -65,7 +65,8 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     assert.deepEqual(await names(),initial);
     assert.equal(await page.getAttribute('#planSite','data-end'),'2026-12-29T04:00');
     assert.match(await page.textContent('#planSite'),/22:00–04:00/);
-    assert.match(await page.textContent('.window'),/Moving/);
+    // The Moon, first in the list, has a highest point like any target.
+    assert.match(await page.textContent('.window'),/^(Highest \d+° at|Still rising, \d+° at) \d\d:\d\d$/);
     assert.match(await page.locator('#saved .nightBar').first().getAttribute('aria-label'),/\d\d:\d\d to \d\d:\d\d/);
     await option('settingFirst');
     assert.equal((await names())[0],'M31');
@@ -78,7 +79,7 @@ const url=process.env.COMPANION_URL||'http://127.0.0.1:8765/';
     await shot('order');
     await tap('#doneOrder');
     const order=await names();
-    await tap('[aria-label="Set M42 as target"]');
+    await tap('#pick'+await page.evaluate(()=>planner.resolve(['M42'])[0]));
     await tap('#sendAim');
     await page.waitForFunction(()=>document.querySelector('#aimFeedback').textContent.includes('Applied'));
     const bytes=Buffer.from(await page.evaluate(()=>window.bytes));
@@ -194,12 +195,13 @@ async function planScreen(browser){
     assert(await page.isVisible('#saveNow'));
     assert.match(await page.getAttribute('#jumpSend','class'),/primary/);
     for(const row of await rows()){
-        assert.match(row.angle,/^-?\d+° now$/);
+        assert.match(row.angle,/^\d+° (N|NE|E|SE|S|SW|W|NW) (rising|sinking)$|^Below horizon $/);
         assert.equal(row.verdict,undefined);
         assert.equal(row.bar,undefined);
-        assert.deepEqual(row.buttons,['Aim']);
+        assert.equal(row.buttons.length,1);
+        assert(row.buttons[0].startsWith(row.name),'the row opens its target');
     }
-    assert(await page.isHidden('#planMoon'),'no Moon line without hours');
+    assert.match(await moonLine(),/^Moon \d+% lit, .+\.$/,'the Moon line is there without hours too');
 
     // By keyboard: it opens, Escape closes it and returns to the summary.
     const summary=page.locator('#listOptions summary');
@@ -251,11 +253,11 @@ async function planScreen(browser){
     // With hours: a bar, the highest point and a verdict only for a problem.
     await plan(['M31','M42','M33','M13','Moon']);
     await set('2026-12-27T21:00');
-    assert.match(await moonLine(),/^Moon 8\d% lit, rises 2[12]:\d\d$/);
+    assert.match(await moonLine(),/^Moon 8\d% lit, rises (19|2\d):\d\d\.$/);
     let list=await rows();
-    assert.deepEqual(list.map(r=>r.verdict),[undefined,undefined,'Too faint for this sky','Below 20° in these hours',undefined]);
+    assert.deepEqual(list.map(r=>r.verdict),[undefined,undefined,'Too faint for this sky','Below 20° in these hours','Below 20° in these hours']);
     for(const row of list.slice(0,4)){
-        assert.equal(row.angle,null,'the highest point replaces the start altitude');
+        assert.match(row.angle,/^\d+° (N|NE|E|SE|S|SW|W|NW) (rising|sinking)$|^Below horizon $/);
         assert.equal(row.bar.role,'img');
     }
     assert.match(list[0].window,/^Highest \d+° at \d\d:\d\d$/);
@@ -266,15 +268,15 @@ async function planScreen(browser){
     assert(Math.abs(list[0].bar.parts[0].right-list[0].bar.parts[1].left)<0.5,'parts touch');
     assert.notEqual(list[0].bar.parts[0].color,list[0].bar.parts[1].color);
     assert.match(list[0].bar.label,/^21:00 to (\d\d:\d\d) dark, \1 to 00:00 moonlit$/);
-    assert.equal(list[4].angle,null,'moving bodies have no position here, as before');
-    assert.match(list[4].window,/Moving object/);
-    assert.equal(list[4].verdict,undefined);
+    assert.match(list[4].angle,/^\d+° (N|NE|E|SE|S|SW|W|NW) (rising|sinking)$|^Below horizon $/,'the Moon has a position');
+    // The Moon rises at 22:17 and only reaches 18° by midnight: no usable time, so no highest point.
+    assert.equal(list[4].window,'');
     const verdict=await page.locator('#saved .verdict').first().evaluate(e=>[getComputedStyle(e).fontWeight,getComputedStyle(e).color,getComputedStyle(document.body).color]);
     assert.equal(verdict[0],'400');
     assert.equal(...await page.evaluate(()=>['.verdict','.window'].map(c=>getComputedStyle(document.querySelector('#saved '+c)).fontSize)),'verdict size');
     assert.equal(verdict[1],verdict[2]);
     await tap('#listOptions summary');
-    assert.deepEqual(await offered(),['Save list','Open a saved list','Sort by setting time','Reorder or remove','Share targets']);
+    assert.deepEqual(await offered(),['Save list','Open a saved list','Sort by best time','Sort by setting time','Reorder or remove','Share targets']);
     await page.keyboard.press('Escape');
     await plan(['M13','M42']);
     await option('settingFirst');
@@ -286,9 +288,9 @@ async function planScreen(browser){
     await tap('#undoSort');
     assert(await page.isHidden('#undoSort'));
 
-    // The Moon over the session.
-    for(const [time,line] of [['2027-01-12T21:00',/^Moon 2\d% lit, sets 2[123]:\d\d$/],['2027-01-02T21:00',/^Moon 2\d% lit, down throughout$/],
-        ['2027-01-22T21:00',/^Moon (99|100)% lit, up throughout$/],['2027-01-07T21:00',/^Moon 0% lit, down throughout$/]]){
+    // The Moon over the night, against Astronomy Engine's rise and set: 22:5x, 05:0x, 18:3x and 17:4x.
+    for(const [time,line] of [['2027-01-12T21:00',/^Moon 2\d% lit, sets 22:[45]\d\.$/],['2027-01-02T21:00',/^Moon 2\d% lit, rises 05:[01]\d\.$/],
+        ['2027-01-22T21:00',/^Moon (99|100)% lit, rises 18:[234]\d\.$/],['2027-01-07T21:00',/^Moon 0% lit, sets 17:[345]\d\.$/]]){
         await set(time);
         assert.match(await moonLine(),line,time);
     }
@@ -303,11 +305,22 @@ async function planScreen(browser){
     const seasons=async()=>(await rows()).map(r=>r.season||null);
     await plan(['M31','M42']);
     await set('2026-12-27T21:00');
-    const at20=await seasons();
+    // A season with time left shows only in the open target's details.
+    assert.deepEqual(await seasons(),[null,null]);
+    const opened=async()=>{
+        const found=[];
+        for(let i=0;i<2;i++){
+            await page.locator('#saved .pick').nth(i).click();
+            found.push((await seasons())[i]);
+            await page.locator('#saved .pick').nth(i).click();
+        }
+        return found;
+    };
+    const at20=await opened();
     assert.match(at20[0],/^Best from now to \d+ March$/);
     assert.equal(at20[1],'Best from now to 30 March');
     await set('2026-12-27T21:00','20°','2');
-    assert.equal((await seasons())[1],'Best from now to 3 April','duration');
+    assert.equal((await opened())[1],'Best from now to 3 April','duration');
     await set('2026-12-27T21:00','45°');
     const high=await seasons();
     assert.match(high[0],/^Last good evenings, until \d+ January$/,'ending');
@@ -419,13 +432,13 @@ async function planScreen(browser){
     for(const hours of ['set','live']){
         if(hours==='live'){await tap('#sessionLabel');await tap('#clearSession');}
         const kept=await page.evaluate(()=>{
-            const button=document.querySelectorAll('#saved [aria-label^="Set "]')[10];
+            const button=document.querySelectorAll('#saved .pick')[10];
             button.scrollIntoView({block:'center'});
             button.focus();
-            const before=[button.ariaLabel,scrollY];
+            const before=[button.id,scrollY];
             window.now+=60000;
             refresh();renderPlan();
-            return [before,[document.activeElement.ariaLabel,scrollY]];
+            return [before,[document.activeElement.id,scrollY]];
         });
         assert.deepEqual(kept[1],kept[0],hours);
     }
@@ -454,7 +467,13 @@ async function planScreen(browser){
     await set('2026-12-27T21:00');
     const hoursTop=await top();
     console.log(width+' px · first target at y='+Math.round(liveTop)+' live, y='+Math.round(hoursTop)+' with hours');
-    if(width===390)assert(liveTop<=400 && hoursTop<=400,'first target at '+liveTop+', '+hoursTop);
+    // The night chart comes first, and the first target still opens on the first screen.
+    if(width===390){
+        const [bottom,nav]=await page.evaluate(()=>{scrollTo(0,0);return [document.querySelector('#saved .pick').getBoundingClientRect().bottom,
+            document.querySelector('nav [data-go=plan]').getBoundingClientRect().top];});
+        assert(bottom<=nav,'first target ends at '+bottom+', below the navigation at '+nav);
+        assert(liveTop<=700 && hoursTop<=700,'first target at '+liveTop+', '+hoursTop);
+    }
     await shots('hours');
     await page.evaluate(()=>document.querySelectorAll('#saved .object')[2].scrollIntoView({block:'start'}));
     await page.screenshot({path:'build-sim/plan-targets-'+width+'.png'});
@@ -513,20 +532,29 @@ async function seasons(browser){
     await plan(['M42','M13','M31','M45','Moon','Polaris']);
     assert.equal(await lines.count(),0,'no hours, no seasons');
     await set('2027-01-05T21:00');
-    // One line under each target. None for the Moon, nor for a target always in season.
-    const under=await page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
+    // A row shows a line only for news. A season with time left is in the open target's details.
+    const rowLines=()=>page.evaluate(()=>[...document.querySelectorAll('#saved .object')].map(row=>{
         for(let next=row.nextElementSibling;next && !next.matches('.object');next=next.nextElementSibling)
             if(next.matches('.season'))return next.textContent;
         return null;
     }));
+    const closed=await rowLines();
+    assert.deepEqual(closed.map(Boolean),[false,true,false,false,false,false]);
+    assert.equal(await lines.count(),1);
+    // One line per open target. None for the Moon, nor for a target always in season.
+    const under=[];
+    for(let i=0;i<6;i++){
+        await page.locator('#saved .pick').nth(i).click();
+        under.push((await rowLines())[i]);
+        await page.locator('#saved .pick').nth(i).click();
+    }
     assert.match(under[0],/^Best until \d+ (March|April)$/);
     assert.match(under[1],/^Not yet, from \d+ April in your hours$/);
     assert.match(under[2],/^Best until \d+ (February|March)$/);
     assert.match(under[3],/^Best until \d+ (March|April)$/);
     assert.deepEqual(under.slice(4),[null,null]);
-    assert.equal(await lines.count(),4);
-    assert.equal(await buttons.count(),4);
-    assert.equal(await page.getAttribute('#saved button.season >> nth=0','aria-label'),'M42: '+under[0]);
+    assert.equal(await buttons.count(),1);
+    assert.equal(await page.getAttribute('#saved button.season >> nth=0','aria-label'),'M13: '+under[1]);
 
     // A redraw with nothing changed calculates nothing.
     await page.evaluate(()=>{window.seasonCalls=0;window.seasonTime=0;const season=night.season;
@@ -582,10 +610,10 @@ async function seasons(browser){
         return {value:radio.value,seen:radio.parentNode.contains(document.elementFromPoint(row.x+row.width/2,row.y+row.height/2)),
             focused:document.activeElement===radio};
     });
-    await buttons.nth(1).focus();
+    await buttons.first().focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    assert.equal(await buttons.nth(1).evaluate(b=>getComputedStyle(b).textDecorationLine),'underline');
+    assert.equal(await buttons.first().evaluate(b=>getComputedStyle(b).textDecorationLine),'underline');
     await page.keyboard.press('Enter');
     assert(await page.isVisible('#sessionPanel'));
     assert.equal(await page.inputValue('#sessionStart'),evening+'T21:00');
@@ -598,11 +626,14 @@ async function seasons(browser){
     assert(await page.isHidden('#sessionPanel'));
     assert.equal(await session(),before);
     assert.equal(await page.getAttribute('#planSite','data-end'),'2027-01-06T00:00');
-    assert(await buttons.nth(1).evaluate(b=>document.activeElement===b));
+    assert(await buttons.first().evaluate(b=>document.activeElement===b));
     await page.keyboard.press('Enter');
     await tap('#setSession');
     assert.equal(await page.getAttribute('#planSite','data-end'),(await page.evaluate(d=>addDays(d,1),evening))+'T00:00');
-    assert(await buttons.nth(1).evaluate(b=>document.activeElement===b),'focus stays on the line');
+    // Planned for that evening, M13 is in season: the line moves to its details and the row keeps focus.
+    assert.equal(await page.locator('#season'+await page.evaluate(()=>planner.resolve(['M13'])[0])).count(),0);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),
+        await page.evaluate(()=>'pick'+planner.resolve(['M13'])[0]),'focus stays on the target');
     // The other openers still start from the saved hours.
     await tap('#sessionLabel');
     assert.equal(await page.inputValue('#sessionStart'),evening+'T21:00');
@@ -664,7 +695,7 @@ async function chooseNight(browser){
     assert.equal(await page.inputValue('#sessionHours'),'3');
     assert(await page.isHidden('#startAtNight'));
     assert.equal(await page.textContent('#zoneNote'),'Times use Europe/Madrid.');
-    assert(await page.evaluate(()=>document.querySelector('.nightKey').compareDocumentPosition(document.getElementById('zoneNote'))&Node.DOCUMENT_POSITION_FOLLOWING));
+    assert(await page.evaluate(()=>document.querySelector('#nights .nightKey').compareDocumentPosition(document.getElementById('zoneNote'))&Node.DOCUMENT_POSITION_FOLLOWING));
     const chips=await page.locator('#sessionHoursChoices button').evaluateAll(all=>all.map(b=>[b.offsetTop,b.offsetWidth]));
     assert(chips.every(([,w])=>w>=44),JSON.stringify(chips));
     assert.equal(new Set(chips.map(([y])=>y)).size,width<390?2:1,JSON.stringify(chips));
@@ -703,7 +734,7 @@ async function chooseNight(browser){
     assert.match(await radios.nth(11).getAttribute('aria-label'),/^Thu 7 Jan, \d of 5 targets, New Moon, Moon up for 0 of 11 dark hours$/);
     assert.equal(await page.locator('#nightRows .nightBar[aria-hidden=true]').count(),14);
     assert.equal(await page.locator('#nights legend').innerText(),'Choose a night');
-    assert.match(await page.locator('.nightKey').innerText(),/Dark, no Moon\s+Moon is up/);
+    assert.match(await page.locator('#nights .nightKey').innerText(),/Dark, no Moon\s+Moon is up/);
     assert.equal(await chosen(),'2026-12-27');
 
     assert.match(await radios.first().getAttribute('aria-label'),/, Moon up for \d+ of \d+ dark hours/);
@@ -792,12 +823,12 @@ async function chooseNight(browser){
         const backdrop=await page.evaluate(()=>getComputedStyle(document.getElementById('sessionPanel'),'::backdrop').backgroundColor);
         assert.equal(backdrop.startsWith('rgba(0, 0, 0,'),theme==='night',theme+' '+backdrop);
     }
-    // A plan of solar system objects has nothing to count.
+    // The Moon and planets count like any target.
     await close();
     await plan(['Moon']);
     await open();
-    assert.equal((await texts())[0],'Sat 27 Mar');
-    assert(await page.isHidden('#nightTargets'));
+    assert.match((await texts())[0],/^Sat 27 Mar [01] of 1$/);
+    assert(await page.isVisible('#nightTargets'));
 
     // No astronomical darkness.
     await close();

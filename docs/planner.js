@@ -40,17 +40,45 @@ function makePlanner(rows){
         }));
     }
     const rad=Math.PI/180;
+    // Local mean sidereal time, degrees.
+    const sidereal=(time,site)=>280.46061837+360.98564736629*(time/86400000-10957.5)+site[1]/100;
+    // Rotation from J2000 to the mean equator of the date, IAU 1976 (Meeus, Astronomical
+    // Algorithms, chapter 21). It moves 0.00004 degrees a day, so one per day is plenty.
+    let precessedDay=null,matrix;
+    function precession(time){
+        const day=Math.floor(time/86400000);
+        if(day===precessedDay)return matrix;
+        const t=(day-10957)/36525, arcsec=rad/3600;
+        const zeta=(2306.2181+(0.30188+0.017998*t)*t)*t*arcsec;
+        const z=(2306.2181+(1.09468+0.018203*t)*t)*t*arcsec;
+        const theta=(2004.3109-(0.42665+0.041833*t)*t)*t*arcsec;
+        const a=Math.cos(zeta),b=Math.sin(zeta),c=Math.cos(z),d=Math.sin(z),e=Math.cos(theta),f=Math.sin(theta);
+        precessedDay=day;
+        return matrix=[c*e*a-d*b,-c*e*b-d*a,-c*f, d*e*a+c*b,-d*e*b+c*a,-d*f, f*a,-f*b,e];
+    }
+    // Unit vectors of the catalog's J2000 positions, filled on first use.
+    const vector=(ra,dec)=>{
+        const cd=Math.cos(dec*rad);
+        return [cd*Math.cos(ra*rad),cd*Math.sin(ra*rad),Math.sin(dec*rad)];
+    };
+    const vectors=[];
+    // Coordinates are J2000. The observer's axes are turned into J2000 once per call.
     function horizontal(now,site){
         if(!site)return ()=>null;
         const lat=site[0]/100*rad, sl=Math.sin(lat), cl=Math.cos(lat);
-        const lst=280.46061837+360.98564736629*(now/86400000-10957.5)+site[1]/100;
+        const lst=sidereal(now,site)*rad, st=Math.sin(lst), ct=Math.cos(lst);
+        const m=precession(now);
+        // Zenith, north and east, each times the transposed matrix.
+        const zx=cl*ct, zy=cl*st, qx=-sl*ct, qy=-sl*st;
+        const ux=m[0]*zx+m[3]*zy+m[6]*sl, uy=m[1]*zx+m[4]*zy+m[7]*sl, uz=m[2]*zx+m[5]*zy+m[8]*sl;
+        const nx=m[0]*qx+m[3]*qy+m[6]*cl, ny=m[1]*qx+m[4]*qy+m[7]*cl, nz=m[2]*qx+m[5]*qy+m[8]*cl;
+        const ex=m[3]*ct-m[0]*st, ey=m[4]*ct-m[1]*st, ez=m[5]*ct-m[2]*st;
         return (i,coordinates)=>{
-            const [,,kind,,ra,dec]=coordinates||rows[i];
-            if(kind===1)return null;
-            const h=(lst-ra)*rad,sd=Math.sin(dec*rad),cd=Math.cos(dec*rad);
-            const up=sl*sd+cl*cd*Math.cos(h);
-            return {alt:Math.asin(Math.max(-1,Math.min(1,up)))/rad,
-                az:Math.atan2(-cd*Math.sin(h),cl*sd-sl*cd*Math.cos(h))};
+            const row=coordinates||rows[i];
+            if(row[2]===1)return null;
+            const [x,y,z]=coordinates?vector(row[4],row[5]):vectors[i]||(vectors[i]=vector(row[4],row[5]));
+            return {alt:Math.asin(Math.max(-1,Math.min(1,ux*x+uy*y+uz*z)))/rad,
+                az:Math.atan2(ex*x+ey*y+ez*z,nx*x+ny*y+nz*z)};
         };
     }
     // Approximate solar coordinates and twilight limits from the US Naval Observatory.
@@ -63,7 +91,10 @@ function makePlanner(rows){
         const tilt=(23.439-0.00000036*days)*rad;
         const ra=Math.atan2(Math.cos(tilt)*Math.sin(lon),Math.cos(lon))/rad;
         const dec=Math.asin(Math.sin(tilt)*Math.sin(lon))/rad;
-        return horizontal(time,site)(null,[null,null,0,null,ra,dec]).alt;
+        // Already of the date: no precession.
+        const lat=site[0]/100*rad, h=(sidereal(time,site)-ra)*rad;
+        const up=Math.sin(lat)*Math.sin(dec*rad)+Math.cos(lat)*Math.cos(dec*rad)*Math.cos(h);
+        return Math.asin(Math.max(-1,Math.min(1,up)))/rad;
     }
     function sunlight(time,site){
         if(!site)return null;

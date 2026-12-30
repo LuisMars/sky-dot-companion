@@ -57,7 +57,7 @@ Losing range, closing the page or putting either device to sleep can interrupt t
 1. Use Chrome on Android with Bluetooth enabled. Pair your own trusted phone in KodeOS settings. Pairing grants console access. On the Kode Dot, choose **Sync** on the first site screen or **Menu → Sync**. Keep **Ready to receive** open.
 2. On the phone, open **Site** and tap **Use my location** or enter decimal coordinates. Open **Connect → Site & time** and tap **Send site and time**, choose your Kode Dot if prompted and check the values on its screen. The phone refreshes UTC after the Bluetooth chooser closes. Choose **Apply** within a minute. Sky Dot 00.00.15 and later cancel pending phone requests on disconnect. If the connection drops after approval, check the Dot before retrying. Sending time resets alignment, so do this before aligning.
 3. In **Explore** or **Plan**, tap **Set hours** to choose a date, start time, duration and minimum altitude. Both pages use the browser’s local time zone, even when the site is elsewhere. The Dot always receives the current UTC when you send the time.
-4. Save the list on the phone for later. Choose **Send plan** to review your targets. Sending a plan keeps the current alignment. Site and time are sent separately from **Connect → Site & time**. Choose **Send over Bluetooth** when ready. From .21, choose **Menu → Plan** to follow up to 32 targets in web order. Apply replaces the previous plan. Sky Dot also appends any new favorites if they all fit. Otherwise it leaves Saved unchanged. Earlier firmware only merges into Saved. **Aim → Send [object] only** leaves the plan intact. Reopen **Menu → Sync** for each transfer.
+4. Save the list on the phone for later. Choose **Send plan** to review your targets. Sending a plan keeps the current alignment. Site and time are sent separately from **Connect → Site & time**. Choose **Send over Bluetooth** when ready. From .21, choose **Menu → Plan** to follow up to 32 targets in web order. Apply replaces the previous plan. Sky Dot also appends any new favorites if they all fit. Otherwise it leaves Saved unchanged. Earlier firmware only merges into Saved. Opening a target and choosing **Send [object] only** leaves the plan intact. Reopen **Menu → Sync** for each transfer.
 
 Check the sidebar or phone **Menu** for **Ready offline** before leaving network coverage. Reopen this same URL and check the active observing site. The cached app works without a hotspot. If your browser lacks Web Bluetooth, select a site and open **Connect**. Copy the signed latitude, longitude and UTC into **Observing site** on the Kode Dot. See [Web Bluetooth availability](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API).
 
@@ -77,17 +77,44 @@ The daylight, twilight and night estimates use the [US Naval Observatory solar c
 
 Open **Set hours**. With no hours saved, it starts at tonight's nightfall for three hours, or now if it is already dark. Tonight starts when the Sun reaches 18° below the horizon. In summer, where it never gets that low, tonight starts at 12° below, and where it never gets there either, now. Past the middle of the night's darkness, with under an hour of it left, tonight means the next nightfall. Under the hours are 14 nights, and **Show more** adds 14.
 
-Each night has a bar from 18:00 to 07:00 at the site. It marks full darkness and shows which part of it has the Moon up and more than a quarter lit. With targets in your plan, "3 of 5" means three of five have no note under [Ratings](#ratings) in your hours. Solar system objects are not counted. A row can also say **New Moon** or **No full darkness**. Picking a night changes the date and keeps your start time, duration and altitude. Nothing changes in the plan until you tap **Set hours**.
+Each night has a bar from 18:00 to 07:00 at the site. It marks full darkness and shows which part of it has the Moon up and more than a quarter lit. With targets in your plan, "3 of 5" means three of five have no note under [Ratings](#ratings) in your hours. Planets and the Moon count too. A row can also say **New Moon** or **No full darkness**. Picking a night changes the date and keeps your start time, duration and altitude. Nothing changes in the plan until you tap **Set hours**.
 
 ### Read the plan
 
-**Plan** shows your targets in order. With hours set, each target has a bar for the session that separates usable dark time from usable time under moonlight, plus its highest altitude and when it gets there. A line near the top says how lit the Moon is and when it rises or sets. These times use five-minute samples. Above it, "5 of 6 targets suit these hours" counts the same targets as the night's row. A session which starts after midnight is named after its evening, such as **Night of Tue 5 Jan**.
+**Plan** opens with the night at your site, from sunset to sunrise. The chart shows how high each target stands, with lighter shades for twilight and a dotted line for the Moon. Your hours stand out from the rest of the night, and the thicker part of a curve is the time a target is usable. The dashed line is your minimum altitude. Without hours it shows tonight.
 
-**Add targets** and **Send plan** stay on screen. **List options** holds **Save list**, **Open a saved list**, **Sort by setting time**, **Reorder or remove** and **Share targets**. To remove a target, choose **Reorder or remove**, tap the cross beside it and then **Done**. **Undo sort** brings the old order back. Save the list to keep your targets and hours after a reload.
+Drag along the chart, tap it or use the arrow keys to move the time. Each target's row shows its altitude and direction at that moment. The line under the chart gives the hours of full darkness, how lit the Moon is and when it rises or sets. Times use five-minute samples.
+
+With hours set, each row also has a bar for the session, which separates usable dark time from usable time under moonlight, plus the highest altitude and when it gets there. "5 of 6 targets suit these hours" counts the same targets as the night's row in **Set hours**. A session which starts after midnight is named after its evening, such as **Night of Tue 5 Jan**.
+
+Tap a target to choose it and open its details:
+
+- **Transit** with altitude and side of the sky, and rise and set times for that night
+- airmass and hour angle at the time on the chart
+- distance from the Moon, J2000 coordinates and constellation. Planet coordinates are for the time on the chart
+- size and average surface brightness in magnitudes per square arcsecond, from catalog values
+- the saved eyepiece to start with, its magnification, true field and exit pupil
+- for Jupiter, transits of its large moons and their shadows that night, within about six minutes
+
+Planets and the Moon show their magnitude, apparent size and percent lit in their row.
+
+**Add targets** and **Send plan** stay on screen. **List options** holds **Save list**, **Open a saved list**, **Sort by best time**, **Sort by setting time**, **Reorder or remove** and **Share targets**. **Sort by best time** puts each target near its highest point in your hours, so targets which are already sinking come first. To remove a target, choose **Reorder or remove**, tap the cross beside it and then **Done**. **Undo sort** brings the old order back. Save the list to keep your targets and hours after a reload.
+
+### Events
+
+**Coming up** in Plan lists the next events you can see from your site, and **Show 12 months** lists a year:
+
+- solar and lunar eclipses
+- oppositions of Mars to Neptune
+- greatest elongations of Mercury and Venus
+- planets within 1.5° of each other, and the Moon within 2° of a planet
+- the maximum of nine major meteor showers
+
+The time is the best moment to look. Tap an event to open **Set hours** around it. Nothing changes until you tap **Set hours**. An event on the planned night also shows above the chart. Events after midnight are listed under the evening before, as **Night of**, and solar eclipses under their calendar day. Meteor shower dates and rates are from the International Meteor Organization's 2027 calendar. The rate, ZHR, is for a perfect sky with the radiant overhead, so expect fewer. Faint penumbral lunar eclipses are left out. Never look at the Sun without a certified solar filter.
 
 ### Ratings
 
-A target gets a note when something is in the way: below your minimum altitude, not dark enough, too faint for this sky, close to the Moon, or faint detail hidden by moonlight. A galaxy or nebula gets the last note when the Moon leaves it less than an hour, or takes some of a shorter window. No note means none of these applies. The notes are estimates from your site's sky brightness, your telescope's aperture (150 mm if none is saved), catalog brightness and size, and the Sun and Moon calculated in the browser. Galaxies and nebulae need the Sun 18° below the horizon; stars, double stars and clusters count from 12°. The calculation knows nothing about weather, trees, nearby lamps or your eyes.
+A target gets a note when something is in the way: below your minimum altitude, not dark enough, too faint for this sky, close to the Moon, or faint detail hidden by moonlight. A galaxy or nebula gets the last note when the Moon leaves it less than an hour, or takes some of a shorter window. The Moon, Mercury and Venus count from sunset, Mars, Jupiter and Saturn from 6° below the horizon, and Uranus and Neptune from 12°; moonlight does not count against them. No note means none of these applies. The notes are estimates from your site's sky brightness, your telescope's aperture (150 mm if none is saved), catalog brightness and size, and the Sun and Moon calculated in the browser. Galaxies and nebulae need the Sun 18° below the horizon; stars, double stars and clusters count from 12°. The calculation knows nothing about weather, trees, nearby lamps or your eyes.
 
 ### Seasons
 
@@ -105,9 +132,9 @@ Each row gives the highest altitude and, when your saved gear allows, which eyep
 
 ## Sky brightness
 
-Each site has a sky brightness in magnitudes per square arcsecond at the zenith. A larger number is a darker sky. When you choose a site that has no value yet, by any method, Sky Dot looks up an estimate and labels it **estimated**. Tap **Change** to pick City, Suburb, Rural or Dark, or to type a reading from a sky quality meter. A reading keeps two decimals and shows one. Your value is never replaced by an estimate. You can add your own Bortle class as a note; it does not change ratings. If there is no estimate, for example offline at a new place or outside 60° S to 75° N, ratings assume a suburban 20.0 until you set a value.
+Each site has a sky brightness in magnitudes per square arcsecond at the zenith. A larger number is a darker sky. When you choose a site that has no value yet, by any method, Sky Dot looks up an estimate and labels it **estimated**. Tap **Change** to pick City, Suburb, Rural or Dark, or to type a reading from a sky quality meter. A reading keeps two decimals and shows one. Your value is never replaced by an estimate. Plan and Site show the Bortle class which usually goes with that brightness, as "about Bortle 4". It is a rough match, since the scale describes what you see. Enter your own class to replace it. Neither changes ratings. If there is no estimate, for example offline at a new place or outside 60° S to 75° N, ratings assume a suburban 20.0 until you set a value.
 
-The estimate comes from the World Atlas 2016, which models artificial light from 2015 satellite data. It can be wrong for your exact spot and it is not a Bortle class. See [NOTICE](docs/NOTICE.md) for the credit and license.
+The estimate comes from the World Atlas 2016, which models artificial light from 2015 satellite data. It can be wrong for your exact spot. See [NOTICE](docs/NOTICE.md) for the credit and license.
 
 **Pick on map** has a **Light pollution** checkbox. Darker shades mean darker skies. Zoom in if the map asks you to. The layer needs a recent browser.
 
@@ -120,11 +147,11 @@ The estimate comes from the World Atlas 2016, which models artificial light from
 | `tile.openstreetmap.org` | Map images for the area in view | While the map is open |
 | `sky-dot.local` or the address you enter | Wi-Fi sync with your Dot | When you choose Wi-Fi |
 
-Exact coordinates are not sent for brightness, only which 5° file is wanted. The browser keeps up to 60 of those files for offline use. City search, suggestions, ratings and the Moon are worked out in the browser. **Use my location** asks your browser, which may use its own location service.
+Exact coordinates are not sent for brightness, only which 5° file is wanted. The browser keeps up to 60 of those files for offline use. City search, suggestions, ratings, planets, events and the Moon are worked out in the browser. **Use my location** asks your browser, which may use its own location service.
 
 ## Record an observation
 
-In **Plan**, tap **Aim** for the target, then open **Logbook** from the desktop sidebar or phone menu. You can also type a name. An untouched form follows the current target. Once you start writing, your draft stays with its original object while you navigate. Check the displayed setup, then tap **Log observation**. The timestamp is the current UTC, even when previewing another date.
+In **Plan**, tap the target, then open **Logbook** from the desktop sidebar or phone menu. You can also type a name. An untouched form follows the current target. Once you start writing, your draft stays with its original object while you navigate. Check the displayed setup, then tap **Log observation**. The timestamp is the current UTC, even when previewing another date.
 
 Choose **Export log** for a JSON copy of the observations alone. This file omits saved sites. Use **Backups** for a restorable copy of all your saved data. Older entries may show example gear if you logged before saving equipment.
 
@@ -246,7 +273,7 @@ Use **Compare eyepieces** to check combinations. In the sidebar or phone menu, c
 
 1. In **Gear → Setup**, use the telescope’s native focal length. Under **Barlows**, add each accessory once with its own name and factor. Select it and check **Barlow fitted now** only when using it. You can compare every shared Barlow with each compatible eyepiece, regardless of which telescope was active when you added it.
 2. Keep **Include in suggestions** checked for the eyepieces you have with you. Save each edit. The four eyepieces are shared by all scopes. Record the holder size on the telescope, the barrel size on each eyepiece and the sizes at both ends of the Barlow. Use the actual opening with your adapter fitted. Leave unconfirmed sizes as **Unknown**.
-3. In **Plan**, tap **Aim** on an object, then **Eyepieces for…**. Start with **Find the target** for a wide view. **General viewing** aims for a 2 mm exit pupil. **Fine detail** or **Split a close pair** aims for 1 mm in steady air. Filter by **All**, **No Barlow** or **With Barlow**. A 24 mm eyepiece with a 2× Barlow appears separately as a 12 mm equivalent. Both choices use the same physical eyepiece slot. Look under **Other combinations** for alternatives.
+3. In **Plan**, tap an object, then **Eyepieces for…**. Start with **Find the target** for a wide view. **General viewing** aims for a 2 mm exit pupil. **Fine detail** or **Split a close pair** aims for 1 mm in steady air. Filter by **All**, **No Barlow** or **With Barlow**. A 24 mm eyepiece with a 2× Barlow appears separately as a 12 mm equivalent. Both choices use the same physical eyepiece slot. Look under **Other combinations** for alternatives.
 4. Choose **Review setup**. Check the lens and whether the Barlow should be fitted. Choose **Save setup** or **Discard**. To use the setup on Kode Dot, send the selected setup or sync all equipment. Physically fit the indicated optics.
 
 These offline suggestions use the active scope, enabled eyepieces and target type. The browser checks the telescope-to-eyepiece fit directly for a bare eyepiece and checks both interfaces separately with a Barlow. It skips mismatched sizes and flags unconfirmed sizes. Check focus travel, clearance and adapter fit on your equipment. The app considers combinations up to 200× with exit pupils from 0.5 to 7 mm and fields from 0.01° to 30°. The catalog lacks angular sizes and pair separations. It cannot predict how much detail the atmosphere will allow. A tilde indicates a field estimated from the apparent angle.

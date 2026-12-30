@@ -18,7 +18,7 @@ const kit={active:1,ring:true,scopes:[[110,600,0],[80,480,0,2,false],[145,880,3]
             await p.evaluate(k=>localStorage.setItem(gearKey,JSON.stringify(k)),kit);
             await p.reload();
             await p.evaluate(()=>{saved.add(catalog.findIndex(o=>o[0]==='Sirius'));go('plan');});
-            await p.getByRole('button',{name:'Set Sirius as target'}).click();
+            await p.click('#pick'+await p.evaluate(()=>planner.resolve(['Sirius'])[0]));
             await p.click('#compareAim');
             assert.equal(await p.inputValue('#goal'),'find');
             assert.match(await p.textContent('#adviceResult'),/EP 2.*No Barlow.*15.0×/);

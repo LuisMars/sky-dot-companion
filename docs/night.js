@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Moon, darkness and target verdicts. No DOM and no storage.
 'use strict';
-function makeNight(rows,sizes,planner){
+// bodies is makeBodies() from bodies.js. Without it planets stay unjudged (null), but
+// moon() needs it, and with it assess() of other targets and nights().
+function makeNight(rows,sizes,planner,bodies){
     const rad=Math.PI/180;
     const sin=x=>Math.sin(x*rad), cos=x=>Math.cos(x*rad);
     const clamp=x=>Math.max(-1,Math.min(1,x));
@@ -10,6 +12,8 @@ function makeNight(rows,sizes,planner){
         deepKinds:[4,5], // Galaxies and nebulae need full darkness and little moonlight.
         pointKinds:[0,6], // Stars and double stars.
         moonUp:-0.826, // Altitude of the Moon's centre at rise and set, degrees.
+        riseUp:-0.5667, // The same for stars and planets: refraction alone.
+        passageStep:600000, // Altitude sampling interval for rise, transit and set, ms.
         moonLit:25, // A Moon lit more than this, in percent, gets in the way.
         moonNear:15, // Degrees.
         deepMinutes:60, // Time without that Moon which a deep kind needs.
@@ -29,35 +33,26 @@ function makeNight(rows,sizes,planner){
         ending:45 // Days to the last good evening.
     };
 
-    // Truncated lunar series: about half a degree, for rise, set and glare.
-    // RA and Dec are of date, about 0.4 degrees from the catalog's J2000 positions.
+    // Sun altitude, degrees, below which a planet is worth a look. Bright ones first.
+    const sunBelow={Moon:-0.833,Mercury:-0.833,Venus:-0.833,Mars:-6,Jupiter:-6,Saturn:-6,Uranus:-12,Neptune:-12};
+    // Position of a target of any kind: at is planner.horizontal(time,site).
+    function place(id,time,site,at){
+        if(rows[id][2]!==1)return at(id);
+        const {ra,dec}=bodies.position(id,time,site);
+        return at(null,[null,null,0,null,ra,dec]);
+    }
+    // alt is in degrees at the observer, ra and dec are J2000 and topocentric, lit is percent.
     function moon(time,site){
         if(!site)return null;
-        const days=time/86400000-10957.5;
-        const anomaly=134.963+13.064993*days;
-        const node=93.272+13.229350*days;
-        const elongation=297.850+12.190749*days;
-        const sunAnomaly=357.529+0.98560028*days;
-        const sunLon=280.459+0.98564736*days+1.915*sin(sunAnomaly)+0.020*sin(2*sunAnomaly);
-        const lon=218.316+13.176396*days+6.289*sin(anomaly)+1.274*sin(2*elongation-anomaly)+
-            0.658*sin(2*elongation)-0.186*sin(sunAnomaly);
-        const lat=5.128*sin(node);
-        const tilt=23.439;
-        const ra=(Math.atan2(sin(lon)*cos(tilt)-Math.tan(lat*rad)*sin(tilt),cos(lon))/rad+360)%360;
-        const dec=Math.asin(sin(lat)*cos(tilt)+cos(lat)*sin(tilt)*sin(lon))/rad;
-        const geocentric=planner.horizontal(time,site)(null,[null,null,0,null,ra,dec]).alt;
-        // Parallax: seen from the surface, the Moon sits up to 0.95 degrees lower.
-        const alt=geocentric-0.951*cos(geocentric);
-        const lit=(1-cos(lat)*cos(lon-sunLon))*50;
-        return {alt,ra,dec,lit};
+        const {ra,dec}=bodies.position(bodies.moon,time,site);
+        const {alt}=planner.horizontal(time,site)(null,[null,null,0,null,ra,dec]);
+        return {alt,ra,dec,lit:bodies.info(bodies.moon,time).lit};
     }
     function separation(ra1,dec1,ra2,dec2){
         return Math.acos(clamp(sin(dec1)*sin(dec2)+cos(dec1)*cos(dec2)*cos(ra1-ra2)))/rad;
     }
-    function darkness(time,site){
-        const alt=planner.solarAltitude(time,site);
-        return alt<=-18?'full':alt<=-12?'late':'none';
-    }
+    const level=sun=>sun<=-18?'full':sun<=-12?'late':'none';
+    const darkness=(time,site)=>level(planner.solarAltitude(time,site));
     // When tonight starts, rounded up to a quarter hour once it has. The night, from one
     // local noon to the next, counts from the Sun at -18 degrees, or at -12 if it never
     // gets to -18. Past the middle of that darkness with under an hour of it left, the next
@@ -84,17 +79,20 @@ function makeNight(rows,sizes,planner){
     }
     // sky is the sky brightness in magnitudes per square arcsecond, aperture is in mm.
     // Magnitudes to spare under this sky and aperture. Negative is too faint.
-    function headroom(id,aperture,sky){
-        const [,,kind,mag]=rows[id];
+    // A planet's magnitude changes: without a time it cannot be judged.
+    function headroom(id,aperture,sky,time){
+        const [,,kind]=rows[id];
+        const mag=kind===1 && bodies && time!==undefined?bodies.info(id,time).mag:rows[id][3];
         const eye=limits.eyeZero-5*Math.log10(10**(limits.eyeOffset-sky/5)+1);
         const scope=eye+5*Math.log10(aperture/limits.pupil);
-        const spare=scope-(limits.pointKinds.includes(kind)?limits.pointMargin:limits.extendedMargin)-mag;
+        // Planets are small bright disks: they get the margin of a star.
+        const spare=scope-(kind===1 || limits.pointKinds.includes(kind)?limits.pointMargin:limits.extendedMargin)-mag;
         const size=sizes[id];
         if(!limits.deepKinds.includes(kind) || !size)return spare;
         const surface=mag+2.5*Math.log10(Math.PI/4*(size*60)**2);
         return Math.min(spare,sky-(surface-limits.surfaceOffset-limits.surfaceBonus*Math.max(0,limits.bonusMag-mag)));
     }
-    const tooFaint=(id,aperture,sky)=>headroom(id,aperture,sky)<0;
+    const tooFaint=(id,aperture,sky,time)=>headroom(id,aperture,sky,time)<0;
 
     // The Sun and Moon do not depend on the target: targets of one session share their samples.
     const cache=new Map();
@@ -107,7 +105,8 @@ function makeNight(rows,sizes,planner){
         const end=start+duration*3600000;
         for(let time=start;time<end;time+=limits.step){
             const lunar=moon(time,site),up=lunar.alt>=limits.moonUp;
-            list.push({time,until:Math.min(time+limits.step,end),at:planner.horizontal(time,site),dark:darkness(time,site),
+            const sun=planner.solarAltitude(time,site);
+            list.push({time,until:Math.min(time+limits.step,end),at:planner.horizontal(time,site),sun,dark:level(sun),
                 moon:lunar,up,glare:up && lunar.lit>limits.moonLit});
         }
         if(cache.size>=100)cache.clear();
@@ -116,23 +115,26 @@ function makeNight(rows,sizes,planner){
     }
 
     // Verdict for one target in one session: duration in hours, floor in degrees.
-    // Solar system objects have no fixed position and get null, as does a missing site.
+    // A missing site gets null. Moonlight and surface brightness do not apply to the Moon
+    // and planets: they need only a dark enough sky, altitude and magnitude.
     function assess(id,{site,start,duration,floor,aperture,sky}){
-        const [,,kind,,ra,dec]=rows[id];
-        if(kind===1 || !site)return null;
+        const [name,,kind,,ra,dec]=rows[id];
+        const planet=kind===1;
+        if(!site || planet && !bodies)return null;
         const deep=limits.deepKinds.includes(kind);
         const spans=[];
         let above=false,best=null,peak=null,usable=0,clear=0,previous=null;
         for(const sample of samples(site,start,duration)){
-            const alt=sample.at(id).alt;
+            const alt=place(id,sample.time,site,sample.at).alt;
             above=above || alt>=floor;
-            if(alt<floor || (sample.dark!=='full' && (deep || sample.dark!=='late'))){
+            const bright=planet?sample.sun>sunBelow[name]:sample.dark!=='full' && (deep || sample.dark!=='late');
+            if(alt<floor || bright){
                 previous=null;
                 continue;
             }
-            if(previous && previous.up===sample.up && previous.glare===sample.glare){
+            if(previous && (planet || previous.up===sample.up && previous.glare===sample.glare)){
                 spans[spans.length-1].end=sample.until;
-            }else spans.push({start:sample.time,end:sample.until,moon:sample.glare});
+            }else spans.push({start:sample.time,end:sample.until,moon:!planet && sample.glare});
             const minutes=(sample.until-sample.time)/60000;
             usable+=minutes;
             if(!sample.glare)clear+=minutes;
@@ -141,7 +143,8 @@ function makeNight(rows,sizes,planner){
         }
         const verdict=(reason,text)=>({spans,peak,peakTime:best?best.time:null,reason,text});
         if(!best)return verdict('low',above?'Not dark enough in these hours':`Below ${floor}° in these hours`);
-        if(tooFaint(id,aperture,sky))return verdict('faint','Too faint for this sky');
+        if(tooFaint(id,aperture,sky,best.time))return verdict('faint','Too faint for this sky');
+        if(planet)return verdict(null,'');
         if(best.glare){
             const apart=separation(ra,dec,best.moon.ra,best.moon.dec);
             if(apart<limits.moonNear)return verdict('near-moon',`Moon ${Math.round(apart)}° away`);
@@ -150,7 +153,63 @@ function makeNight(rows,sizes,planner){
         if(deep && clear<Math.min(limits.deepMinutes,usable))return verdict('moonlight','Moonlight will hide faint detail');
         return verdict(null,'');
     }
-    // Verdicts which are good, out of all of them. Moving bodies have none.
+    // Targets tracked over one night share the sky's orientation at each time.
+    const skies=new Map();
+    function skyAt(time,site){
+        const key=time+' '+site;
+        let at=skies.get(key);
+        if(!at){
+            if(skies.size>=2000)skies.clear();
+            skies.set(key,at=planner.horizontal(time,site));
+        }
+        return at;
+    }
+    // Altitude and azimuth in degrees from from to to, both included, every step ms.
+    function track(id,{site,from,to,step=limits.step}){
+        if(!site)return [];
+        if(rows[id][2]===1 && !bodies)return null;
+        const at=time=>{
+            const {alt,az}=place(id,time,site,skyAt(time,site));
+            return {time,alt,az:(az/rad+360)%360};
+        };
+        const list=[];
+        for(let time=from;time<to;time+=step)list.push(at(time));
+        list.push(at(to));
+        return list;
+    }
+    // The first rise, upper culmination and set between from and to, to within a minute.
+    // Each is null if it does not happen then. A target which stays up (circumpolar) has no
+    // rise or set, and a transit below the horizon is not one: never-rising targets get all null.
+    function passage(id,{site,from,to}){
+        const [name,,kind]=rows[id];
+        if(!site || kind===1 && !bodies)return null;
+        const horizon=kind===1 && name==='Moon'?limits.moonUp:limits.riseUp;
+        const samples=track(id,{site,from,to,step:limits.passageStep});
+        const found={rise:null,transit:null,set:null,transitAlt:null};
+        // East of the meridian the azimuth is between 0 and 180 degrees.
+        const up=p=>p.alt>=horizon,east=p=>sin(p.az)>0;
+        const refine=(a,b,test)=>{
+            while(b.time-a.time>30000){
+                const time=Math.round((a.time+b.time)/2),[middle]=track(id,{site,from:time,to:time});
+                if(test(middle)===test(a))a=middle;
+                else b=middle;
+            }
+            return b;
+        };
+        for(let i=1;i<samples.length;i++){
+            const a=samples[i-1],b=samples[i];
+            if(up(a)!==up(b)){
+                const event=up(b)?'rise':'set';
+                found[event]??=refine(a,b,up).time;
+            }
+            if(found.transit===null && east(a) && !east(b)){
+                const top=refine(a,b,east);
+                if(up(top)){found.transit=top.time;found.transitAlt=top.alt;}
+            }
+        }
+        return found;
+    }
+    // Verdicts which are good, out of all of them.
     function tally(verdicts){
         const judged=verdicts.filter(Boolean);
         return {good:judged.filter(v=>!v.reason).length,total:judged.length};
@@ -265,6 +324,7 @@ function makeNight(rows,sizes,planner){
         }
         return good===null?null:{state:good?'always':'never',date:null};
     }
-    return {moonUp:limits.moonUp,moon,separation,darkness,tonight,headroom,tooFaint,assess,tally,shift,evening,start,nights,season};
+    return {moonUp:limits.moonUp,moon,separation,darkness,tonight,headroom,tooFaint,assess,tally,track,passage,
+        shift,evening,start,nights,season};
 }
 if(typeof module!=='undefined')module.exports=makeNight;

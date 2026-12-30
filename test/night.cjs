@@ -11,7 +11,8 @@ const data=readFileSync(path.join(__dirname,'../docs/catalog.js'),'utf8').trim()
 const rows=JSON.parse(data.slice(data.indexOf('const catalog=')+'const catalog='.length,-1));
 const sizeData=readFileSync(path.join(__dirname,'../docs/sizes.js'),'utf8').trim();
 const sizes=JSON.parse(sizeData.slice(sizeData.indexOf('const sizes=')+'const sizes='.length,-1));
-const night=makeNight(rows,sizes,makePlanner(rows));
+const bodies=require('../docs/bodies.js')(rows,require('../docs/astronomy.browser.min.js'));
+const night=makeNight(rows,sizes,makePlanner(rows),bodies);
 const madrid=[4042,-370],at=iso=>Date.parse(iso);
 
 // Full and new Moon.
@@ -100,13 +101,17 @@ const midsummer=session('2027-06-21T23:30Z',{site:[5000,0],duration:1});
 assert.equal(night.assess(id('M51'),midsummer).text,'Not dark enough in these hours');
 assert.notEqual(night.assess(id('M13'),midsummer).reason,'low');
 
-assert.equal(night.assess(id('Jupiter'),evening),null);
+// Planets have verdicts of their own: the bright Moon does not matter to them.
+assert.equal(night.assess(id('Jupiter'),evening).reason,null);
+assert(night.assess(id('Jupiter'),evening).spans.every(span=>!span.moon));
+// Without bodies.js they stay unjudged.
+assert.equal(makeNight(rows,sizes,makePlanner(rows)).assess(id('Jupiter'),evening),null);
 
 // Made-up rows: a star 12 degrees from the Moon, and galaxies with and without a size.
 const late=at('2026-12-28T01:00Z'),lunar=night.moon(late,madrid);
 const extra=[['Near Moon','',0,1,lunar.ra,lunar.dec-12],
     ['No size','',4,6,0,0],['Spread out','',4,6,0,0]];
-const made=makeNight(extra,[0,0,600],makePlanner(extra));
+const made=makeNight(extra,[0,0,600],makePlanner(extra),bodies);
 const close12=made.assess(0,session('2026-12-28T00:30Z',{duration:1}));
 assert.equal(close12.reason,'near-moon');
 assert.match(close12.text,/^Moon 1[123]° away$/);
@@ -133,7 +138,7 @@ for(const duration of [1,3]){
 
 // Boundaries, with made-up rows. The galaxy stays high above Madrid all night.
 const trial=(row,iso,more)=>{
-    const one=makeNight([row],[0],makePlanner([row]));
+    const one=makeNight([row],[0],makePlanner([row]),bodies);
     return one.assess(0,session(iso,{duration:1,...more}));
 };
 const galaxy=['Galaxy','',4,4,0,80];
@@ -166,7 +171,7 @@ assert.equal(clearOf.reason,null);
 // At sky 18 and 150 mm the limit is 10.6: stars keep 0.5 in hand, other kinds 1.5.
 for(const [kind,mag,expected] of [[0,10,false],[0,10.2,true],[6,10,false],[6,10.2,true],[2,9,false],[2,9.2,true]]){
     const row=[['Margin','',kind,mag,0,0]];
-    assert.equal(makeNight(row,[0],makePlanner(row)).tooFaint(0,150,18),expected,'kind '+kind+' at '+mag);
+    assert.equal(makeNight(row,[0],makePlanner(row),bodies).tooFaint(0,150,18),expected,'kind '+kind+' at '+mag);
 }
 
 // Nights: a row is the evening of its date, in local time.
@@ -188,10 +193,10 @@ assert.deepEqual(list.filter(row=>row.newMoon).map(row=>row.date),['2027-01-07']
 // One New Moon per lunation, also when it is the first or last row.
 assert.equal(night.nights({...picks,count:60}).filter(row=>row.newMoon).length,2);
 assert.equal(night.nights({...picks,first:'2027-01-07',count:1})[0].newMoon,true);
-// Counts are the verdicts of that night. Solar system objects are not counted.
-const moonId=planner.resolve(['Moon'])[0];
-const mixed=night.nights({...picks,ids:[moonId,...five],count:1})[0];
-assert.deepEqual([mixed.good,mixed.total],[list[0].good,5]);
+// Counts are the verdicts of that night, planets included: Jupiter is up and dark enough.
+const jupiter=planner.resolve(['Jupiter'])[0];
+const mixed=night.nights({...picks,ids:[jupiter,...five],count:1})[0];
+assert.deepEqual([mixed.good,mixed.total],[list[0].good+1,6]);
 assert.equal(list[0].good,five.filter(id=>!night.assess(id,{...picks,start:list[0].start}).reason).length);
 // A start before noon is on the next calendar day.
 assert.equal(local(night.nights({...picks,clock:[0,30],count:1})[0].start),'2026-12-28 00:30');
@@ -281,7 +286,7 @@ function good(table,target,date,{site,clock,duration,floor,shift}){
     return dark<15?null:usable>=Math.min(60,dark);
 }
 function checked(target,more,table=rows){
-    const options={...hours,...more},found=makeNight(table,[],makePlanner(table)).season(target,options);
+    const options={...hours,...more},found=makeNight(table,[],makePlanner(table),bodies).season(target,options);
     if(found?.date){
         const label=table[target][0]+' '+found.state+' '+found.date+' from '+options.from;
         assert.equal(good(table,target,found.date,options),true,label);
@@ -345,6 +350,7 @@ for(const [table,target,more,current] of [[circle,1,oslo,'always'],[rows,id('M51
     else assert(['now','ending'].includes(within.state) && within.date>=dark,within.state+' '+within.date);
     assert.deepEqual(checked(target,{...more,from:later(dark,-4)},table),{state:'later',date:dark});
 }
+// Planets and the Moon move: no seasons for them.
 // Nothing to say for the Sun's family, without a site, or without any dark evening.
 assert.equal(night.season(id('Jupiter'),hours),null);
 assert.equal(night.season(id('M42'),{...hours,site:null}),null);
@@ -377,6 +383,36 @@ assert(nextNight>at('2027-05-22T20:00Z') && nextNight<at('2027-05-23T00:00Z'),'s
 for(const time of ['2027-06-10T12:02Z','2027-06-10T23:02Z'])
     assert.equal(night.tonight(at(time),[6500,2500]),ceil(at(time)),time);
 assert.equal(night.tonight(at('2027-06-10T12:02Z'),null),ceil(at('2027-06-10T12:02Z')));
-// Good targets and their total, solar system objects left out.
+// A planet may be looked at before the sky is dark: Venus at dusk or dawn from sunset,
+// Jupiter only from -6 degrees and Neptune from -12.
+const twilight=(name,time)=>night.assess(id(name),session(time,{duration:10/60,floor:0,sky:22,aperture:400}));
+const sunAt=time=>makePlanner(rows).solarAltitude(at(time),madrid);
+assert(sunAt('2027-01-15T07:15Z')>-6 && sunAt('2027-01-15T07:15Z')<-2);
+assert.equal(twilight('Venus','2027-01-15T07:15Z').reason,null,'Venus in the dawn');
+assert.equal(twilight('Jupiter','2027-01-15T07:15Z').text,'Not dark enough in these hours');
+assert(sunAt('2027-01-15T18:00Z')<-6 && sunAt('2027-01-15T18:10Z')>-12);
+assert.equal(twilight('Saturn','2027-01-15T18:00Z').reason,null);
+assert.equal(twilight('Neptune','2027-01-15T18:00Z').text,'Not dark enough in these hours');
+// A magnitude check remains: Neptune, about 7.9, is beyond a 20 mm aperture under a city sky.
+assert.equal(night.assess(id('Neptune'),session('2027-01-15T20:00Z',{duration:1,sky:17,aperture:20})).text,'Too faint for this sky');
+// Track: both ends included, degrees, the same altitude as the planner gives.
+const course=night.track(id('Vega'),{site:madrid,from:at('2027-01-15T18:00Z'),to:at('2027-01-15T18:12Z')});
+assert.deepEqual(course.map(p=>(p.time-course[0].time)/minute),[0,5,10,12]);
+assert(course.every(p=>p.az>=0 && p.az<360));
+assert.equal(course[0].alt,makePlanner(rows).horizontal(course[0].time,madrid)(id('Vega')).alt);
+assert.equal(night.track(id('Mars'),{site:madrid,from:course[0].time,to:course[0].time+hour,step:hour/2}).length,3);
+// Circumpolar: a transit and no rise or set. Never rising: nothing at all.
+const day={site:madrid,from:at('2027-01-15T12:00Z'),to:at('2027-01-16T12:00Z')};
+const polaris=night.passage(id('Polaris'),day);
+assert.deepEqual([polaris.rise,polaris.set],[null,null]);
+// Upper culmination: latitude plus 0.63 degrees of polar distance, not minus.
+assert(Math.abs(polaris.transitAlt-(40.42+90-89.38))<0.03,'Polaris culminates at '+polaris.transitAlt);
+assert.deepEqual(night.passage(id('Acrux'),day),{rise:null,transit:null,set:null,transitAlt:null});
+const acrux=night.passage(id('Acrux'),{...day,site:[-7000,0]});
+assert(acrux.rise===null && acrux.set===null && acrux.transitAlt>0);
+// Nothing happens in a window without events, and there is no passage without a site.
+assert.deepEqual(night.passage(id('Vega'),{...day,to:day.from+minute}),{rise:null,transit:null,set:null,transitAlt:null});
+assert.equal(night.passage(id('Vega'),{...day,site:null}),null);
+// Good targets and their total, unjudged ones left out.
 assert.deepEqual(night.tally([{reason:null},{reason:'faint'},null]),{good:1,total:2});
 console.log('night ok');
