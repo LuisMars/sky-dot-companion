@@ -26,7 +26,9 @@
         const evening=night.evening(at,shift);
         const today=[...site,evening,session?.start,session?.duration].join();
         if(today===key)return shape;
-        const noon=night.start(evening,[((12-shift)%24+24)%24,0],shift),end=noon+24*60*minute;
+        // From the site's solar noon, which can be hours from noon on the clock.
+        const day=24*60*minute,east=site[1]/36000*day-day/2;
+        const noon=Math.round((night.start(evening,[((12-shift)%24+24)%24,0],shift)+east)/day)*day-east,end=noon+day;
         const sun=[];
         for(let time=noon;time<=end;time+=step)sun.push({time,alt:planner.solarAltitude(time,site)});
         const down=sun.filter(({alt})=>alt<=-0.833);
@@ -285,7 +287,7 @@
     let crossings=null,crossingsKey='';
     function jupiter(){
         const {from,to}=frame();
-        if(crossingsKey!==key){crossingsKey=key;crossings=coming.jupiter({from,to});}
+        if(crossingsKey!==key){crossingsKey=key;crossings=skyEvents.jupiter({from,to});}
         return crossings;
     }
     // What an observer looks up: the night's times, the position at the cursor and the object itself.
@@ -309,10 +311,10 @@
             [pass.rise,pass.set].map(at=>at?localClock(at):'none').join(', '));
         add('Airmass at '+localClock(time),now.alt>0?
             (1/(Math.sin(now.alt*rad)+0.50572*(now.alt+6.07995)**-1.6364)).toFixed(2):'below horizon');
-        if(pass.transit){
-            const angle=((time-pass.transit)/3600000*1.0027+36)%24-12;
-            add('Hour angle at '+localClock(time),signed(angle,sexagesimal(angle,['h','m'],0)));
-        }
+        const lat=site[0]/100*rad,alt=now.alt*rad,az=now.az*rad;
+        const angle=Math.atan2(-Math.sin(az)*Math.cos(alt),
+            Math.cos(lat)*Math.sin(alt)-Math.sin(lat)*Math.cos(alt)*Math.cos(az))/rad/15;
+        add('Hour angle at '+localClock(time),signed(angle,sexagesimal(angle,['h','m'],0)));
         const place=kind===1?bodies.position(id,time,site):{ra:catalog[id][4],dec:catalog[id][5]};
         const moon=night.moon(time,site);
         if(name!=='Moon')add('From the Moon',Math.round(night.separation(place.ra,place.dec,moon.ra,moon.dec))+'°');
@@ -356,7 +358,7 @@
         return best.alt<0?'':'Highest '+Math.round(best.alt)+'° at '+localClock(best.time)+(dark.length?' in the dark':'');
     }
 
-    window.nightView={render,look,facts,mark,highest,
+    window.nightView={render,cursor,look,facts,mark,highest,
         // The minute passed: follow the clock unless the observer picked a time.
         tick:()=>{if(drawn && picked===null)point();},
         // Moves the cursor to a time of this night. False when the chart does not show it.

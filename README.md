@@ -110,7 +110,7 @@ Planets and the Moon show their magnitude, apparent size and percent lit in thei
 - planets within 1.5° of each other, and the Moon within 2° of a planet
 - the maximum of nine major meteor showers
 
-The time is the best moment to look. Tap an event to open **Set hours** around it. Nothing changes until you tap **Set hours**. An event on the planned night also shows above the chart. Meteor shower dates and rates are from the International Meteor Organization's 2027 calendar. The rate, ZHR, is for a perfect sky with the radiant overhead, so expect fewer. Faint penumbral lunar eclipses are left out. Never look at the Sun without a certified solar filter.
+The time is the best moment to look. Tap an event to open **Set hours** around it. Nothing changes until you tap **Set hours**. An event on the planned night also shows above the chart. Events after midnight are listed under the evening before, as **Night of**, and solar eclipses under their calendar day. Meteor shower dates and rates are from the International Meteor Organization's 2027 calendar. The rate, ZHR, is for a perfect sky with the radiant overhead, so expect fewer. Faint penumbral lunar eclipses are left out. Never look at the Sun without a certified solar filter.
 
 ### Ratings
 

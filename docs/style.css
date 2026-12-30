@@ -1178,7 +1178,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 
 /* The night: altitude from sunset to sunrise. The shades are the sky getting dark, in day and Night colors. */
 :root{--sky-day:#2e0000;--sky-civil:#230000;--sky-nautical:#180000;--sky-astronomical:#0d0000;--sky-dark:#000;
-  --curve:#940000;--curve-usable:#d40000;--curve-moonlit:#940000;--curve-chosen:#ff4d4d;--chart-text:#ff1f1f;--chart-line:#7a0000;--moon-line:#d40000}
+  --curve:#8a0000;--curve-usable:#b80000;--curve-moonlit:#8a0000;--curve-chosen:#ff0000;--chart-text:#ff0000;--chart-line:#7a0000;--moon-line:#d40000}
 [data-theme=day]{--sky-day:#385b79;--sky-civil:#2d4e6b;--sky-nautical:#213f5b;--sky-astronomical:#182f4b;--sky-dark:#102039;
   --curve:#7d9cb5;--curve-usable:#b9e2f3;--curve-moonlit:#86a9bd;--curve-chosen:#ffce80;--chart-text:#eef5fa;--chart-line:#7f9ab1;--moon-line:#e3e8ec}
 #nightChart{position:relative;height:216px;margin:0;border-radius:6px;overflow:hidden;background:var(--sky-dark);cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -1230,6 +1230,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #plan .object>button:not(.pick){position:relative;z-index:1}
 #plan .angle{text-align:right;white-space:nowrap}
 #plan .angle small{font-weight:400}
+#plan .pick:hover{filter:none}
 #plan .pick:focus-visible{outline:0}
 #plan .object:has(.pick:focus-visible){outline:2px solid var(--control-ring,red);outline-offset:-2px}
 #listMenu{scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom))}

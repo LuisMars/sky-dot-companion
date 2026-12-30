@@ -266,6 +266,12 @@ function bortleText(){
     const own=places.details().bortle,{value,from}=currentSky();
     return own?'Bortle '+own:from==='assumed'?'':'about Bortle '+bortleFor(value);
 }
+// "estimated" belongs to the brightness, and to a class worked out from it, not to the observer's own.
+function skyLine(){
+    const {value,from}=currentSky(),parts=['Sky '+value.toFixed(1),bortleText()];
+    parts.splice(places.details().bortle?1:2,0,{map:'estimated',assumed:'assumed'}[from]);
+    return parts.filter(Boolean).join(', ');
+}
 function showSky(){
     $('skyValue').textContent=site?[skyText(),bortleText()].filter(Boolean).join(', '):'';
     $('skyEstimate').textContent=site && site===unestimated && currentSky().from==='assumed'?noEstimate:'';
@@ -809,8 +815,11 @@ const localClock=t=>localInput(t).slice(11);
 const dayFormat=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const dayLabel=t=>dayFormat.format(t).replace(',','');
 const localStamp=t=>localInput(t).replace('T',' ');
+const daylight=start=>!!site && planner.solarAltitude(start,site)>-0.833;
 // A start which belongs to the evening before, such as 00:30, is named after that evening.
+// In daylight, as for a solar eclipse, the day is the calendar's.
 function sessionDay(start){
+    if(daylight(start))return dayLabel(start);
     const evening=night.evening(start,siteShift());
     return evening===localInput(start).slice(0,10)?dayLabel(start):'Night of '+dayLabel(Date.parse(evening+'T12:00'));
 }
@@ -895,6 +904,8 @@ function renderNights(){
     }
     const shift=siteShift(),clock=input.value.split('T')[1].split(':').map(Number);
     const chosen=night.evening(new Date(input.value).getTime(),shift);
+    // A morning in daylight is not part of any night listed.
+    const inDay=(clock[0]+shift+24)%24<12 && daylight(new Date(input.value).getTime());
     [...document.querySelector('.nightAxis div').children].forEach((label,i)=>{
         label.textContent=localClock(new Date(2000,0,1,[18,24,31][i]-shift,i===1?30:0).getTime());
     });
@@ -913,7 +924,7 @@ function renderNights(){
         const row=list.children[i] || list.appendChild(nightRow());
         const [radio,day,track,count,note]=row.children;
         radio.value=date;
-        radio.checked=date===chosen;
+        radio.checked=date===chosen && !inDay;
         day.textContent=dayLabel(Date.parse(date+'T12:00'));
         track.replaceChildren(...bar.map(({from,to,moon})=>{
             const part=document.createElement('i');
@@ -1166,8 +1177,7 @@ function renderSequence(){
     $('planSite').textContent=dayLabel(start)+' · '+localClock(start)+' local';
     $('planPlace').textContent=site?(siteName || $('position').textContent):'';
     $('planSky').hidden=!site;
-    $('planSky').textContent=!site?'':['Sky '+currentSky().value.toFixed(1),bortleText(),
-        {map:'estimated',assumed:'assumed'}[currentSky().from]].filter(Boolean).join(', ');
+    $('planSky').textContent=!site?'':skyLine();
     $('sessionForm').disabled=busy;
     $('sessionSummary').hidden=!session || !saved.size;
     if(session){
@@ -1239,7 +1249,7 @@ function renderSequence(){
     if(!fragment.contains(aim))fragment.append($('targetNote'),compare,warning,aim,reply);
     $('saved').replaceChildren(fragment);
     window.nightView?.render(assessed);
-    window.coming?.render();
+    window.skyEvents?.render();
     compare.hidden=editingOrder || target<0;
     compare.disabled=busy;
     if(target>=0)compare.textContent='Eyepieces for '+catalog[target][0];

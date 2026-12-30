@@ -15,7 +15,7 @@ const apart=(a,b)=>{const d=Math.abs(minutes(a)-minutes(b));return Math.min(d,14
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME});
  try{
-    for(const step of [chart,touch,details,sorting,bortle,events,skies,layout,offline]){
+    for(const step of [chart,touch,details,sorting,bortle,events,skies,layout,offline,eclipse,opening,times]){
         await step(browser);
         console.log(step.name+' passed');
     }
@@ -236,7 +236,7 @@ async function bortle(browser){
     await page.fill('#bortle','3');
     await page.locator('#bortle').press('Tab');
     await page.click('#skyDialog [data-close]');
-    assert.equal(await line(),'Sky 20.9, Bortle 3, estimated');
+    assert.equal(await line(),'Sky 20.9, estimated, Bortle 3');
     await page.click('#planSky');
     await page.fill('#bortle','');
     await page.locator('#bortle').press('Tab');
@@ -387,5 +387,67 @@ async function offline(browser){
     assert.match(await page.textContent('#saved .facts'),/Constellation/);
     await page.waitForSelector('#planEvent:not([hidden])');
     assert.equal((await comingList(page)).length,3);
+    await done();
+}
+
+async function eclipse(browser){
+    const {page,done}=await open(browser,'2027-07-31T18:00:00Z');
+    await plan(page,['M13']);
+    await comingList(page);
+    const item=page.locator('#comingList button',{hasText:'solar eclipse'}).first();
+    assert.match(await item.locator('.when').innerText(),/^Mon\s2\sAug\s+10:51$/);
+    assert.match(await item.innerText(),/Use a certified solar filter/);
+    await item.click();
+    assert.match(await page.inputValue('#sessionStart'),/^2027-08-02T09/);
+    await page.click('#setSession');
+    assert.match(await page.textContent('#planSite'),/^Mon 2 Aug · 09:\d\d/);
+    assert.match(await page.textContent('#planEvent'),/solar eclipse.*Use a certified solar filter/);
+    await done();
+}
+async function opening(browser){
+    const {page,done}=await open(browser,'2026-12-30T18:00:00Z');
+    // The whole page starts when it opens on Plan, also without a site.
+    await page.goto(new URL('?plan=1',url).href);
+    await page.evaluate(site=>{
+        setSite(...site);
+        go('plan');
+        planner.resolve(['M42']).forEach(id=>saved.add(id));
+        renderPlan();
+    },madrid);
+    assert(await page.isVisible('#nightChart'));
+    assert.equal((await comingList(page)).length,3);
+    await done();
+
+    // Without the worker the page works the events out itself.
+    const plain=await open(browser,'2026-12-30T18:00:00Z',{site:null});
+    await plain.page.addInitScript(()=>{window.Worker=function(){throw Error('blocked');};});
+    await plain.page.goto(new URL('?map=1',url).href);
+    await plain.page.fill('#pair',madrid.join(','));
+    await plain.page.click('#set');
+    await plain.page.click('nav [data-go=plan]');
+    assert.equal((await comingList(plain.page)).length,3);
+    await plain.done();
+}
+async function times(browser){
+    // Nome: the Sun is up from 12:02 to 15:57, so noon on the clock is still before sunrise.
+    const nome=await open(browser,'2026-12-21T22:00:00Z',{site:[64.5,-165.41],zone:'America/Nome'});
+    await plan(nome.page,['M31']);
+    const [,set,rise]=(await nome.page.textContent('#planSun')).match(/Sunset (\S+), sunrise (\S+)\./);
+    assert(apart(set,'15:57')<=6 && apart(rise,'12:02')<=6,set+' '+rise);
+    await nome.done();
+    // The hour angle of the Moon follows the Moon, not the stars: sidereal time less right ascension.
+    const {page,done}=await open(browser,'2027-01-20T17:00:00Z');
+    await plan(page,['Moon']);
+    const [shown,expected]=await page.evaluate(()=>{
+        target=bodies.moon;
+        renderPlan();
+        const time=nightView.cursor(),at=new Date(time);
+        const here=new Astronomy.Observer(site[0]/100,site[1]/100,0);
+        const ra=Astronomy.Equator('Moon',at,here,true,true).ra;
+        const row=[...document.querySelectorAll('.facts div')].find(row=>row.textContent.startsWith('Hour angle'));
+        return [row.lastChild.textContent,((Astronomy.SiderealTime(at)+site[1]/1500-ra+36)%24)-12];
+    });
+    const [,sign,h,m]=shown.match(/^([−+])(\d+)h (\d+)m$/);
+    assert(Math.abs((sign==='−'?-1:1)*(Number(h)+m/60)-expected)<0.03,shown+' '+expected);
     await done();
 }
