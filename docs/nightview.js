@@ -11,6 +11,8 @@
     const sessionEnd=()=>session.start+session.duration*60*minute;
     // The time the observer picked on the chart, or null to follow the clock and the plan.
     let picked=null,key='',shape=null,drawn=null;
+    // Curves and passages of the night in shape, worked out once for each target.
+    const curves=new Map(),passes=new Map();
     const draw=(name,attributes,...children)=>{
         const element=document.createElementNS(svgNS,name);
         for(const [k,v] of Object.entries(attributes))element.setAttribute(k,v);
@@ -47,6 +49,8 @@
         }
         key=today;
         picked=null;
+        curves.clear();
+        passes.clear();
         shape={from,to,noon,end,bands,dark:bands.filter(band=>band.name==='dark'),
             sunset:whole && down[0].time,sunrise:whole && down[down.length-1].time};
         shape.moon=moonTimes(from,to);
@@ -57,6 +61,13 @@
         const {from,to,dark}=frame(),now=Date.now();
         if(now>=from && now<=to && (!session || now>=session.start))return Math.round(now/step)*step;
         return Math.min(to,Math.max(from,session?.start??dark[0]?.from??from));
+    }
+    // A target's curve over the whole chart, every five minutes.
+    function curve(id){
+        const {from,to}=frame();
+        let points=curves.get(id);
+        if(!points)curves.set(id,points=night.track(id,{site,from,to,step}));
+        return points;
     }
     function cursor(){
         frame();
@@ -107,14 +118,14 @@
             }
             return path;
         };
-        const moon=night.track(bodies.moon,{site,from,to,step}),tracks=new Map();
+        const moon=curve(bodies.moon),tracks=new Map();
         // As a target the Moon has a curve of its own.
         const moonAlone=!saved.has(bodies.moon);
         if(moonAlone)parts.push(draw('path',{class:'moon',d:line(moon)}));
         // The chosen target is drawn last, on top.
         const order=[...saved].sort((a,b)=>(a===target)-(b===target)),heavy=[];
         for(const id of order){
-            const points=night.track(id,{site,from,to,step});
+            const points=curve(id);
             tracks.set(id,points);
             const chosen=id===target?' chosen':'';
             parts.push(draw('path',{class:'curve'+chosen,d:line(points)}));
@@ -176,13 +187,20 @@
         point();
     }
 
-    const angles=(id,time=cursor())=>night.track(id,{site,from:time,to:time,step})[0];
+    // Read off the curve when the time is one of its samples.
+    function angles(id,time=cursor()){
+        const i=(time-frame().from)/step;
+        return Number.isInteger(i) && curve(id)[i]?.time===time?curve(id)[i]:night.track(id,{site,from:time,to:time,step})[0];
+    }
     const angleText=({alt,az})=>alt<-0.57?'Below horizon':Math.round(alt)+'° '+direction(az);
+    // A drag writes many times over: leave alone what has not changed, to spare the layout.
+    const write=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
     // Altitude and direction at the cursor, and what comes next.
     function mark(angle,id){
-        const time=cursor(),now=angles(id,time),trend=document.createElement('small');
-        trend.textContent=now.alt<-0.57?'':angles(id,time+step).alt>now.alt?'rising':'sinking';
-        angle.replaceChildren(angleText(now)+' ',trend);
+        const time=cursor(),now=angles(id,time);
+        if(!angle.firstChild)angle.append('',document.createElement('small'));
+        write(angle.firstChild,angleText(now)+' ');
+        write(angle.lastChild,now.alt<-0.57?'':angles(id,time+step).alt>now.alt?'rising':'sinking');
     }
     // Moves the cursor without rebuilding the list, so a drag stays smooth.
     function point(){
@@ -201,8 +219,8 @@
         hand.replaceChildren(...marks);
         const rest=resting();
         $('resetTime').hidden=time===rest;
-        $('resetTime').textContent='Back to '+(Math.abs(rest-real)<=step?'now':localClock(rest));
-        $('planMoon').textContent='Moon '+Math.round(night.moon(time,site).lit)+'% lit, '+shape.moon+'.';
+        write($('resetTime'),'Back to '+(Math.abs(rest-real)<=step?'now':localClock(rest)));
+        write($('planMoon'),'Moon '+Math.round(night.moon(time,site).lit)+'% lit, '+shape.moon+'.');
         const range=$('nightTime');
         range.value=index;
         const band=shape.bands.find(({to})=>time<to) || shape.bands[shape.bands.length-1];
@@ -282,7 +300,9 @@
             row.append(dt,dd);
             list.append(row);
         };
-        const pass=night.passage(id,{site,from:noon,to:end}),now=angles(id);
+        let pass=passes.get(id);
+        if(!pass)passes.set(id,pass=night.passage(id,{site,from:noon,to:end}));
+        const now=angles(id);
         if(pass.transit)add('Transit',localClock(pass.transit)+', '+Math.round(pass.transitAlt)+'° '+
             (Math.cos(angles(id,pass.transit).az*rad)>0?'N':'S'));
         add('Rises, sets',!pass.rise && !pass.set?(now.alt>0 || pass.transitAlt>0?'Never sets':'Never rises'):
@@ -331,8 +351,8 @@
             return 'Highest '+Math.round(found.peak)+'° at '+localClock(found.peakTime);
         }
         const {from,to,dark}=frame();
-        const best=night.track(id,{site,from:dark[0]?.from??from,to:dark[dark.length-1]?.to??to,step})
-            .reduce((a,b)=>b.alt>a.alt?b:a);
+        const first=dark[0]?.from??from,last=dark[dark.length-1]?.to??to;
+        const best=curve(id).filter(({time})=>time>=first && time<=last).reduce((a,b)=>b.alt>a.alt?b:a);
         return best.alt<0?'':'Highest '+Math.round(best.alt)+'° at '+localClock(best.time)+(dark.length?' in the dark':'');
     }
 

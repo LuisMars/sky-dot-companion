@@ -1133,7 +1133,13 @@ function showPlanDetail(id){
 }
 const quarterHour=time=>Math.ceil(time/(15*minute))*15*minute;
 // The start of suggestions, of the hours dialog and of Plan with AI without saved hours.
-const tonightStart=()=>night.tonight(Date.now(),site);
+// Kept for a minute: the Plan screen asks for it for every target.
+let tonightKey='',tonightAt=0;
+function tonightStart(){
+    const key=Math.ceil(Date.now()/minute)+' '+site;
+    if(key!==tonightKey){tonightKey=key;tonightAt=night.tonight(Date.now(),site);}
+    return tonightAt;
+}
 // The hours dialog keeps a time previewed in Explore.
 const defaultStart=()=>hours.value==='0'?tonightStart():quarterHour(previewTime());
 function openHours(start=localInput(session?.start??defaultStart()),event=''){

@@ -153,12 +153,23 @@ function makeNight(rows,sizes,planner,bodies){
         if(deep && clear<Math.min(limits.deepMinutes,usable))return verdict('moonlight','Moonlight will hide faint detail');
         return verdict(null,'');
     }
+    // Targets tracked over one night share the sky's orientation at each time.
+    const skies=new Map();
+    function skyAt(time,site){
+        const key=time+' '+site;
+        let at=skies.get(key);
+        if(!at){
+            if(skies.size>=2000)skies.clear();
+            skies.set(key,at=planner.horizontal(time,site));
+        }
+        return at;
+    }
     // Altitude and azimuth in degrees from from to to, both included, every step ms.
     function track(id,{site,from,to,step=limits.step}){
         if(!site)return [];
         if(rows[id][2]===1 && !bodies)return null;
         const at=time=>{
-            const {alt,az}=place(id,time,site,planner.horizontal(time,site));
+            const {alt,az}=place(id,time,site,skyAt(time,site));
             return {time,alt,az:(az/rad+360)%360};
         };
         const list=[];
