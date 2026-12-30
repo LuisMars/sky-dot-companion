@@ -1244,7 +1244,8 @@ function renderSequence(){
     if(held){
         const again=held.isConnected?held:held.id?$(held.id):
             [...$('saved').querySelectorAll('button')].find(button=>button.ariaLabel===name);
-        again?.focus({preventScroll:true});
+        // A season line can leave the row once its evening is planned: its target keeps the keyboard.
+        (again || (held.id.startsWith('season')?$('pick'+held.id.slice(6)):null))?.focus({preventScroll:true});
     }
 }
 
