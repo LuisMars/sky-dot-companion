@@ -14,7 +14,8 @@ const load=(file,name)=>{
     return JSON.parse(data.slice(data.indexOf('const '+name+'=')+('const '+name+'=').length,-1));
 };
 const rows=load('catalog.js','catalog'),sizes=load('sizes.js','sizes');
-const planner=makePlanner(rows),night=makeNight(rows,sizes,planner);
+const planner=makePlanner(rows),night=makeNight(rows,sizes,planner,
+    require('../docs/bodies.js')(rows,require('../docs/astronomy.browser.min.js')));
 const {suggest,framing}=makeSuggest(rows,sizes,night,Equipment);
 const id=name=>planner.resolve([name])[0];
 const madrid=[4042,-370];
