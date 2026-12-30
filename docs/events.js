@@ -254,6 +254,9 @@ function makeEvents(Astronomy){
         const tracks=planets.map(body=>Array.from({length:count},(_,i)=>
             unit(seen.position(body,first+i*day))));
         const apart=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b)/length(a)/length(b))))*deg;
+        // A body this close to the Sun cannot be 10 degrees up with the Sun 6 degrees down.
+        const suns=Array.from({length:count},(_,i)=>unit(seen.position('Sun',first+i*day)));
+        const clear=tracks.map(track=>track.map((v,i)=>apart(v,suns[i])>limits.up-limits.dark-2));
         // Closest visible moment in a span: both high enough and the sky dark enough.
         function closest(a,b,begin,finish,step){
             let best=null,start=null,end=null;
@@ -296,7 +299,7 @@ function makeEvents(Astronomy){
                 let best=null;
                 for(;near(k);k++){
                     // Skip days too wide to qualify at any hour.
-                    if(apart(tracks[i][k],tracks[j][k])>limits.planetGap+1)continue;
+                    if(apart(tracks[i][k],tracks[j][k])>limits.planetGap+1 || !clear[i][k] || !clear[j][k])continue;
                     const found=closest(planets[i],planets[j],first+k*day,first+(k+1)*day-1,20*minute);
                     if(found && (!best || found.score<best.score))best=found;
                 }
@@ -315,6 +318,7 @@ function makeEvents(Astronomy){
                 // Six hours from the closest sample the gap is at most 3 degrees more, and
                 // parallax takes up to 1.
                 if(gaps[n]>7 || gaps[n]>gaps[n-1] || gaps[n]>gaps[n+1])continue;
+                if(!clear[i][n>>2])continue;
                 const at=first+n*quarter;
                 const rough=closest('Moon',planets[i],at-0.75*day,at+0.75*day,20*minute);
                 if(!rough || rough.gap>limits.moonGap+0.3)continue;
