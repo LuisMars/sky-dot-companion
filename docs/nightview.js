@@ -217,7 +217,7 @@
             const {az}=night.track(id,{site,from:pass.transit,to:pass.transit,step})[0];
             add('Transit',localClock(pass.transit)+', '+Math.round(pass.transitAlt)+'° '+(Math.cos(az*rad)>0?'N':'S'));
         }
-        add('Rises, sets',!pass.rise && !pass.set?(pass.transitAlt>0?'Never sets':'Never rises'):
+        add('Rises, sets',!pass.rise && !pass.set?(now.alt>0 || pass.transitAlt>0?'Never sets':'Never rises'):
             [pass.rise,pass.set].map(at=>at?localClock(at):'none').join(', '));
         if(now.alt>0)add('Airmass at '+localClock(time),(1/(Math.sin(now.alt*rad)+0.50572*(now.alt+6.07995)**-1.6364)).toFixed(2));
         if(pass.transit){
@@ -234,7 +234,7 @@
                 add(moon+(kind==='shadow'?' shadow':' transit'),localClock(start)+' to '+localClock(end));
         }else if(sizes[id]){
             add('Size',arc(sizes[id]));
-            // From the longest diameter, so long thin galaxies are brighter than this.
+            // The average over the whole object. Cores are brighter.
             if(kind===4 || kind===5)add('Surface brightness','about '+(mag+2.5*Math.log10(Math.PI/4*(sizes[id]*60)**2)).toFixed(1));
         }
         const pick=observingScope() && finder.eyepiece(id,kit);
