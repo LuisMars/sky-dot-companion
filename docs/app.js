@@ -1092,18 +1092,24 @@ document.addEventListener('keydown',event=>{
     $('listOptions').open=false;
     $('listSummary').focus();
 });
-$('settingFirst').onclick=()=>{
+// by gives the times which decide the order, earliest first. Targets which are never usable go last.
+function sortPlan(by,same,done){
     const found=assessPlan();
     if(!found || busy)return;
-    const ids=[...saved];
-    const end=id=>found.get(id)?.spans.at(-1)?.end??Infinity;
-    const start=id=>found.get(id)?.spans[0]?.start??Infinity;
-    const sorted=ids.slice().sort((a,b)=>end(a)-end(b)||start(a)-start(b));
-    if(samePlan(sorted)){$('orderStatus').textContent='Already in order by the end of usable time.';return;}
+    const ids=[...saved],times=new Map(ids.map(id=>[id,by(found.get(id))]));
+    const sorted=ids.slice().sort((a,b)=>times.get(a)[0]-times.get(b)[0] || times.get(a)[1]-times.get(b)[1]);
+    if(samePlan(sorted)){$('orderStatus').textContent=same;return;}
     previousOrder=ids;
-    reorder(sorted,'Usable time ending soonest comes first. Other objects follow.');
+    reorder(sorted,done);
     $('undoSort').focus({preventScroll:true});
-};
+}
+const spanEnd=found=>found?.spans.at(-1)?.end??Number.MAX_SAFE_INTEGER;
+const spanStart=found=>found?.spans[0]?.start??Number.MAX_SAFE_INTEGER;
+$('settingFirst').onclick=()=>sortPlan(found=>[spanEnd(found),spanStart(found)],
+    'Already in order by the end of usable time.','Usable time ending soonest comes first. Other objects follow.');
+// Targets already past their highest point are best at the start, so the first to go comes first.
+$('bestFirst').onclick=()=>sortPlan(found=>[found?.peakTime??Number.MAX_SAFE_INTEGER,spanEnd(found)],
+    'Already in order by best time.','Each target comes near its highest point. Other objects follow.');
 $('undoSort').onclick=()=>{
     if(!previousOrder || busy)return;
     const ids=previousOrder;
@@ -1169,11 +1175,11 @@ function renderSequence(){
     }
     editingOrder=editingOrder && !!saved.size;
     $('reorder').hidden=editingOrder || !saved.size;
-    $('settingFirst').hidden=!assessed || saved.size<2 || !!previousOrder;
+    $('bestFirst').hidden=$('settingFirst').hidden=!assessed || saved.size<2 || !!previousOrder;
     $('doneOrder').hidden=!editingOrder;
     $('undoSort').hidden=!previousOrder;
     $('sequence').hidden=!editingOrder && !previousOrder;
-    for(const id of ['settingFirst','reorder','doneOrder','undoSort']) $(id).disabled=busy;
+    for(const id of ['bestFirst','settingFirst','reorder','doneOrder','undoSort']) $(id).disabled=busy;
     $('jumpSend').hidden=!saved.size;
     const fragment=document.createDocumentFragment();
     const warning=$('visibilityNow'),aim=$('sendAim'),reply=$('aimFeedback'),compare=$('compareAim');
