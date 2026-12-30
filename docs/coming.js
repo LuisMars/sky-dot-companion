@@ -6,13 +6,6 @@
     const month=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'});
     let key='',events=null,all=false,shownAbove=null;
     const evening=time=>night.evening(time,siteShift());
-    // The planned evening can lie after the year which starts today: look there as well.
-    function find(){
-        const from=Date.parse(siteDate()+'T00:00'),at=session?.start??from;
-        const list=calendar.year({site,from,days:366});
-        if(at>=from && at<from+365*day)return list;
-        return [...list,...calendar.year({site,from:at-day,days:3})];
-    }
     // Hours with the best time in the middle, for the length chosen before, but not before the event starts.
     const opening=event=>localInput(Math.floor(Math.max(event.start,event.time-(session?.duration??3)*30*minute)/(15*minute))*15*minute);
     const about=event=>event.title+', best at '+localClock(event.time)+'. '+event.detail+'.';
@@ -63,22 +56,29 @@
             if(!nightView.show(found.time))openHours(opening(found),about(found));
         };
     }
-    // The plan shows first: a year of events takes a moment to work out.
-    let waiting=0;
+    // A year from today, and the planned evening when that lies outside it.
+    const worker=new Worker('events-worker.js'+new URL(document.currentScript.src).search);
+    let asked='',place='';
+    worker.onmessage=({data})=>{
+        // An answer for a site or date since left is dropped.
+        if(data.key!==asked || !site)return;
+        key=data.key;
+        events=data.events;
+        tonight();
+        list();
+    };
     function render(){
-        if(!site){$('coming').hidden=$('planEvent').hidden=true;return;}
-        const now=[...site,siteDate(),session && evening(session.start)].join();
-        // A wait for a site since left must not finish.
-        clearTimeout(waiting);
-        if(now===key){tonight();list();return;}
+        if(!site){asked=key='';$('coming').hidden=$('planEvent').hidden=true;return;}
+        const from=Date.parse(siteDate()+'T00:00'),at=session?.start??from;
+        const far=at<from || at>=from+365*day;
+        const now=[...site,from,far && evening(at)].join();
+        if(now===key){asked=now;tonight();list();return;}
         $('planEvent').hidden=true;
-        waiting=setTimeout(()=>{
-            if(view!=='plan' || !site)return;
-            key=now;
-            events=find();
-            tonight();
-            list();
-        },50);
+        if(place!==site.join())$('coming').hidden=true;
+        place=site.join();
+        if(now===asked)return;
+        asked=now;
+        worker.postMessage({key:now,ranges:[{site,from,days:366},...far?[{site,from:at-day,days:3}]:[]]});
     }
     $('allComing').onclick=()=>{
         all=!all;
