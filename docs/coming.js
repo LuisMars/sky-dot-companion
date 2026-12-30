@@ -68,9 +68,10 @@
     function render(){
         if(!site){$('coming').hidden=$('planEvent').hidden=true;return;}
         const now=[...site,siteDate(),session && evening(session.start)].join();
+        // A wait for a site since left must not finish.
+        clearTimeout(waiting);
         if(now===key){tonight();list();return;}
         $('planEvent').hidden=true;
-        clearTimeout(waiting);
         waiting=setTimeout(()=>{
             if(view!=='plan' || !site)return;
             key=now;

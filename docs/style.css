@@ -1253,7 +1253,7 @@ main h1[tabindex="-1"]:focus{outline:none}
 #comingList button:hover,#plan #planEvent:hover{color:var(--control-accent,red)}
 
 /* The sky line opens its dialog. */
-#plan #planSky{display:block;min-height:44px;margin:0;padding:2px 0;border:0;background:none;text-align:left;font-size:.91rem;font-weight:400;color:var(--muted);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+#plan #planSky{display:block;min-height:44px;margin:0;padding:2px 0;border:0;background:none;text-align:left;font-size:.91rem;font-weight:400;color:var(--muted)}
 #plan #planTiming{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0}
 #plan #planSky{grid-column:1/-1;justify-self:start}
 #plan .pick:before{content:"";position:absolute;right:2px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid var(--muted);border-width:0 1.75px 1.75px 0;transform:rotate(45deg)}
@@ -1270,6 +1270,6 @@ main h1[tabindex="-1"]:focus{outline:none}
   #planTiming{margin-top:0}
 }
 
-/* Events open something, like target rows. */
-#comingList button,#plan #planEvent{position:relative;padding-right:22px}
-#comingList button:after,#plan #planEvent:after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--muted);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
+/* Events and the sky line open something, like target rows. */
+#comingList button,#plan #planEvent,#plan #planSky{position:relative;padding-right:22px}
+#comingList button:after,#plan #planEvent:after,#plan #planSky:after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--muted);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
