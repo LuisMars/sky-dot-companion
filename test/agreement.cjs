@@ -49,16 +49,16 @@ const madrid='40.42,-3.70';
                 const row=await page.locator('.nightRow:has(:checked)>span:last-of-type').textContent();
                 await page.click('#sessionPanel [data-close]');
                 const [,good,total]=row.match(/^(\d+) of (\d+)$/);
-                assert.equal(total,'6','the planet is not counted');
-                assert.equal(await page.textContent('#sessionSummary'),good+' of 6 targets '+(good==='1'?'suits':'suit')+' these hours',start);
+                assert.equal(total,'7','the planet is counted');
+                assert.equal(await page.textContent('#sessionSummary'),good+' of 7 targets '+(good==='1'?'suits':'suit')+' these hours',start);
                 const verdicts=await page.locator('#saved .verdict').allTextContents();
-                assert.equal(6-verdicts.length,Number(good),verdicts.join());
+                assert.equal(7-verdicts.length,Number(good),verdicts.join());
                 assert(verdicts.includes('Too faint for this sky'));
             }
             await plan(page,['M45']);
             assert.equal(await page.textContent('#sessionSummary'),'1 of 1 target suits these hours');
             await plan(page,['Jupiter']);
-            assert.equal(await page.textContent('#sessionSummary'),'Minimum altitude 20°');
+            assert.equal(await page.textContent('#sessionSummary'),'1 of 1 target suits these hours');
         },
         async 'one telescope'(){
             const page=await open('2026-12-27T18:00:00Z');
@@ -83,6 +83,9 @@ const madrid='40.42,-3.70';
             const page=await open('2027-01-07T18:00:00Z');
             await plan(page,['M13','M42']);
             await hoursAt(page,'2027-01-07T23:00');
+            // A season with time left is in the open target's details.
+            const pick=async name=>page.click('#pick'+await page.evaluate(name=>planner.resolve([name])[0],name));
+            await pick('M42');
             assert.match((await seasonLines(page))[1],/^Best from now to \d+ \w+$/,'tonight');
             const line=page.locator('#saved button.season').first();
             const later=await line.textContent();
@@ -90,6 +93,7 @@ const madrid='40.42,-3.70';
             await line.click();
             await page.click('#setSession');
             assert((await page.textContent('#planSite')).includes(day+' '+month.slice(0,3)),later);
+            await pick('M13');
             assert.match((await seasonLines(page))[0],/^Best until \d+ \w+$/);
             // A past session still counts from today.
             await hoursAt(page,'2027-01-02T23:00');
@@ -149,14 +153,14 @@ const madrid='40.42,-3.70';
                 found.after=currentSky();
                 return found;
             });
-            assert.deepEqual(found,{kept:true,sky:{value:19.2,from:'map'},line:'Sky brightness 19.2, suburban sky, estimated',
+            assert.deepEqual(found,{kept:true,sky:{value:19.2,from:'map'},line:'Sky brightness 19.2, suburban sky, estimated, about Bortle 6',
                 reply:'',chosen:false,after:{value:21,from:'user'}});
         },
         async 'the Moon is always a percentage'(){
             const page=await open('2026-12-27T18:00:00Z');
             await plan(page,['M42']);
             await hoursAt(page,'2027-01-07T21:00');
-            assert.match(await page.textContent('#planMoon'),/^Moon [01]% lit, down throughout$/);
+            assert.match(await page.textContent('#planMoon'),/^Moon [01]% lit, sets 17:[34]\d\.$/);
         },
         async 'a meter reading keeps two decimals'(){
             const page=await open('2026-12-27T18:00:00Z');
@@ -167,7 +171,7 @@ const madrid='40.42,-3.70';
             await page.press('#skyReading','Enter');
             assert.equal(await page.evaluate(()=>currentSky().value),18.96);
             assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(storageKey+':sites'))[0].sky.value),18.96);
-            assert.equal(await page.textContent('#skyValue'),'Sky brightness 19.0, suburban sky');
+            assert.equal(await page.textContent('#skyValue'),'Sky brightness 19.0, suburban sky, about Bortle 6');
         },
         async 'moonlit time stands out in Night mode'(){
             const page=await open('2026-12-27T18:00:00Z',{theme:'night'});

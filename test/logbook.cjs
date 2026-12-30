@@ -18,7 +18,7 @@ const url=process.env.COMPANION_URL || 'http://127.0.0.1:8765/';
         await t.click('#toolLinks [data-go=journal]');
     };
     const plan=()=>p.click('nav [data-go=plan]');
-    const aim=id=>p.click('#saved [aria-label="Set '+id+' as target"]');
+    const aim=async id=>p.click('#pick'+await p.evaluate(id=>planner.resolve([id])[0],id));
     const record=async t=>{
         await t.click('#record');
         await t.waitForFunction(()=>!$('record').disabled && $('note').value==='');

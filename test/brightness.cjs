@@ -158,7 +158,8 @@ async function colours(p,points){
             await once(p,'40.42, -3.70');
             await estimated(p);
             const word=want.value<19?'city':want.value<20.5?'suburban':want.value<21.5?'rural':'dark';
-            assert.equal(await line(p),'Sky brightness '+want.value.toFixed(1)+', '+word+' sky, estimated');
+            assert.equal(await line(p),'Sky brightness '+want.value.toFixed(1)+', '+word+' sky, estimated, about Bortle '+
+                ([21.76,21.6,21.3,20.3,19.25,18.5,18].findIndex(least=>want.value>=least)+1 || 8));
             assert.equal(await note(p),'');
             assert.deepEqual(tileRequests(),['tiles/'+want.name+'.dat.gz']);
             assert.equal(await p.inputValue('#bortle'),'');

@@ -35,7 +35,7 @@ async function skyBrightness(browser){
     assert.equal(await line(),'Sky brightness 20.0, suburban sky, assumed');
     await pick('18.5');
     assert(await p.isHidden('#skyDialog'));
-    assert.equal(await line(),'Sky brightness 18.5, city sky');
+    assert.equal(await line(),'Sky brightness 18.5, city sky, about Bortle 6');
     await use('Other');
     assert.equal((await current()).from,'assumed');
     await p.click('#changeSky');
@@ -46,15 +46,15 @@ async function skyBrightness(browser){
     assert.equal((await current()).from,'assumed');
     await p.fill('#skyReading','21.37');
     await p.press('#skyReading','Enter');
-    assert.equal(await line(),'Sky brightness 21.4, rural sky');
+    assert.equal(await line(),'Sky brightness 21.4, rural sky, about Bortle 3');
     await use('Old');
     assert.equal((await current()).value,18.5);
     await p.reload();
     assert.deepEqual(await current(),{value:18.5,from:'user'});
     assert.deepEqual((await rows()).map(s=>s.sky),[{value:18.5,from:'user'},{value:21.37,from:'user'}]);
-    for(const [value,word] of [[18.9,'city'],[19,'suburban'],[20.4,'suburban'],[20.5,'rural'],[21.4,'rural'],[21.5,'dark'],[15,'city'],[22.1,'dark']]){
+    for(const [value,word,bortle] of [[18.9,'city',6],[19,'suburban',6],[20.4,'suburban',4],[20.5,'rural',4],[21.4,'rural',3],[21.5,'dark',3],[15,'city',8],[22.1,'dark',1]]){
         await set(value);
-        assert.equal(await line(),'Sky brightness '+value.toFixed(1)+', '+word+' sky');
+        assert.equal(await line(),'Sky brightness '+value.toFixed(1)+', '+word+' sky, about Bortle '+bortle);
     }
     for(const bad of [14.9,22.2,NaN,'21',null]){
         await set(bad);
@@ -69,7 +69,7 @@ async function skyBrightness(browser){
     await once('10, 10');
     assert.equal((await current()).from,'assumed');
     await set(19.2,'map');
-    assert.equal(await line(),'Sky brightness 19.2, suburban sky, estimated');
+    assert.equal(await line(),'Sky brightness 19.2, suburban sky, estimated, about Bortle 6');
     await set(19.4,'map');
     assert.equal((await current()).value,19.4);
     await pick('21.8');
@@ -189,7 +189,7 @@ async function skyBrightness(browser){
         if(!typed)await enter();
         assert.deepEqual(await q.evaluate(()=>currentSky()),typed?{value:19,from:'user'}:{value:20,from:'assumed'});
         assert.equal(await q.textContent('#skyValue'),
-            typed?'Sky brightness 19.0, suburban sky':'Sky brightness 20.0, suburban sky, assumed');
+            typed?'Sky brightness 19.0, suburban sky, about Bortle 6':'Sky brightness 20.0, suburban sky, assumed');
         await q.click('#changeSky');
         assert.equal(await q.inputValue('#bortle'),'');
         await q.close();
