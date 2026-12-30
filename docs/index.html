@@ -16,33 +16,33 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=029-6">
+<link rel="stylesheet" href="style.css?v=030-1">
 <script defer src="qrcode.js"></script>
 <script defer src="catalog.js"></script>
-<script defer src="planner.js?v=029-6"></script>
+<script defer src="planner.js?v=030-1"></script>
 <script defer src="sizes.js"></script>
 <script defer src="astronomy.browser.min.js"></script>
-<script defer src="bodies.js?v=029-6"></script>
-<script defer src="night.js?v=029-6"></script>
-<script defer src="seen.js?v=029-6"></script>
-<script defer src="suggest.js?v=029-6"></script>
+<script defer src="bodies.js?v=030-1"></script>
+<script defer src="night.js?v=030-1"></script>
+<script defer src="seen.js?v=030-1"></script>
+<script defer src="suggest.js?v=030-1"></script>
 <script defer src="leaflet/leaflet.js"></script>
-<script defer src="brightness.js?v=029-6"></script>
-<script defer src="sites.js?v=029-6"></script>
-<script defer src="equipment.js?v=029-6"></script>
-<script defer src="gear-sync.js?v=029-6"></script>
-<script defer src="mount.js?v=029-6"></script>
-<script defer src="measure.js?v=029-6"></script>
-<script defer src="dot-link.js?v=029-6"></script>
-<script defer src="dot-host.js?v=029-6"></script>
-<script defer src="app.js?v=029-6"></script>
-<script defer src="events.js?v=029-6"></script>
-<script defer src="nightview.js?v=029-6"></script>
-<script defer src="coming.js?v=029-6"></script>
-<script defer src="tonight.js?v=029-6"></script>
-<script defer src="nearby.js?v=029-6"></script>
-<script defer src="backup.js?v=029-6"></script>
-<script defer src="controls.js?v=029-6"></script>
+<script defer src="brightness.js?v=030-1"></script>
+<script defer src="sites.js?v=030-1"></script>
+<script defer src="equipment.js?v=030-1"></script>
+<script defer src="gear-sync.js?v=030-1"></script>
+<script defer src="mount.js?v=030-1"></script>
+<script defer src="measure.js?v=030-1"></script>
+<script defer src="dot-link.js?v=030-1"></script>
+<script defer src="dot-host.js?v=030-1"></script>
+<script defer src="app.js?v=030-1"></script>
+<script defer src="events.js?v=030-1"></script>
+<script defer src="nightview.js?v=030-1"></script>
+<script defer src="coming.js?v=030-1"></script>
+<script defer src="tonight.js?v=030-1"></script>
+<script defer src="nearby.js?v=030-1"></script>
+<script defer src="backup.js?v=030-1"></script>
+<script defer src="controls.js?v=030-1"></script>
 </head>
 <body>
 <header>
@@ -332,6 +332,7 @@
 </section>
       <dialog class="taskDialog" id="sessionPanel" aria-labelledby="dateTitle">
         <div class="dotHeading"><h2 id="dateTitle">Observing hours</h2><button data-close autofocus>Close</button></div>
+        <p id="hoursEvent" class="note" hidden></p>
         <fieldset id="sessionForm">
           <label for="sessionStart">Start in local time</label>
           <input id="sessionStart" type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59">
@@ -432,7 +433,9 @@
     <svg id="nightCurves" aria-hidden="true"></svg>
     <input id="nightTime" type="range" step="1" aria-label="Time of night" aria-describedby="planCaption">
   </div>
-  <p id="planCaption" class="note" hidden><span id="planDark"></span> <span id="planMoon"></span></p>
+  <button id="resetTime" hidden></button>
+  <p id="chartKey" class="nightKey note" hidden><span>Dark, no Moon</span><span>Moon is up</span></p>
+  <p id="planCaption" class="note" hidden><span id="planDark"></span> <span id="planMoon"></span> <span id="planSun"></span></p>
   </div>
   <div id="planTargets">
   <p id="previewWarning" class="note" hidden></p>

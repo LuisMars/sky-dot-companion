@@ -4,7 +4,7 @@
 {
     const calendar=makeEvents(Astronomy),day=24*60*minute;
     const month=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'});
-    let key='',events=null,all=false;
+    let key='',events=null,all=false,shownAbove=null;
     const evening=time=>night.evening(time,siteShift());
     // The planned evening can lie after the year which starts today: look there as well.
     function find(){
@@ -15,23 +15,25 @@
     }
     // Hours with the best time in the middle, for the length chosen before, but not before the event starts.
     const opening=event=>localInput(Math.floor(Math.max(event.start,event.time-(session?.duration??3)*30*minute)/(15*minute))*15*minute);
+    const about=event=>event.title+', best at '+localClock(event.time)+'. '+event.detail+'.';
     function row(event){
         const item=document.createElement('li'),button=document.createElement('button');
         const when=document.createElement('span'),what=document.createElement('span'),more=document.createElement('small');
         when.className='when';
-        when.textContent=dayLabel(event.time);
+        when.textContent=sessionDay(event.time).replace(/ (?=\d|[A-Z][a-z]+$)/g,'\u00a0');
         when.append(document.createElement('small'));
         when.lastChild.textContent=localClock(event.time);
         what.textContent=event.title;
         more.textContent=event.detail;
         what.append(more);
         button.append(when,what);
-        button.onclick=()=>openHours(opening(event));
+        button.onclick=()=>openHours(opening(event),about(event));
         item.append(button);
         return item;
     }
     function list(){
-        const today=Date.now(),next=events.filter(event=>event.end>today);
+        // The event of the planned night is above the chart.
+        const today=Date.now(),next=events.filter(event=>event.end>today && event!==shownAbove);
         const shown=all?next:next.slice(0,3),rows=[];
         let current='';
         for(const event of shown){
@@ -54,10 +56,11 @@
         const found=events.find(event=>evening(event.time)===planned);
         const line=$('planEvent');
         line.hidden=!found;
+        shownAbove=found;
         if(!found)return;
         line.textContent=found.title+', best at '+localClock(found.time);
         line.onclick=()=>{
-            if(!nightView.show(found.time))openHours(opening(found));
+            if(!nightView.show(found.time))openHours(opening(found),about(found));
         };
     }
     // The plan shows first: a year of events takes a moment to work out.
@@ -65,15 +68,15 @@
     function render(){
         if(!site){$('coming').hidden=$('planEvent').hidden=true;return;}
         const now=[...site,siteDate(),session && evening(session.start)].join();
-        if(now===key){list();tonight();return;}
+        if(now===key){tonight();list();return;}
         $('planEvent').hidden=true;
         clearTimeout(waiting);
         waiting=setTimeout(()=>{
             if(view!=='plan' || !site)return;
             key=now;
             events=find();
-            list();
             tonight();
+            list();
         },50);
     }
     $('allComing').onclick=()=>{

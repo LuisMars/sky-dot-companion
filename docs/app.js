@@ -753,7 +753,7 @@ function objectRow(i,at,plan) {
         if(site && window.nightView){
             const angle=document.createElement('span');
             angle.className='angle';
-            angle.textContent=nightView.angle(i);
+            nightView.mark(angle,i);
             row.append(angle);
         }
     }
@@ -1043,9 +1043,8 @@ function targetBar({spans}){
     }
     return bar;
 }
-// The Moon over the session. Times are the browser's, as elsewhere.
-function moonText(start,end){
-    const lit=Math.round(night.moon(start,site).lit);
+// When the Moon rises and sets. Times are the browser's, as elsewhere.
+function moonTimes(start,end){
     const up=time=>night.moon(time,site).alt>=night.moonUp;
     let above=up(start);
     const changes=[];
@@ -1054,7 +1053,7 @@ function moonText(start,end){
         above=!above;
         changes.push((above?'rises ':'sets ')+localClock(time));
     }
-    return 'Moon '+lit+'% lit, '+(changes.join(', ') || (above?'up':'down')+' throughout');
+    return changes.join(', ') || (above?'up':'down')+' all night';
 }
 function reorder(ids,announcement){
     saved.clear();
@@ -1112,7 +1111,7 @@ $('settingFirst').onclick=()=>sortPlan(found=>[spanEnd(found),spanStart(found)],
     'Already in order by the end of usable time.','Usable time ending soonest comes first. Other objects follow.');
 // Targets already past their highest point are best at the start, so the first to go comes first.
 $('bestFirst').onclick=()=>sortPlan(found=>[found?.peakTime??Number.MAX_SAFE_INTEGER,spanEnd(found)],
-    'Already in order by best time.','Each target comes near its highest point. Other objects follow.');
+    'Already in order by best time.','Sorted by best time. Targets which are never usable come last.');
 $('undoSort').onclick=()=>{
     if(!previousOrder || busy)return;
     const ids=previousOrder;
@@ -1137,7 +1136,9 @@ const quarterHour=time=>Math.ceil(time/(15*minute))*15*minute;
 const tonightStart=()=>night.tonight(Date.now(),site);
 // The hours dialog keeps a time previewed in Explore.
 const defaultStart=()=>hours.value==='0'?tonightStart():quarterHour(previewTime());
-function openHours(start=localInput(session?.start??defaultStart())){
+function openHours(start=localInput(session?.start??defaultStart()),event=''){
+    $('hoursEvent').textContent=event;
+    $('hoursEvent').hidden=!event;
     $('sessionStart').value=start;
     $('sessionHours').value=String(session?.duration??3);
     $('floorAlt').value=(session?.floor??20)+'°';
@@ -1162,7 +1163,7 @@ function renderSequence(){
     $('planSky').textContent=!site?'':['Sky '+currentSky().value.toFixed(1),bortleText(),
         {map:'estimated',assumed:'assumed'}[currentSky().from]].filter(Boolean).join(', ');
     $('sessionForm').disabled=busy;
-    $('sessionSummary').hidden=!session;
+    $('sessionSummary').hidden=!session || !saved.size;
     if(session){
         const end=session.start+session.duration*60*minute;
         const {good,total}=night.tally(assessed?[...assessed.values()]:[]);
@@ -1193,14 +1194,13 @@ function renderSequence(){
     for(const id of saved){
         fragment.append(objectRow(id,at,true));
         const found=assessed?.get(id);
-        if(assessed){
+        const high=site && window.nightView?.highest(id,found);
+        if(found || high){
             const line=document.createElement('p');
             line.className='window';
-            if(found){
-                line.textContent=found.peakTime===null?'':'Highest '+Math.round(found.peak)+'° at '+localClock(found.peakTime);
-                line.prepend(targetBar(found));
-                fragment.append(line);
-            }
+            line.textContent=high || '';
+            if(found)line.prepend(targetBar(found));
+            fragment.append(line);
         }
         if(found?.reason){
             const verdict=document.createElement('p');
@@ -1612,12 +1612,11 @@ function renderPlan(){
     const name=target>=0?catalog[target][0]:'';
     $('visibilityNow').hidden=target<0 || !(horizontal(Date.now())(target)?.alt<0);
     $('visibilityNow').textContent=name+' is below the horizon right now.';
-    $('activeTarget').textContent=target>=0?'Selected target · '+name:'';
+    $('activeTarget').textContent=target<0?'':'Selected target · '+name+(bluetooth?'':
+        '. To aim at it, open Find on the Dot (under View on .23), then Search by name, '+name+', Set target.');
     $('shareTargets').hidden=!saved.size;
-    $('targetNote').hidden=target<0;
-    $('targetNote').textContent=target<0?'':bluetooth?
-        'Sending '+name+' alone keeps your alignment and saved list.':
-        'On the Dot, open Find (under View on .23) → Search by name → '+name+' → Set target.';
+    $('targetNote').hidden=target<0 || !bluetooth;
+    $('targetNote').textContent=target<0 || !bluetooth?'':'Sending '+name+' alone keeps your alignment and saved list.';
     $('send').disabled=!bluetooth || busy || !saved.size;
     $('send').hidden=!bluetooth;
     $('closeTransfer').disabled=$('jumpSend').disabled=$('shareTargets').disabled=busy;
@@ -1794,14 +1793,20 @@ function refresh(){
     if(view==='sky' && !followsSession()) renderSky();
     if(view==='custom' && !busy) customPosition();
     if(view==='plan' && !busy && !editingOrder && !$('sessionPanel').open && !session) renderPlan();
-    else catchUp();
+    else{
+        if(view==='plan')window.nightView?.tick();
+        catchUp();
+    }
 }
 // With hours set, Plan is redrawn only for a new date, and not under the observer's hands.
 function catchUp(){
     if(view==='plan' && session && drawnDate!==siteDate() && !busy && !editingOrder &&
         !$('listOptions').open && !document.querySelector('dialog[open]')) renderPlan();
 }
-$('listOptions').addEventListener('toggle',catchUp);
+$('listOptions').addEventListener('toggle',()=>{
+    if($('listOptions').open)$('listMenu').scrollIntoView({block:'nearest'});
+    catchUp();
+});
 // The close event does not bubble.
 document.addEventListener('close',catchUp,true);
 setInterval(refresh,60000);
@@ -1865,7 +1870,7 @@ let kit=loadKit();
 let gearDirty=false, adviceFor=null;
 function loadMount(){
     // The local diagrams and STL export work without WebGL.
-    import('./assembly.js?v=029-6').catch(()=>{
+    import('./assembly.js?v=030-1').catch(()=>{
         $('mount-viewer').hidden=true;
         $('mount-inspect').hidden=true;
         $('mount-openDiagram').hidden=true;
